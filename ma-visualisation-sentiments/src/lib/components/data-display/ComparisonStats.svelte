@@ -227,10 +227,10 @@
 					<span class="arbiter-summary-title">
 						{$t.arbiter.summaryTitle}
 					</span>
-					<span class="badge badge-count"
-						>{$num(arbiterStats.totalEvaluated)}
-						{$t.arbiter.articlesEvaluated}</span
-					>
+					<span class="badge badge-count">
+						{$num(arbiterStats.totalEvaluated)}
+						{$t.arbiter.articlesEvaluated}
+					</span>
 				</span>
 				{#if viewOptionsState.arbiterSummary}
 					<span class="toggle-chevron"><ChevronUpIcon size={20} /></span>

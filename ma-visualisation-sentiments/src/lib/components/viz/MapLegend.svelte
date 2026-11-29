@@ -116,9 +116,9 @@
 					style:background-color={midColor}
 					style:opacity={BUBBLE_OPACITY}
 				></span>
-				<span class="ramp-label"
-					>{$t.map.legendReliable.replace('{min}', numberFormat.format(LOW_N_THRESHOLD))}</span
-				>
+				<span class="ramp-label">
+					{$t.map.legendReliable.replace('{min}', numberFormat.format(LOW_N_THRESHOLD))}
+				</span>
 			</li>
 			<li class="ramp-item">
 				<span
@@ -126,9 +126,9 @@
 					style:background-color={midColor}
 					style:opacity={BUBBLE_OPACITY_LOW_N}
 				></span>
-				<span class="ramp-label"
-					>{$t.map.legendLowN.replace('{min}', numberFormat.format(LOW_N_THRESHOLD))}</span
-				>
+				<span class="ramp-label">
+					{$t.map.legendLowN.replace('{min}', numberFormat.format(LOW_N_THRESHOLD))}
+				</span>
 			</li>
 		</ul>
 	</div>

@@ -161,8 +161,10 @@
 				     masthead still names what is on screen, so the pair is never
 				     hidden on a wide screen. -->
 				{#if hasSingleModelPicker(uiState.activeView)}<DatasetPicker />{:else}<span
-						class="header-context">{currentModelName}</span
-					>{/if}
+						class="header-context"
+					>
+						{currentModelName}
+					</span>{/if}
 			</div>
 		{/if}
 

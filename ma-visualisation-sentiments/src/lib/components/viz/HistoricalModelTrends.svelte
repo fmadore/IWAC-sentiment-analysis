@@ -378,19 +378,19 @@
 						class="page-button"
 						disabled={page === 1}
 						onclick={() => (viewOptionsState.historyPage = page - 1)}
-						>{$t.historyResearch.previous}</button
 					>
-					<span aria-live="polite"
-						>{$t.historyResearch.page
-							.replace('{page}', $num(page))
-							.replace('{pages}', $num(pages))}</span
-					>
+						{$t.historyResearch.previous}
+					</button>
+					<span aria-live="polite">
+						{$t.historyResearch.page.replace('{page}', $num(page)).replace('{pages}', $num(pages))}
+					</span>
 					<button
 						class="page-button"
 						disabled={page === pages}
 						onclick={() => (viewOptionsState.historyPage = page + 1)}
-						>{$t.historyResearch.next}</button
 					>
+						{$t.historyResearch.next}
+					</button>
 				</nav>
 			{/if}
 			<div class="history-panels" data-faceted={viewOptionsState.historyFacet !== 'all'}>

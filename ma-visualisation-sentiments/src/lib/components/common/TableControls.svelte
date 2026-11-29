@@ -99,9 +99,9 @@
 				{#if actions}{@render actions()}{/if}
 				<span class="results-info">
 					{$t.table.showingItems}
-					<strong
-						>{$num(total === 0 ? 0 : pagination.startIndex + 1)}–{$num(pagination.endIndex)}</strong
-					>
+					<strong>
+						{$num(total === 0 ? 0 : pagination.startIndex + 1)}–{$num(pagination.endIndex)}
+					</strong>
 					{$t.common.of}
 					<strong>{$num(total)}</strong>
 					{#if totalNoun}{totalNoun}{/if}

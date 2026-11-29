@@ -19,10 +19,13 @@ const dataBudgetKiB = (view: string) =>
 
 // Count actual production requests, including dynamic/transitive modules.
 // Gzip normalizes preview (uncompressed) and hosted transfer measurements.
+// The map budget was raised from 600 on 2026-11-29: main measured 599.0 KiB,
+// then maplibre-gl 6.19 added 12.2 KiB (mostly its worker) and the Svelte /
+// SvelteKit bumps ~3.5 KiB to every view, for 614.6 KiB. 640 leaves ~25 KiB.
 for (const [view, jsBudgetKiB] of [
 	['charts', 450],
 	['table', 180],
-	['map', 600]
+	['map', 640]
 ] as const) {
 	test(`cold ${view} load stays within its complete JavaScript budget`, async ({
 		page

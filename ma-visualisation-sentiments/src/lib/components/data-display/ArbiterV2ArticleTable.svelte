@@ -182,9 +182,9 @@
 						<!-- Mouse convenience; the title button is the accessible control. -->
 						<tr class="article-row" onclick={() => onSelect(row)}>
 							<td class="col-title">
-								<RowDetailButton label={detailLabel(row)} onclick={() => onSelect(row)} clamp
-									>{rowTitle(row)}</RowDetailButton
-								>
+								<RowDetailButton label={detailLabel(row)} onclick={() => onSelect(row)} clamp>
+									{rowTitle(row)}
+								</RowDetailButton>
 								<span class="row-meta">{row.journal}</span>
 							</td>
 							<td class="col-date"><span class="row-meta">{$fmtDate(row.date)}</span></td>

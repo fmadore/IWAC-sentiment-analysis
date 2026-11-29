@@ -119,9 +119,9 @@
 				{CITATION.author.family}, {CITATION.author.given} ({year}).
 				<cite>{CITATION.title}</cite>, {$t.footer.version.toLowerCase()}
 				{CITATION.version} [{$t.footer.softwareTag}]. Zenodo.
-				<a class="footer-link" href={CITATION_DOI_URL} rel="noopener noreferrer"
-					>{CITATION_DOI_URL}</a
-				>
+				<a class="footer-link" href={CITATION_DOI_URL} rel="noopener noreferrer">
+					{CITATION_DOI_URL}
+				</a>
 			</p>
 			<p class="footer-note">{$t.footer.citeNote}</p>
 		</section>
@@ -158,14 +158,14 @@
 
 		<ul class="footer-links">
 			<li>
-				<a class="footer-link" href={CITATION.repository} target="_blank" rel="noopener noreferrer"
-					>{$t.footer.repository}</a
-				>
+				<a class="footer-link" href={CITATION.repository} target="_blank" rel="noopener noreferrer">
+					{$t.footer.repository}
+				</a>
 			</li>
 			<li>
-				<a class="footer-link" href={CITATION.dataset} target="_blank" rel="noopener noreferrer"
-					>{$t.footer.dataset}</a
-				>
+				<a class="footer-link" href={CITATION.dataset} target="_blank" rel="noopener noreferrer">
+					{$t.footer.dataset}
+				</a>
 			</li>
 		</ul>
 	</div>

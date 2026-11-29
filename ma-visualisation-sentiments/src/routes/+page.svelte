@@ -296,9 +296,9 @@
 				<summary>{$t.messages.error}</summary>
 				<code>{currentLoadState.error.message}</code>
 			</details>
-			<button type="button" class="retry-button mt-3" onclick={retryDataset}
-				>{$t.messages.retry}</button
-			>
+			<button type="button" class="retry-button mt-3" onclick={retryDataset}>
+				{$t.messages.retry}
+			</button>
 		</div>
 	{:else if !hasFilterRail(currentView)}
 		<!-- Self-contained views: each owns its internal filters, so no standard

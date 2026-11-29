@@ -63,9 +63,9 @@
 		{#if resultsInfo}{@render resultsInfo()}{/if}
 		{#if showItemsPerPage}
 			<div class="flex items-center gap-2">
-				<label for={selectId} class="per-page-label whitespace-nowrap"
-					>{$t.table.itemsPerPage}:</label
-				>
+				<label for={selectId} class="per-page-label whitespace-nowrap">
+					{$t.table.itemsPerPage}:
+				</label>
 				<select
 					id={selectId}
 					value={pagination.itemsPerPage}

@@ -164,8 +164,9 @@
 			<SectionHead title={$t.reliability.looTitle} lede={$t.reliability.looNote} />
 			<div class="table-scroll">
 				<table class="table reliability-table">
-					<caption class="sr-only">{$t.reliability.looTitle} — {dimensionLabels[dimension]}</caption
-					>
+					<caption class="sr-only">
+						{$t.reliability.looTitle} — {dimensionLabels[dimension]}
+					</caption>
 					<thead>
 						<tr>
 							<th scope="col">{$t.reliability.looModel}</th>

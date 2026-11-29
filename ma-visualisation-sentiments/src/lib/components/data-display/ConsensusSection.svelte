@@ -210,9 +210,9 @@
 				<div class="flag-bar" data-emphasis={bar.key === 'subjectivity-only'}>
 					<dt>{bar.label}</dt>
 					<dd>
-						<span class="flag-track" aria-hidden="true"
-							><span class="flag-fill" style:--progress={bar.count / flags.flagged}></span></span
-						>
+						<span class="flag-track" aria-hidden="true">
+							<span class="flag-fill" style:--progress={bar.count / flags.flagged}></span>
+						</span>
 						<span class="flag-value">{$num(bar.count)} ({$pct(bar.count / flags.flagged, 1)})</span>
 					</dd>
 				</div>
