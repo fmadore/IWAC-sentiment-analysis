@@ -27,6 +27,7 @@
 
 	// ECharts imports
 	import { init } from '#lib/utils/echartsSetup.js';
+	import { tooltipHeader, tooltipPanel, tooltipRow } from '#lib/utils/chartFormatters.js';
 	import type { EChartsOption } from 'echarts';
 
 	// Component props
@@ -117,9 +118,6 @@
 
 		const tooltipConfig = getTooltipConfig(isMobile);
 		const opposite = categoryLabel(oppositeCategory);
-		const line = (label: string, value: string) =>
-			`<div style="display:flex;justify-content:space-between;gap:12px;"><span>${label}</span><strong>${value}</strong></div>`;
-
 		return {
 			backgroundColor: 'transparent',
 			tooltip: {
@@ -133,17 +131,17 @@
 					const point = (Array.isArray(params) ? params[0] : params) as { dataIndex: number };
 					const row = reversedData[point.dataIndex];
 					if (!row) return '';
-					const lines = [line($t.extremeAnalysis.articleCount, $num(row.count))];
+					const lines = [tooltipRow($t.extremeAnalysis.articleCount, $num(row.count))];
 					if (row.score !== undefined) {
 						lines.push(
-							line(
+							tooltipRow(
 								$t.extremeAnalysis.oppositeCount.replace('{category}', opposite),
 								$num(row.contrastCount ?? 0)
 							),
-							line($t.extremeAnalysis.distinctiveScore, $dec(row.score, 1))
+							tooltipRow($t.extremeAnalysis.distinctiveScore, $dec(row.score, 1))
 						);
 					}
-					return `<div style="min-width:160px;"><div style="font-weight:600;margin-bottom:6px;">${row.keyword}</div>${lines.join('')}</div>`;
+					return tooltipPanel(160, tooltipHeader(row.keyword), ...lines);
 				}
 			},
 			grid: {

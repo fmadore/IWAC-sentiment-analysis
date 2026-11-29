@@ -12,6 +12,24 @@ import type { Language } from '#lib/i18n/index.js';
 import { formatNumber, formatPercent } from '#lib/i18n/utils.js';
 
 /**
+ * Escape text for interpolation into tooltip HTML.
+ *
+ * ECharts renders a string formatter's output through `innerHTML`, and the
+ * labels interpolated into it — newspapers, countries, keywords, places — come
+ * from the corpus. None carries markup today, but nothing upstream guarantees
+ * that, so every *label or name* argument goes through this. Values do not:
+ * callers format those, and some deliberately carry markup.
+ */
+export function escapeHtml(text: unknown): string {
+	return String(text ?? '')
+		.replace(/&/g, '&amp;')
+		.replace(/</g, '&lt;')
+		.replace(/>/g, '&gt;')
+		.replace(/"/g, '&quot;')
+		.replace(/'/g, '&#39;');
+}
+
+/**
  * Subset of ECharts tooltip callback params we rely on.
  * ECharts passes many possible shapes; we only use these fields.
  */
@@ -119,15 +137,15 @@ function swatch(
  * literal rgba() a zrender tooltip needs.
  */
 
-/** Header row: a bold title over a hairline rule. */
+/** Header row: a bold title over a hairline rule. The title is escaped. */
 export function tooltipHeader(title: string): string {
-	return `<div style="font-weight:600;margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid rgba(243,245,249,0.14);">${title}</div>`;
+	return `<div style="font-weight:600;margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid rgba(243,245,249,0.14);">${escapeHtml(title)}</div>`;
 }
 
-/** Label on the left, value on the right. */
+/** Label on the left, value on the right. The label is escaped; the value is markup. */
 export function tooltipRow(label: string, value: string): string {
 	return `<div style="display:flex;justify-content:space-between;gap:12px;padding:2px 0;">
-		<span>${label}:</span><strong>${value}</strong>
+		<span>${escapeHtml(label)}:</span><strong>${value}</strong>
 	</div>`;
 }
 
@@ -143,7 +161,7 @@ export function tooltipSeriesRow(
 ): string {
 	return `<div style="display:flex;align-items:center;gap:6px;padding:2px 0;">
 		${swatch(color, name, true, glyphKeys)}
-		<span style="flex:1;">${name}</span>
+		<span style="flex:1;">${escapeHtml(name)}</span>
 		<strong>${value}</strong>
 	</div>`;
 }
@@ -151,7 +169,7 @@ export function tooltipSeriesRow(
 /** A row set off from the ones above it by a rule — a total, or a summary. */
 export function tooltipFooterRow(label: string, value: string): string {
 	return `<div style="display:flex;justify-content:space-between;gap:12px;padding-top:6px;margin-top:4px;border-top:1px solid rgba(243,245,249,0.14);">
-		<span>${label}:</span><strong>${value}</strong>
+		<span>${escapeHtml(label)}:</span><strong>${value}</strong>
 	</div>`;
 }
 
@@ -178,14 +196,14 @@ export function createPieTooltipFormatter(options: {
 			return (params as TooltipParam[])
 				.map(
 					(param) =>
-						`${swatch(param.color, param.seriesName, true, glyphKeys)} ${param.seriesName}: ${formatNumber(param.value, lang)} (${formatPercent((param.percent ?? 0) / 100, 1, lang)})`
+						`${swatch(param.color, param.seriesName, true, glyphKeys)} ${escapeHtml(param.seriesName)}: ${formatNumber(param.value, lang)} (${formatPercent((param.percent ?? 0) / 100, 1, lang)})`
 				)
 				.join('<br/>');
 		} else {
 			const p = params as TooltipParam;
-			return `<div style="font-weight:600;margin-bottom:8px;">${p.seriesName}</div>
+			return `<div style="font-weight:600;margin-bottom:8px;">${escapeHtml(p.seriesName)}</div>
 				${swatch(p.color, p.name, true, glyphKeys)}
-				${p.name}: <strong>${options.formatValue(p.value)}</strong> (${formatPercent((p.percent ?? 0) / 100, 1, lang)})`;
+				${escapeHtml(p.name)}: <strong>${options.formatValue(p.value)}</strong> (${formatPercent((p.percent ?? 0) / 100, 1, lang)})`;
 		}
 	};
 }
@@ -224,7 +242,7 @@ export function createStackedBarTooltipFormatter(options: {
 			if (param.value > 0) {
 				listHtml += `<div style="display:flex;align-items:center;gap:6px;padding:2px 0;">
 					${swatch(param.color, param.seriesName)}
-					<span style="flex:1;">${param.seriesName}</span>
+					<span style="flex:1;">${escapeHtml(param.seriesName)}</span>
 					<strong>${formatNumber(param.value, lang)}</strong>
 				</div>`;
 			}
@@ -237,9 +255,9 @@ export function createStackedBarTooltipFormatter(options: {
 			: listHtml;
 
 		return `<div style="min-width:180px;">
-			<div style="font-weight:600;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,0.15);">${typed[0][headerKey]}</div>
+			<div style="font-weight:600;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,0.15);">${escapeHtml(typed[0][headerKey])}</div>
 			${listWrapper}
-			<div style="padding-top:6px;${scrollable ? '' : 'margin-top:4px;'}border-top:1px solid rgba(255,255,255,0.15);font-weight:600;">${options.getTotalLabel()}: ${formatNumber(total, lang)}${options.totalSuffix ? ' ' + options.totalSuffix() : ''}</div>
+			<div style="padding-top:6px;${scrollable ? '' : 'margin-top:4px;'}border-top:1px solid rgba(255,255,255,0.15);font-weight:600;">${escapeHtml(options.getTotalLabel())}: ${formatNumber(total, lang)}${options.totalSuffix ? ' ' + escapeHtml(options.totalSuffix()) : ''}</div>
 		</div>`;
 	};
 }
@@ -286,7 +304,7 @@ export function createTrendTooltipFormatter(options: {
 					: formatNumber(param.value, lang);
 				listHtml += `<div style="display:flex;align-items:center;gap:6px;padding:2px 0;">
 					${swatch(param.color, param.seriesName, true, glyphKeys)}
-					<span style="flex:1;">${param.seriesName}</span>
+					<span style="flex:1;">${escapeHtml(param.seriesName)}</span>
 					<strong>${display}</strong>
 				</div>`;
 			}
@@ -294,28 +312,9 @@ export function createTrendTooltipFormatter(options: {
 		});
 
 		return `<div style="min-width:160px;">
-			<div style="font-weight:600;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,0.15);">${typed[0].axisValue}</div>
+			<div style="font-weight:600;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,0.15);">${escapeHtml(typed[0].axisValue)}</div>
 			${listHtml}
-			${total > 0 ? `<div style="padding-top:6px;margin-top:4px;border-top:1px solid rgba(255,255,255,0.15);font-weight:600;">${options.getTotalLabel()}: ${formatNumber(total, lang)}</div>` : ''}
-		</div>`;
-	};
-}
-
-/**
- * Simple single-item tooltip: header + key-value pair.
- * Used by: KeywordFrequencyChart
- */
-export function createSimpleTooltipFormatter(options: {
-	getLabel: () => string;
-}): (params: unknown) => string {
-	return function (params: unknown) {
-		const data = (Array.isArray(params) ? params[0] : params) as TooltipParam;
-		return `<div style="min-width:140px;">
-			<div style="font-weight:600;margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid rgba(255,255,255,0.15);">${data.name}</div>
-			<div style="display:flex;justify-content:space-between;">
-				<span>${options.getLabel()}:</span>
-				<strong>${data.value}</strong>
-			</div>
+			${total > 0 ? `<div style="padding-top:6px;margin-top:4px;border-top:1px solid rgba(255,255,255,0.15);font-weight:600;">${escapeHtml(options.getTotalLabel())}: ${formatNumber(total, lang)}</div>` : ''}
 		</div>`;
 	};
 }

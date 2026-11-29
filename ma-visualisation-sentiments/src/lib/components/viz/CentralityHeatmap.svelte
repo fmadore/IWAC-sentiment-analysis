@@ -2,6 +2,12 @@
 	import ChartDataTable from '../common/ChartDataTable.svelte';
 	import Chart from './CitableChart.svelte';
 	import { init } from '#lib/utils/echartsSetup.js';
+	import {
+		escapeHtml,
+		tooltipHeader,
+		tooltipPanel,
+		tooltipRow
+	} from '#lib/utils/chartFormatters.js';
 	import type { EChartsOption } from 'echarts';
 	import { isCompactWidth } from '#lib/utils/viewport.svelte.js';
 	import { useChartCardHeading } from '#lib/components/ui/chartCardHeading.svelte.js';
@@ -67,30 +73,23 @@
 					const country = countries[countryIndex];
 
 					if (value === undefined || value === null) {
-						return `<div style="min-width:140px;">
-              <div style="font-weight:600;margin-bottom:4px;">${country} - ${year}</div>
-              <div style="opacity:0.7;">${currentTranslations.messages.noData}</div>
-            </div>`;
+						return tooltipPanel(
+							140,
+							tooltipHeader(`${country} - ${year}`),
+							`<div style="opacity:0.7;">${escapeHtml(currentTranslations.messages.noData)}</div>`
+						);
 					}
 
 					const centralityLabel =
 						centralityLabels[Math.round(value) - HEATMAP_CENTRALITY_MIN] || 'N/A';
 
-					return `<div style="min-width:160px;">
-            <div style="font-weight:600;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid ${chartColors.border.light};">${country} - ${year}</div>
-            <div style="display:flex;justify-content:space-between;padding:2px 0;">
-              <span>${currentTranslations.filters.averageCentrality}:</span>
-              <strong>${$dec(value, 2)}</strong>
-            </div>
-            <div style="display:flex;justify-content:space-between;padding:2px 0;">
-              <span>${currentTranslations.audit.count} (n):</span>
-              <strong>${$num(count)}</strong>
-            </div>
-            <div style="display:flex;justify-content:space-between;padding:2px 0;">
-              <span>${currentTranslations.filters.level}:</span>
-              <strong>${centralityLabel}</strong>
-            </div>
-          </div>`;
+					return tooltipPanel(
+						160,
+						tooltipHeader(`${country} - ${year}`),
+						tooltipRow(currentTranslations.filters.averageCentrality, $dec(value, 2)),
+						tooltipRow(`${currentTranslations.audit.count} (n)`, $num(count)),
+						tooltipRow(currentTranslations.filters.level, escapeHtml(centralityLabel))
+					);
 				}
 			},
 			grid: {
