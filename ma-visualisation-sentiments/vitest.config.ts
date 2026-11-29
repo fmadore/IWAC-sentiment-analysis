@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { resolve } from 'path';
+import { svelteOptions } from './svelte.options.js';
 
 /**
  * Test files that need a DOM. Everything else runs in plain Node.
@@ -25,8 +26,11 @@ const DOM_TESTS = [
 
 export default defineConfig({
 	// `hot` is no longer a valid plugin option and printed a warning on every
-	// run; HMR is off under Vitest regardless.
-	plugins: [svelte()],
+	// run; HMR is off under Vitest regardless. `configFile: false` because the
+	// options are passed here, not read from a svelte.config.js that does not
+	// exist; `runes: true` makes the tests reject a legacy component the build
+	// would reject.
+	plugins: [svelte({ configFile: false, ...svelteOptions })],
 	test: {
 		globals: true,
 		setupFiles: ['./src/test-setup.ts'],

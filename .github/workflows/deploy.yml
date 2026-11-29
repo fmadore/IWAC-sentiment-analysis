@@ -116,12 +116,16 @@ jobs:
         run: pip install --require-hashes -r data-preprocess/requirements-dev.lock
 
       - name: Compile Python sources
-        run: python -m compileall -q data-preprocess
+        run: python -m compileall -q data-preprocess scripts
 
       - name: Lint and format check
         run: |
           ruff check data-preprocess scripts
           ruff format --check data-preprocess scripts
+
+      # Configured in pyproject.toml ([tool.mypy] lists the files).
+      - name: Type check
+        run: python -m mypy
 
       # The .txt files are constraints; the locks are what CI installs. A bump
       # to requirements.txt alone (Dependabot's usual shape) would otherwise

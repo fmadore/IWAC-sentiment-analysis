@@ -1,10 +1,10 @@
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
-import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 import { DEPLOY_PATH } from './deploy.config.js';
 import { dataRelease } from './scripts/data-release.mjs';
+import { svelteOptions } from './svelte.options.js';
 
 // Production nests the app inside the deploy path so the built tree mirrors the
 // URLs it serves (see deploy.config.js). Dev keeps the plain `build/` root and an
@@ -20,8 +20,7 @@ export default defineConfig(({ command }) => {
 		plugins: [
 			tailwindcss(),
 			sveltekit({
-				preprocess: vitePreprocess(),
-				compilerOptions: { runes: true },
+				...svelteOptions,
 				adapter: adapter({
 					pages: outDir,
 					assets: outDir,
@@ -58,7 +57,6 @@ export default defineConfig(({ command }) => {
 				'@lucide/svelte/icons/maximize',
 				'@lucide/svelte/icons/table',
 				'@lucide/svelte/icons/info',
-				'@lucide/svelte/icons/scatter-chart',
 				'@lucide/svelte/icons/area-chart',
 				'@lucide/svelte/icons/activity',
 				'@lucide/svelte/icons/menu'

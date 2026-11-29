@@ -89,7 +89,7 @@ updates:
       prefix: "deps"
     open-pull-requests-limit: 5
     ignore:
-      # datasets 5.1 accepts huggingface-hub 2 but not 3 (see requirements.txt).
+      # datasets 5.2 accepts huggingface-hub 2 but not 3 (see requirements.txt).
       # Review a Hub major together with a datasets release that permits it, so
       # the runtime group remains installable.
       - dependency-name: "huggingface-hub"
@@ -102,8 +102,10 @@ updates:
           - "pytest"
           - "ruff"
           - "pip-audit"
+          - "mypy"
       python-dev:
         patterns:
           - "pytest"
           - "ruff"
           - "pip-audit"
+          - "mypy"
