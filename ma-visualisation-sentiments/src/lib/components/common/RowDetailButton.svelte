@@ -37,8 +37,10 @@
 	class="row-detail-button"
 	data-clamp={clamp}
 	aria-label={label}
-	onclick={handleClick}>{@render children()}</button
+	onclick={handleClick}
 >
+	{@render children()}
+</button>
 
 <style>
 	.row-detail-button {

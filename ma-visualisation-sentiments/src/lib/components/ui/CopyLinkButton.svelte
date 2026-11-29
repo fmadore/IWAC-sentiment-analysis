@@ -44,9 +44,9 @@
 				aria-hidden="true"
 			/>{/if}
 	</button>
-	<span class="copy-feedback" role="status" data-status={status}
-		>{status === 'copied' ? $t.links.copied : status === 'failed' ? $t.links.copyFailed : ''}</span
-	>
+	<span class="copy-feedback" role="status" data-status={status}>
+		{status === 'copied' ? $t.links.copied : status === 'failed' ? $t.links.copyFailed : ''}
+	</span>
 </span>
 
 <style>

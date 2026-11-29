@@ -52,9 +52,9 @@
 				{#if item.label}<strong class="item-label">{item.label}</strong>{/if}
 				<span class="sentiment-desc">— {item.description}</span>
 			{:else}
-				<span class="scale-chip" data-kind={chipKind} {...variantAttributes(item.variant)}
-					>{item.badge}</span
-				>
+				<span class="scale-chip" data-kind={chipKind} {...variantAttributes(item.variant)}>
+					{item.badge}
+				</span>
 				<span class="sentiment-desc">{item.description}</span>
 			{/if}
 		</li>

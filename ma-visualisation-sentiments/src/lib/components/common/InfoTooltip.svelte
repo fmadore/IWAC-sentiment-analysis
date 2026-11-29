@@ -35,8 +35,10 @@
 		popovertarget={uid}
 		aria-label={ariaLabel}
 		aria-expanded={open}
-		aria-controls={uid}><InfoIcon size={16} /></button
+		aria-controls={uid}
 	>
+		<InfoIcon size={16} />
+	</button>
 	<div
 		bind:this={panel}
 		id={uid}

@@ -99,9 +99,9 @@
 	</select>
 	<label class="toolbar-label" for="pattern-limit">{$t.agreementResearch.patternLimit}</label>
 	<select id="pattern-limit" class="select select-sm" bind:value={viewOptionsState.patternLimit}>
-		{#each ['10', '25', '50', 'all'] as limit (limit)}<option value={limit}
-				>{limit === 'all' ? $t.agreementResearch.allPatterns : $num(Number(limit))}</option
-			>{/each}
+		{#each ['10', '25', '50', 'all'] as limit (limit)}<option value={limit}>
+				{limit === 'all' ? $t.agreementResearch.allPatterns : $num(Number(limit))}
+			</option>{/each}
 	</select>
 </div>
 
@@ -116,20 +116,20 @@
 	<div class="pattern-table-wrap scroll-shadow-x">
 		<table class="table pattern-table">
 			<caption class="sr-only">{$t.agreementResearch.patternsTitle}</caption>
-			<thead
-				><tr>
+			<thead>
+				<tr>
 					<th scope="col">{$t.agreementResearch.pattern}</th>
 					{#each names as name, index (models[index])}<th scope="col">{name}</th>{/each}
 					<th scope="col">{$t.agreementResearch.splitSize}</th>
 					<th scope="col">{$t.agreementResearch.articles}</th>
 					<th scope="col">{$t.agreementResearch.share}</th>
-				</tr></thead
-			>
+				</tr>
+			</thead>
 			<tbody>
 				{#each shown as pattern, index (pattern.key)}
 					<tr data-selected={selected?.key === pattern.key}>
-						<th scope="row"
-							><button
+						<th scope="row">
+							<button
 								type="button"
 								class="pattern-button"
 								aria-expanded={selected?.key === pattern.key}
@@ -139,22 +139,23 @@
 									pattern.values.map(label).join(' / ')
 								)}
 								onclick={() => selectPattern(pattern.key)}
-								>{$t.reliability.patternRank.replace('{rank}', $num(index + 1))}</button
-							></th
-						>
-						{#each pattern.values as value, index (index)}<td
-								><SentimentBadge type={dimension} value={rawLabel(value)} size="sm" /></td
-							>{/each}
+							>
+								{$t.reliability.patternRank.replace('{rank}', $num(index + 1))}
+							</button>
+						</th>
+						{#each pattern.values as value, index (index)}<td>
+								<SentimentBadge type={dimension} value={rawLabel(value)} size="sm" />
+							</td>{/each}
 						<td>{pattern.splitSizes.join('–')}</td>
-						<td
-							><span class="count-cell"
-								><span
+						<td>
+							<span class="count-cell">
+								<span
 									class="count-bar"
 									aria-hidden="true"
 									style:width="{(pattern.count / (shown[0]?.count || 1)) * 100}%"
-								></span><span class="count-value">{$num(pattern.count)}</span></span
-							></td
-						>
+								></span><span class="count-value">{$num(pattern.count)}</span>
+							</span>
+						</td>
 						<td>{$pct(pattern.share, 1)}</td>
 					</tr>
 				{/each}
@@ -199,23 +200,21 @@
 		</p>
 		<div class="pattern-table-wrap scroll-shadow-x">
 			<table class="table article-pattern-table">
-				<caption class="sr-only"
-					>{$t.agreementResearch.patternArticles} — {selected.values
-						.map(label)
-						.join(' / ')}</caption
-				>
-				<thead
-					><tr
-						><th scope="col">{$t.agreementResearch.articleTitle}</th><th scope="col"
-							>{$t.agreementResearch.articleJournal}</th
-						><th scope="col">{$t.agreementResearch.articleYear}</th></tr
-					></thead
-				>
+				<caption class="sr-only">
+					{$t.agreementResearch.patternArticles} — {selected.values.map(label).join(' / ')}
+				</caption>
+				<thead>
+					<tr>
+						<th scope="col">{$t.agreementResearch.articleTitle}</th><th scope="col">
+							{$t.agreementResearch.articleJournal}
+						</th><th scope="col">{$t.agreementResearch.articleYear}</th>
+					</tr>
+				</thead>
 				<tbody>
 					{#each shownArticles as article (article['o:id'])}
 						<tr>
-							<th scope="row"
-								><button
+							<th scope="row">
+								<button
 									type="button"
 									class="article-button"
 									aria-label={$t.agreementResearch.openArticle.replace(
@@ -223,12 +222,13 @@
 										article['o:title'] || String(article['o:id'])
 									)}
 									onclick={() => (articleState.selected = article)}
-									>{article['o:title'] || article['o:id']}</button
-								></th
-							>
-							<td>{getJournalName(article)}</td><td
-								>{article.publication_date?.slice(0, 4) || '—'}</td
-							>
+								>
+									{article['o:title'] || article['o:id']}
+								</button>
+							</th>
+							<td>{getJournalName(article)}</td><td>
+								{article.publication_date?.slice(0, 4) || '—'}
+							</td>
 						</tr>
 					{/each}
 				</tbody>
@@ -238,8 +238,9 @@
 				type="button"
 				class="pattern-button more-button"
 				onclick={() => (viewOptionsState.patternArticles += 25)}
-				>{$t.agreementResearch.loadMore}</button
-			>{/if}
+			>
+				{$t.agreementResearch.loadMore}
+			</button>{/if}
 	{:else}<p class="chart-note">
 			{viewOptionsState.labelPattern
 				? $t.agreementResearch.missingPattern

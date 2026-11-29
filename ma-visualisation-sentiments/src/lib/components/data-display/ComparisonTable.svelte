@@ -195,9 +195,9 @@
 							accent="neutral"
 						/>
 						{#each DIMENSIONS as dimension (dimension.key)}
-							<th scope="colgroup" class="text-center" colspan="2"
-								>{dimensionLabel(dimension.key)}</th
-							>
+							<th scope="colgroup" class="text-center" colspan="2">
+								{dimensionLabel(dimension.key)}
+							</th>
 						{/each}
 						<SortableHeader
 							label={$t.comparison.totalDiscrepancy}
@@ -227,13 +227,14 @@
 									<RowDetailButton
 										label={detailLabel(comparison)}
 										onclick={() => selectComparison(comparison)}
-										>{comparison.article['o:title'] ?? $t.table.untitled}</RowDetailButton
 									>
-									<span class="row-meta"
-										>{getJournalName(comparison.article)} • {$fmtDate(
+										{comparison.article['o:title'] ?? $t.table.untitled}
+									</RowDetailButton>
+									<span class="row-meta">
+										{getJournalName(comparison.article)} • {$fmtDate(
 											comparison.article.publication_date
-										)}</span
-									>
+										)}
+									</span>
 								</div>
 							</td>
 							{#each DIMENSIONS as dimension (dimension.key)}

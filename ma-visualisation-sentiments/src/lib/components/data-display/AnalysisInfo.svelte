@@ -162,8 +162,10 @@
 			href={MORETTI_URL}
 			target="_blank"
 			rel="noopener noreferrer"
-			class="info-link">{$t.analysis.methodologyIntroCitation}</a
-		>{$t.analysis.methodologyIntroEnd}
+			class="info-link"
+		>
+			{$t.analysis.methodologyIntroCitation}
+		</a>{$t.analysis.methodologyIntroEnd}
 	</p>
 
 	<p class="info-description">
@@ -177,8 +179,10 @@
 			href="https://www.frederickmadore.com/"
 			target="_blank"
 			rel="noopener noreferrer"
-			class="info-link">Frédérick Madore</a
-		>{$t.analysis.methodologyCorpusEnd}
+			class="info-link"
+		>
+			Frédérick Madore
+		</a>{$t.analysis.methodologyCorpusEnd}
 		<!-- The panel is named from the contract registry, so the sentence follows
 		     the generation on screen instead of hardcoding one campaign's models. -->
 		{#each generationModels as model, index (model.id)}{#if index > 0}{index ===
@@ -188,8 +192,10 @@
 				href={model.docsUrl}
 				target="_blank"
 				rel="noopener noreferrer"
-				class="info-link">{model.badgeName}</a
-			>{/each}. {$t.analysis.methodologyCorpusDimensions}
+				class="info-link"
+			>
+				{model.badgeName}
+			</a>{/each}. {$t.analysis.methodologyCorpusDimensions}
 	</p>
 
 	<div class="accordion-container">
@@ -253,8 +259,10 @@
 										class="model-link"
 										href={model.docsUrl}
 										target="_blank"
-										rel="noopener noreferrer">{$t.analysisInfo.docs}</a
+										rel="noopener noreferrer"
 									>
+										{$t.analysisInfo.docs}
+									</a>
 								</div>
 							{/each}
 						</div>
@@ -268,8 +276,10 @@
 									href={selectedModel.docsUrl}
 									target="_blank"
 									rel="noopener noreferrer"
-									class="model-badge {selectedModel.id}">{selectedModel.badgeName}</a
-								>{selectedModel.inlineDescription[$currentLanguage]}
+									class="model-badge {selectedModel.id}"
+								>
+									{selectedModel.badgeName}
+								</a>{selectedModel.inlineDescription[$currentLanguage]}
 								{#if selectedModel.detail}
 									<span class="model-detail">{selectedModel.detail[$currentLanguage]}</span>
 								{/if}

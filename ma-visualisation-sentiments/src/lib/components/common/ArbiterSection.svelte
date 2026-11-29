@@ -221,9 +221,9 @@
 					<div>
 						<h5 class="verdict-heading mb-2">{$t.arbiter.overallVerdict}</h5>
 						<p class="verdict-preferred mb-2">
-							<strong class="verdict-model"
-								>{getPreferredModelLabel(arbiterData.overall_winner)}</strong
-							>
+							<strong class="verdict-model">
+								{getPreferredModelLabel(arbiterData.overall_winner)}
+							</strong>
 						</p>
 						<p class="verdict-body">
 							{decodeVerdictText(arbiterData.overall_explanation)}

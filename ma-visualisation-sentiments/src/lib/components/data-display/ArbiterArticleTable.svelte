@@ -236,8 +236,10 @@
 									<RowDetailButton
 										label={detailLabel(article)}
 										onclick={() => handleRowClick(article)}
-										clamp>{article.title}</RowDetailButton
+										clamp
 									>
+										{article.title}
+									</RowDetailButton>
 								</td>
 								<td class="row-meta">{article.journal}</td>
 								<td class="row-meta">{$fmtDate(article.date)}</td>

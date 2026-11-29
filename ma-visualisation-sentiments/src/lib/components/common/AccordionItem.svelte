@@ -55,9 +55,9 @@
 			aria-expanded={open}
 		>
 			<span class="accordion-trigger-text">{title}</span>
-			<span class="accordion-icon" data-state={open ? 'open' : 'closed'} aria-hidden="true"
-				><ChevronDownIcon size={16} /></span
-			>
+			<span class="accordion-icon" data-state={open ? 'open' : 'closed'} aria-hidden="true">
+				<ChevronDownIcon size={16} />
+			</span>
 		</button>
 	</h3>
 	{#if open}

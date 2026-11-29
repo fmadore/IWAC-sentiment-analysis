@@ -86,8 +86,10 @@
 						onclick={() => (open = !open)}
 						aria-expanded={open}
 						aria-controls={contentId}
-						aria-describedby={subtitle ? subtitleId : undefined}>{title}</button
+						aria-describedby={subtitle ? subtitleId : undefined}
 					>
+						{title}
+					</button>
 				</p>
 				{#if subtitle}<p id={subtitleId} class="info-subtitle">{subtitle}</p>{/if}
 			</div>

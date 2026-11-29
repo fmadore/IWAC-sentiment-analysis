@@ -99,8 +99,8 @@
 	<SectionHead title={$t.historyResearch.timelineTitle} lede={$t.historyResearch.timelineIntro} />
 	<p class="note">{$t.historyResearch.timelineFilters}</p>
 	<div class="controls">
-		<label
-			>{$t.historyResearch.period}
+		<label>
+			{$t.historyResearch.period}
 			<select
 				bind:value={viewOptionsState.newspaperPeriod}
 				onchange={() => (viewOptionsState.newspaperPage = 1)}
@@ -109,8 +109,8 @@
 				<option value="decade">{$t.historyResearch.decade}</option>
 			</select>
 		</label>
-		<label
-			>{$t.historyResearch.order}
+		<label>
+			{$t.historyResearch.order}
 			<select
 				bind:value={viewOptionsState.newspaperOrder}
 				onchange={() => (viewOptionsState.newspaperPage = 1)}
@@ -137,9 +137,9 @@
 		<p class="note">{$t.historyResearch.timelineHint}</p>
 		<div class="journal-buttons" role="group" aria-label={$t.historyResearch.filterNewspaper}>
 			{#each shown as row (row.journal)}
-				<button type="button" onclick={() => selectJournal(row.journal)}
-					>{row.journal} ({$num(row.total)})</button
-				>
+				<button type="button" onclick={() => selectJournal(row.journal)}>
+					{row.journal} ({$num(row.total)})
+				</button>
 			{/each}
 		</div>
 		<div class="pagination">
@@ -147,20 +147,22 @@
 				type="button"
 				disabled={page === 1}
 				onclick={() => (viewOptionsState.newspaperPage = page - 1)}
-				>{$t.historyResearch.previous}</button
 			>
-			<span aria-live="polite"
-				>{$t.historyResearch.timelinePage
+				{$t.historyResearch.previous}
+			</button>
+			<span aria-live="polite">
+				{$t.historyResearch.timelinePage
 					.replace('{start}', $num((page - 1) * perPage + 1))
 					.replace('{end}', $num(Math.min(page * perPage, rows.length)))
-					.replace('{total}', $num(rows.length))}</span
-			>
+					.replace('{total}', $num(rows.length))}
+			</span>
 			<button
 				type="button"
 				disabled={page === pages}
 				onclick={() => (viewOptionsState.newspaperPage = page + 1)}
-				>{$t.historyResearch.next}</button
 			>
+				{$t.historyResearch.next}
+			</button>
 		</div>
 		<ChartDataTable
 			caption={$t.historyResearch.timelineTitle}

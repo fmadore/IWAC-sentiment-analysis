@@ -231,9 +231,9 @@
 
 		{#if compact}
 			<div class="mobile-sort-controls mb-4">
-				<label for="article-table-sort" class="sort-label whitespace-nowrap"
-					>{$t.common.sortBy}:</label
-				>
+				<label for="article-table-sort" class="sort-label whitespace-nowrap">
+					{$t.common.sortBy}:
+				</label>
 				<select
 					id="article-table-sort"
 					bind:value={viewOptionsState.tableSort}
@@ -294,8 +294,9 @@
 									<RowDetailButton
 										label={detailLabel(article)}
 										onclick={(event) => selectArticle(article, event)}
-										>{article['o:title'] ?? $t.table.untitled}</RowDetailButton
 									>
+										{article['o:title'] ?? $t.table.untitled}
+									</RowDetailButton>
 								</td>
 								<td>{getJournalName(article)}</td>
 								<td>{$fmtDate(article.publication_date)}</td>
