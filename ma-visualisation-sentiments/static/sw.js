@@ -250,7 +250,7 @@ self.addEventListener('fetch', (event) => {
 	//    match what the server actually serves. Falls back to the cached shell
 	//    when offline.
 	if (request.mode === 'navigate') {
-		event.respondWith(networkFirstStrategy(request, CACHE_NAME, APP_SHELL, event));
+		event.respondWith(navigationStrategy(request, event));
 		return;
 	}
 
@@ -304,6 +304,44 @@ function cacheResponse(event, cacheName, request, response) {
 	return write;
 }
 
+/**
+ * Navigations: network-first, with the shell as the offline fallback.
+ *
+ * - The HTML is cached under its path without the query or fragment. Every
+ *   share link carries its own query string, and caching each one stored
+ *   another copy of the same shell.
+ * - A response the server meant (any status below 500, a 404 included) is
+ *   returned as it is. Only a network failure or a 5xx falls back to the
+ *   cached copy, then the installed shell: substituting the shell for a 404
+ *   booted the app on a path with no route instead of reaching 404.html.
+ */
+async function navigationStrategy(request, event = null) {
+	const url = new URL(request.url);
+	const cacheKey = url.origin + url.pathname;
+	let networkResponse;
+
+	try {
+		networkResponse = await fetch(request);
+		if (networkResponse.ok && url.protocol.startsWith('http')) {
+			cacheResponse(event, CACHE_NAME, cacheKey, networkResponse.clone());
+		}
+		if (networkResponse.status < 500) {
+			return networkResponse;
+		}
+	} catch (_error) {
+		console.log('[SW] Network failed for navigation:', request.url);
+	}
+
+	const cachedResponse =
+		(await (await caches.open(CACHE_NAME)).match(cacheKey)) ??
+		(await (await caches.open(STATIC_CACHE_NAME)).match(APP_SHELL));
+	if (cachedResponse) {
+		return cachedResponse;
+	}
+	if (networkResponse) return networkResponse;
+	return offlinePage();
+}
+
 // Network-first strategy: try network, fallback to cache
 async function networkFirstStrategy(request, cacheName, fallbackUrl = null, event = null) {
 	const requestUrl = new URL(request.url);
@@ -342,10 +380,15 @@ async function networkFirstStrategy(request, cacheName, fallbackUrl = null, even
 	// as a 404: optional payload loaders interpret the latter as unpublished.
 	if (networkResponse) return networkResponse;
 
-	// Return a basic offline page if nothing else works
-	if (request.mode === 'navigate') {
-		return new Response(
-			`
+	if (request.mode === 'navigate') return offlinePage();
+
+	return new Response('Service unavailable', { status: 503 });
+}
+
+/** A basic offline page, for a navigation nothing cached can answer. */
+function offlinePage() {
+	return new Response(
+		`
       <!DOCTYPE html>
       <html>
         <head>
@@ -392,14 +435,11 @@ async function networkFirstStrategy(request, cacheName, fallbackUrl = null, even
         </body>
       </html>
     `,
-			{
-				status: 503,
-				headers: { 'Content-Type': 'text/html' }
-			}
-		);
-	}
-
-	return new Response('Service unavailable', { status: 503 });
+		{
+			status: 503,
+			headers: { 'Content-Type': 'text/html' }
+		}
+	);
 }
 
 // Cache-first strategy: check cache first, fallback to network

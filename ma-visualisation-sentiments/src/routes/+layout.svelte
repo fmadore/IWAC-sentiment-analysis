@@ -1,38 +1,15 @@
 <script lang="ts">
 	import '../app.css';
-	import { onMount } from 'svelte';
-	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
 	import AppHeader from '#lib/components/layout/AppHeader.svelte';
 	import SidebarNav from '#lib/components/layout/SidebarNav.svelte';
 	import SiteFooter from '#lib/components/layout/SiteFooter.svelte';
 	import { t } from '#lib/i18n/index.js';
 	import PWAManager from '#lib/components/PWAManager.svelte';
 	import { uiState } from '#lib/stores/index.js';
-	import { readStorage, removeStorage } from '#lib/utils/safeStorage.js';
 
 	let { children } = $props();
 
 	let isSidebarExpanded = $derived(uiState.sidebarExpanded);
-
-	// Restore the URL after a GitHub Pages 404 fallback. The 404.html script
-	// stashes the original search/hash in sessionStorage and replaces the
-	// location with the SPA root; here we route through SvelteKit's own
-	// navigation API so its router stays authoritative.
-	onMount(() => {
-		const raw = readStorage('sessionStorage', 'spa-redirect');
-		if (!raw) return;
-		removeStorage('sessionStorage', 'spa-redirect');
-		try {
-			const data = JSON.parse(raw) as { search?: string; hash?: string };
-			if (!data.search && !data.hash) return;
-			const target = `${resolve('/')}${data.search ?? ''}${data.hash ?? ''}`;
-			// eslint-disable-next-line svelte/no-navigation-without-resolve
-			goto(target, { replace: true, reset: false });
-		} catch (err) {
-			console.error('Failed to parse SPA redirect data:', err);
-		}
-	});
 </script>
 
 <!-- The first focusable element on the page: past the sidebar and the header,

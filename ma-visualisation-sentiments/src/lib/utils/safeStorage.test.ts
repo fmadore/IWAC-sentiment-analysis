@@ -25,7 +25,7 @@ describe('safeStorage', () => {
 
 		expect(readStorage('localStorage', 'app-language')).toBeNull();
 		expect(writeStorage('localStorage', 'app-language', 'en')).toBe(false);
-		expect(() => removeStorage('sessionStorage', 'spa-redirect')).not.toThrow();
+		expect(() => removeStorage('sessionStorage', 'scratch')).not.toThrow();
 	});
 
 	it('reports a failed write, such as a full quota, instead of throwing', () => {

@@ -4,47 +4,19 @@
 		<meta charset="utf-8" />
 		<title>Redirecting...</title>
 		<script>
-			// GitHub Pages SPA redirect script
-			// This script runs when GitHub Pages returns a 404 for client-side routes.
-			// It preserves the current URL's path and query params in sessionStorage,
-			// then redirects to the root. The main app.html will restore the URL.
+			// GitHub Pages SPA redirect script.
+			// GitHub Pages serves this page for any path it has no file for. The
+			// dashboard has a single route, so the visitor goes straight to the
+			// root with the query and fragment intact: the app reads its state
+			// from those on its first boot. (It used to stash them in
+			// sessionStorage and restore them after boot, which booted the app
+			// twice and fetched the default dataset for nothing.)
 
 			(function () {
 				// Deploy path, stamped from deploy.config.js by scripts/nest-build.mjs.
 				// Left as a placeholder here so the path lives in exactly one place.
 				var basePath = '__DEPLOY_PATH__';
-
-				// Get the current path relative to the base
-				var pathname = window.location.pathname;
-				var relativePath = pathname;
-
-				// Remove base path if present
-				if (pathname.startsWith(basePath)) {
-					relativePath = pathname.slice(basePath.length) || '/';
-				}
-
-				// Only redirect if we're not already at root
-				// and the path is something that should be handled by client-side routing
-				var search = window.location.search;
-				var hash = window.location.hash;
-
-				// Store the intended destination
-				var redirectData = {
-					path: relativePath,
-					search: search,
-					hash: hash
-				};
-
-				// Redirect to the base path (which will serve index.html). If site
-				// storage is blocked, merely touching sessionStorage throws; carry the
-				// query and fragment in the URL instead, or the visitor would be left
-				// on this page.
-				try {
-					sessionStorage.setItem('spa-redirect', JSON.stringify(redirectData));
-					window.location.replace(basePath + '/');
-				} catch (error) {
-					window.location.replace(basePath + '/' + search + hash);
-				}
+				window.location.replace(basePath + '/' + window.location.search + window.location.hash);
 			})();
 		</script>
 	</head>
