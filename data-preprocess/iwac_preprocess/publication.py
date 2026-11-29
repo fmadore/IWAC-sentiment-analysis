@@ -75,12 +75,23 @@ def recover_publication(target: Path) -> None:
     for entry in state["files"]:
         name = _safe_name(entry["name"])
         if entry["existed"]:
-            # Backups are complete before the journal is published.
-            shutil.copy2(backup / name, target / name)
+            # Backups are complete before the journal is published. Restore
+            # through a sibling temp file so a sharing violation on the target
+            # is retried like any other promotion, never left half-copied.
+            _restore_with_retry(backup / name, target / name)
         else:
             (target / name).unlink(missing_ok=True)
     journal.unlink()
     _remove_backup(target)
+
+
+def _restore_with_retry(source: Path, destination: Path) -> None:
+    temp = destination.with_name(f".{destination.name}.restore.tmp")
+    try:
+        shutil.copy2(source, temp)
+        _replace_with_retry(temp, destination)
+    finally:
+        temp.unlink(missing_ok=True)
 
 
 def _remove_backup(target: Path) -> None:
@@ -97,18 +108,26 @@ def publish_generation(stage: Path, target: Path, names: list[str]) -> None:
     target.mkdir(parents=True, exist_ok=True)
     recover_publication(target)
     names = [_safe_name(name) for name in names]
-    _remove_backup(target)
-    backup = target / BACKUP
-    backup.mkdir()
-    entries = []
     for name in names:
         if not (stage / name).is_file():
             raise ValueError(f"Staged file missing: {name}")
-        existed = (target / name).is_file()
-        if existed:
-            shutil.copy2(target / name, backup / name)
-        entries.append({"name": name, "existed": existed})
-    save_json({"files": entries}, target / JOURNAL)
+    _remove_backup(target)
+    backup = target / BACKUP
+    try:
+        backup.mkdir()
+        entries = []
+        for name in names:
+            existed = (target / name).is_file()
+            if existed:
+                shutil.copy2(target / name, backup / name)
+            entries.append({"name": name, "existed": existed})
+        save_json({"files": entries}, target / JOURNAL)
+    except BaseException:
+        # Nothing published has changed and no journal points at the backup,
+        # so a partial backup is only litter for the deploy-path check.
+        if not (target / JOURNAL).exists():
+            _remove_backup(target)
+        raise
     try:
         for name in names:
             _replace_with_retry(stage / name, target / name)
@@ -210,10 +229,30 @@ def publish_json_files(
     ``validate`` receives the stage directory holding only these files; it
     raises to abort, and the published set is left exactly as it was.
     """
-    names = [_safe_name(name) for name in payloads]
+    for name in payloads:
+        _safe_name(name)  # refuse an unsafe name before taking the lock
     with staged_publication(target, staging_dir, blocking=blocking) as stage:
-        for name in names:
-            safe_save_json(payloads[name], stage / name, indent=indent)
-        if validate is not None:
-            validate(stage)
-        publish_generation(stage, target, names)
+        publish_json_stage(stage, target, payloads, indent=indent, validate=validate)
+
+
+def publish_json_stage(
+    stage: Path,
+    target: Path,
+    payloads: Mapping[str, Any],
+    *,
+    indent: int | None = 2,
+    validate: Callable[[Path], None] | None = None,
+) -> None:
+    """``publish_json_files`` for a caller already inside ``staged_publication``.
+
+    An exporter that reads the published set (the base ids, the scores) must
+    take the lock and recover first, then read, then publish from that stage:
+    reading before the lock validates against files a concurrent writer or an
+    interrupted publication may still change.
+    """
+    names = [_safe_name(name) for name in payloads]
+    for name in names:
+        safe_save_json(payloads[name], stage / name, indent=indent)
+    if validate is not None:
+        validate(stage)
+    publish_generation(stage, target, names)
