@@ -146,13 +146,7 @@
 		untrack(() => ensureDataRequirements(needs, fetch));
 	});
 
-	// Update HTML lang attribute when language changes
-	$effect(() => {
-		const lang = $currentLanguage;
-		if (browser && typeof document !== 'undefined') {
-			document.documentElement.lang = lang;
-		}
-	});
+	// `document.documentElement.lang` follows the language in SEOHead.
 
 	// One subscriber owns URL writes for every filter, view control and selection.
 	let hasSyncedURL = false;

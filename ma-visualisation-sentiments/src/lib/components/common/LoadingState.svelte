@@ -62,7 +62,7 @@
 	<!-- Reserve space for filters -->
 	{#if showFilters}
 		<div class="filters-skeleton mb-4 sm:mb-6" aria-hidden="true">
-			<div class="grid grid-cols-2 lg:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3">
+			<div class="grid grid-cols-2 lg:grid-cols-5 gap-2 sm:gap-3">
 				{#each Array(filterCount) as _, i (i)}
 					<div class="skeleton-item filter-skeleton" style="animation-delay: {i * 100}ms">
 						<div class="skeleton-shimmer"></div>

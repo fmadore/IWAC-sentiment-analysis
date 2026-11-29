@@ -163,7 +163,7 @@ export const fr: Translations = {
 		models: 'Modèles',
 		patternsTitle: 'Combinaisons complètes de catégories',
 		patternsNote:
-			'Chaque ligne conserve les catégories attribuées aux mêmes articles par tous les modèles, dans l’ordre des colonnes. Les tailles de groupes correspondent aux réponses identiques : 3–2 signifie que trois modèles ont choisi une catégorie et deux une autre. Les réponses manquantes sont exclues ; le réglage « Non applicable » ci-dessus s’applique.',
+			'Chaque ligne conserve les catégories attribuées aux mêmes articles par tous les modèles, dans l’ordre des colonnes. Les tailles de groupes comptent les modèles ayant donné chaque catégorie, du plus grand groupe au plus petit, et leur somme est toujours celle du panel. Les réponses manquantes sont exclues ; le réglage « Non applicable » ci-dessus s’applique.',
 		patternKind: 'Type de combinaison',
 		allPatterns: 'Toutes les combinaisons',
 		unanimousPatterns: 'Unanimité',
@@ -1059,7 +1059,6 @@ export const fr: Translations = {
 		verdictDistribution: 'Distribution des verdicts',
 		verdictsByDimension: 'Verdicts par dimension',
 		confidenceDistribution: 'Distribution de la confiance',
-		totalVerdicts: 'Total des verdicts',
 		dimension: 'Dimension',
 		polarity: 'Polarité',
 		subjectivity: 'Subjectivité',

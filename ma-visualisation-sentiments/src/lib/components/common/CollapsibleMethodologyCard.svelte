@@ -283,13 +283,11 @@
 	   ========================================================================== */
 	.info-content {
 		margin-top: var(--space-4);
-		animation: slideDown var(--timing-normal) var(--easing-default);
 	}
 
 	[data-variant='arbiter'] .info-content {
 		margin-top: 0;
 		padding: 0 var(--space-5) var(--space-5);
-		animation: none;
 	}
 
 	/* ==========================================================================

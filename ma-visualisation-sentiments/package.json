@@ -75,11 +75,7 @@
 		"corpus-analysis"
 	],
 	"overrides": {
-		"picomatch@<2.3.2": "^2.3.2",
 		"minimatch@<11.0.1": "^11.0.4",
-		"@tailwindcss/vite": {
-			"vite": "$vite"
-		},
 		"svelte-echarts": {
 			"echarts": "$echarts"
 		}

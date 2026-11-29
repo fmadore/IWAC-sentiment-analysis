@@ -120,7 +120,9 @@ function collect(dir) {
 		const path = join(dir, entry);
 		if (statSync(path).isDirectory()) {
 			if (entry !== 'node_modules') out.push(...collect(path));
-		} else if (/\.(svelte|ts|js)$/.test(path)) {
+		} else if (/\.(svelte|ts|js)$/.test(path) && !/\.(test|spec)\.[jt]s$/.test(path)) {
+			// A test asserting a key does not make it shipped copy: counting tests
+			// as references once masked a catalogue key nothing rendered.
 			out.push(path);
 		}
 	}

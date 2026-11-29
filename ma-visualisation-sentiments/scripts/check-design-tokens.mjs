@@ -84,7 +84,6 @@ const RAW_COLOR_EXEMPT = new Map([
 		'lib/utils/chartTheme.ts',
 		'ECharts cannot parse oklch(); guarded by chartTheme.palette.test.ts'
 	],
-	['lib/utils/oklch.ts', 'the oklch->hex converter itself'],
 	// zrender and MapLibre share chartTheme's constraint but take their colours
 	// as literal strings at call sites rather than from the palette object.
 	['lib/utils/chartFormatters.ts', 'rgba() passed straight to zrender, which has no oklch parser'],
@@ -169,9 +168,9 @@ const CLASS_SELECTOR = /\.(-?[A-Za-z_][\w-]*)/g;
  * Component class names that came from Skeleton, plus the ones app.css took
  * over from it. Each is checked against what is actually defined — in app.css,
  * or in the using component's own <style> — so this list is a watchlist, not a
- * blocklist. `variant-glass` is on it and passes, because app.css defines it;
- * the day someone deletes that rule, its four call sites fail instead of
- * silently rendering as nothing.
+ * blocklist. `card` is on it and passes, because app.css defines it; the day
+ * someone deletes that rule, its call sites fail instead of silently rendering
+ * as nothing.
  */
 const WATCHED_CLASSES = [
 	/^btn(-.+)?$/,

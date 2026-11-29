@@ -904,19 +904,6 @@ def validate_manifest(contract: SentimentContract, data_dir: Path = DATA_DIR) ->
         require(actual == expected["sha256"], f"{name} checksum mismatch for {entry_name}")
 
 
-def validate_generation(
-    contract: SentimentContract, base_ids: set[str], data_dir: Path = DATA_DIR
-) -> None:
-    sentiments = validate_core(contract, base_ids, data_dir)
-    validate_extremes(contract, base_ids, data_dir, sentiments)
-    if contract.arbiter.get("mode") in PANEL_ARBITER_MODES:
-        validate_arbiter_three_way(contract, base_ids, sentiments, data_dir)
-        validate_second_judges(contract, base_ids, sentiments, data_dir)
-    else:
-        validate_arbiter(contract, base_ids, sentiments, data_dir)
-    validate_manifest(contract, data_dir)
-
-
 def _attempt(violations: list[str], label: str, check: Callable[[], Any]) -> Any:
     """Run one check, recording its failure instead of raising; ``None`` on failure."""
     try:

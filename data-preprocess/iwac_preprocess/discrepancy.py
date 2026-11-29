@@ -81,7 +81,7 @@ def calculate_three_way_spread(
     """Measure how far apart a panel's analyses of the same article sit.
 
     The name is historical: the panel was three models when the function was
-    written and is five now, and the contract key (``threeWaySpread``) is a
+    written and has grown since (six in v2), and the contract key (``threeWaySpread``) is a
     cross-language API. The calculation has always been over ``analyses``,
     whatever its length.
 

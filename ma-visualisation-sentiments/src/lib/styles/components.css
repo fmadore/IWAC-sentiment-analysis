@@ -175,20 +175,6 @@
 	border-bottom: 1px solid var(--border-subtle);
 }
 
-.table th.sortable {
-	cursor: pointer;
-	user-select: none;
-	transition:
-		background-color var(--timing-fast) var(--easing-default),
-		color var(--timing-fast) var(--easing-default);
-}
-
-.table th.sortable:hover {
-	/* Mixed INTO the opaque header colour, not over `transparent` — see above. */
-	background: color-mix(in oklab, var(--color-surface-50) 10%, var(--surface-card-elevated));
-	color: var(--text-primary);
-}
-
 .table td {
 	padding: var(--space-3) var(--space-4);
 	color: var(--text-secondary);
@@ -523,24 +509,6 @@
 }
 
 /* -----------------------------------------------------------------------------
-   Loading States
-   ----------------------------------------------------------------------------- */
-.loading-spinner {
-	width: var(--size-icon-xl);
-	height: var(--size-icon-xl);
-	border-radius: var(--radius-circle);
-	border: 2px solid var(--surface-active);
-	border-top-color: var(--color-primary-500);
-	animation: spin var(--timing-spin) linear infinite;
-}
-
-@keyframes spin {
-	to {
-		transform: rotate(360deg);
-	}
-}
-
-/* -----------------------------------------------------------------------------
    Scrollbar Styling
    ----------------------------------------------------------------------------- */
 .custom-scrollbar {
@@ -620,7 +588,6 @@
 
 	.card,
 	.preset-glass,
-	.preset-surface-card,
 	.chart-card,
 	.table-container {
 		background: var(--print-surface);

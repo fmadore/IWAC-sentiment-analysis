@@ -228,11 +228,6 @@ def load_iwac_full_text_source(revision: str | None = None) -> TextSource:
     return TextSource(texts=texts, repository=result.repository, revision=result.revision)
 
 
-def load_iwac_full_text() -> dict[str, str]:
-    """Compatibility wrapper: the texts of `load_iwac_full_text_source` at HEAD."""
-    return load_iwac_full_text_source().texts
-
-
 def load_iwac_index() -> pd.DataFrame:
     return _load_subset("index", HF_INDEX_PARQUET_FILENAME)
 

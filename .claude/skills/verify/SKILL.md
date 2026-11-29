@@ -55,9 +55,12 @@ npm run build
   (components, stores, i18n, a few utils). A new test elsewhere that needs a
   DOM fails with "document is not defined"; give it a
   `// @vitest-environment jsdom` first line or add its path there.
-- **`npm run build`** must complete _and_ run both postbuild steps. Expect
-  `[nest-build] Root ready: …` followed by `[stamp-sw] Stamped …`. Missing either
-  line means the deploy artifact is malformed even though the build "passed".
+- **`npm run build`** must complete _and_ run all four postbuild steps. Expect
+  `[nest-build] Root ready: …`, `[data-release] Published immutable dataset …`,
+  `[stamp-sw] Stamped …` and `[artifact] OK: …`. Missing any of them means the
+  deploy artifact is malformed even though the build "passed"; the last one is
+  `check-build-artifact.mjs`, which fails on stray files, unstamped placeholders
+  and the initial-JS budget.
 
 ## Deployment changes need the output inspected
 
@@ -69,24 +72,26 @@ ls build && ls build/sentiment-analysis | head
 ```
 
 `build/` must contain `CNAME`, `404.html`, `index.html` and the deploy-path
-directory; the app itself lives in the nested directory. Also confirm no
-`__DEPLOY_PATH__` placeholder survived into the output — a stale `.gz`/`.br`
-variant is the usual culprit, because compression runs before stamping.
+directory; the app itself lives in the nested directory. `check-build-artifact.mjs`
+already fails on a surviving `__DEPLOY_PATH__` placeholder; the build emits no
+`.gz`/`.br` siblings at all.
 
 ## Python
 
-The `Python / generated data` job runs **three** gates, and the formatter is the
-one that gets missed — `pytest` passing says nothing about it. Run all three,
-from the repo root, before pushing anything under `data-preprocess/`:
+The `Python / generated data` job runs **four** gates, and the formatter and the
+type check are the ones that get missed — `pytest` passing says nothing about
+them. Run all four, from the repo root, before pushing anything under
+`data-preprocess/` or `scripts/`:
 
 ```bash
-ruff check data-preprocess && ruff format --check data-preprocess && python -m pytest data-preprocess -q
+ruff check data-preprocess scripts && ruff format --check data-preprocess scripts && python -m mypy && python -m pytest data-preprocess -q
 ```
 
-`ruff` is in `requirements-dev.txt`, not `requirements.txt`, so a venv set up for
-running the pipeline will not have it — `python -m pip install -r
-data-preprocess/requirements-dev.txt` first. Use `ruff format data-preprocess`
-(no `--check`) to fix; the diff is always cosmetic.
+`ruff` and `mypy` are dev dependencies, so a venv set up for running the
+pipeline will not have them — install the hashed dev set first with
+`pip install --require-hashes -r data-preprocess/requirements-dev.lock`. Use
+`ruff format data-preprocess scripts` (no `--check`) to fix; the diff is always
+cosmetic. `python -m mypy` reads its file list from `pyproject.toml`.
 
 Note `pytest data-preprocess` runs the **whole** directory in CI, including
 `test_generated_data.py`, which validates every checked-in JSON asset. Running
@@ -122,7 +127,7 @@ parallelism", and the difference matters when you are reading a failure:
 
 So worker count only bites when the machine is already busy — which is the
 normal case here, because e2e runs last, right after a build. The symptom does
-not read as contention: `keeps the model-pair menu inside the page` fails its
+not read as contention: `keeps the model-pair picker inside the page` fails its
 390px-viewport geometry assertion, and `keeps comparison table cells in their
 columns` fails on cell positions. Both look exactly like a mobile layout
 regression, and after a dependency bump they look like one that bump caused.

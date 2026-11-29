@@ -16,11 +16,9 @@ from __future__ import annotations
 
 import json
 import random
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .arbiter_cache import CacheReconciliation
 from .arbiter_prompt import BLIND_LABELS
 from .serialization import safe_save_json
 
@@ -198,22 +196,6 @@ class PanelCache:
             fingerprint = evaluation["cache_fingerprint"]
             self.evaluations.setdefault(fingerprint, evaluation)
             self.provenance.setdefault(fingerprint, _provenance(metadata))
-
-    def select(
-        self, articles: list[dict], fingerprint: Callable[[dict], str]
-    ) -> CacheReconciliation:
-        selected = []
-        for article in articles:
-            evaluation = self.evaluations.get(fingerprint(article))
-            if evaluation is not None:
-                selected.append(evaluation)
-        return CacheReconciliation(
-            evaluations=selected,
-            evaluated_ids={row["article_id"] for row in selected},
-            pruned=0,
-            invalidated=0,
-            adopted_legacy=0,
-        )
 
     def record_failure(self, fingerprint: str, failure: dict) -> None:
         """Remember a deterministic paid failure so a rerun does not re-bill it."""
