@@ -3,22 +3,30 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
 from iwac_preprocess import CONTRACT_V1, CONTRACT_V2, calculate_three_way_spread
 from iwac_preprocess.extremes import CATEGORIES
-from iwac_preprocess.serialization import provenance_block
+from iwac_preprocess.generation import build_generation_payloads, stage_generation
+from iwac_preprocess.serialization import manifest_filename, provenance_block
 from iwac_preprocess.shards import justification_shard
+from test_generation import fake_record
 from validate_generated_data import (
+    BASE_FILENAME,
+    BASEMAP_FILENAME,
     ContractError,
     collect_violations,
+    expected_manifest_files,
     validate_arbiter_envelope,
     validate_arbiter_rows,
     validate_base,
+    validate_basemap,
     validate_core,
     validate_extremes,
     validate_extremes_model,
+    validate_manifest,
     validate_places,
     validate_source_block,
 )
@@ -295,3 +303,197 @@ def test_collect_violations_reports_every_failure_not_the_first(tmp_path):
     assert len(misplaced) == len(CONTRACT_V1.model_names)
     # Absent files are reported beside the others rather than hiding them.
     assert any("FileNotFoundError" in line for line in violations)
+
+
+# ---------------------------------------------------------------------------
+# Justification shards: values, not only keys
+# ---------------------------------------------------------------------------
+
+
+def rewrite_prose_row(directory: Path, contract, article_id: str, row) -> None:
+    """Replace one article's prose row in the shard the browser fetches it from."""
+    model_id = next(iter(contract.model_names))
+    shard = justification_shard(article_id, contract.justification_shards)
+    name = f"iwac_justifications_{model_id}_{shard:02d}.json"
+    payload = json.loads((directory / name).read_text(encoding="utf-8"))
+    payload["justifications"][article_id] = row
+    write(directory, name, payload)
+
+
+@pytest.mark.parametrize("contract", [CONTRACT_V1, CONTRACT_V2], ids=["v1", "v2"])
+def test_a_prose_row_may_be_null_or_hold_the_contracts_fields(tmp_path, contract):
+    directory = core_directory(tmp_path, contract)
+    fields = dict.fromkeys(contract.justification_suffixes, "Une justification.")
+    rewrite_prose_row(directory, contract, "1", {**fields, "polarite_justification": None})
+    rewrite_prose_row(directory, contract, "2", None)
+    validate_core(contract, validate_base(directory), directory)
+
+
+@pytest.mark.parametrize(
+    ("row", "message"),
+    [
+        ({"OCR": "Le texte intégral de l'article."}, "outside the contract's justifications"),
+        ({"polarite_justification": "j", "polarite": "Neutre"}, "outside the contract's"),
+        ({"polarite_justification": 3}, "non-string prose"),
+        ({"polarite_justification": ["j"]}, "non-string prose"),
+        ("Une justification.", "must be an object or null"),
+        ([], "must be an object or null"),
+    ],
+    ids=["ocr", "score-field", "number", "list", "bare-string", "array"],
+)
+def test_a_malformed_prose_row_is_rejected(tmp_path, row, message):
+    directory = core_directory(tmp_path, CONTRACT_V2)
+    rewrite_prose_row(directory, CONTRACT_V2, "40", row)
+    with pytest.raises(ContractError, match=message):
+        validate_core(CONTRACT_V2, validate_base(directory), directory)
+
+
+def test_a_shard_without_a_justification_map_is_rejected(tmp_path):
+    directory = core_directory(tmp_path, CONTRACT_V2)
+    model_id = next(iter(CONTRACT_V2.model_names))
+    name = f"iwac_justifications_{model_id}_00.json"
+    payload = json.loads((directory / name).read_text(encoding="utf-8"))
+    payload["justifications"] = [None]
+    write(directory, name, payload)
+    with pytest.raises(ContractError, match="has no map"):
+        validate_core(CONTRACT_V2, validate_base(directory), directory)
+
+
+# ---------------------------------------------------------------------------
+# Manifests: required, and covering the generation's files
+# ---------------------------------------------------------------------------
+
+
+def staged_generation(directory: Path, contract) -> Path:
+    """A generation staged by the real writer, its manifest included."""
+    records = [fake_record(int(article_id), contract) for article_id in IDS]
+    if contract is not CONTRACT_V1:
+        write(directory, BASE_FILENAME, [{"o:id": int(article_id)} for article_id in IDS])
+    stage_generation(
+        directory,
+        build_generation_payloads(records, contract),
+        source_repository="example/corpus",
+        source_revision="abc",
+    )
+    return directory
+
+
+@pytest.mark.parametrize("contract", [CONTRACT_V1, CONTRACT_V2], ids=["v1", "v2"])
+def test_the_manifest_writer_covers_exactly_what_the_validator_requires(tmp_path, contract):
+    directory = staged_generation(tmp_path, contract)
+    name = manifest_filename(contract.analysis_version)
+    manifest = json.loads((directory / name).read_text(encoding="utf-8"))
+    assert list(manifest["files"]) == expected_manifest_files(contract)
+    validate_manifest(contract, directory)
+
+
+@pytest.mark.parametrize("contract", [CONTRACT_V1, CONTRACT_V2], ids=["v1", "v2"])
+def test_the_checked_in_manifests_cover_their_generation(contract):
+    """Both generations publish one; the frozen v1 archive is no exception."""
+    validate_manifest(contract)
+
+
+@pytest.mark.parametrize("contract", [CONTRACT_V1, CONTRACT_V2], ids=["v1", "v2"])
+def test_a_missing_manifest_is_rejected(tmp_path, contract):
+    directory = staged_generation(tmp_path, contract)
+    (directory / manifest_filename(contract.analysis_version)).unlink()
+    with pytest.raises(ContractError, match="is missing"):
+        validate_manifest(contract, directory)
+
+
+@pytest.mark.parametrize(
+    ("files", "message"),
+    [(None, "no file map"), ([], "no file map"), ({}, "does not cover")],
+    ids=["absent", "array", "empty"],
+)
+def test_an_empty_manifest_is_rejected(tmp_path, files, message):
+    directory = staged_generation(tmp_path, CONTRACT_V2)
+    name = manifest_filename("v2")
+    manifest = json.loads((directory / name).read_text(encoding="utf-8"))
+    if files is None:
+        del manifest["files"]
+    else:
+        manifest["files"] = files
+    write(directory, name, manifest)
+    with pytest.raises(ContractError, match=message):
+        validate_manifest(CONTRACT_V2, directory)
+
+
+@pytest.mark.parametrize(
+    "dropped",
+    [BASE_FILENAME, "iwac_sentiment_qwen.json", "iwac_justifications_haiku_31.json"],
+    ids=["base", "scores", "prose-shard"],
+)
+def test_a_manifest_that_skips_a_generation_file_is_rejected(tmp_path, dropped):
+    """Every entry it does list may checksum correctly; the omission is the fault."""
+    directory = staged_generation(tmp_path, CONTRACT_V2)
+    name = manifest_filename("v2")
+    manifest = json.loads((directory / name).read_text(encoding="utf-8"))
+    del manifest["files"][dropped]
+    write(directory, name, manifest)
+    with pytest.raises(ContractError, match=rf"does not cover 1 .*{re.escape(dropped)}"):
+        validate_manifest(CONTRACT_V2, directory)
+
+
+# ---------------------------------------------------------------------------
+# The basemap
+# ---------------------------------------------------------------------------
+
+
+def feature(geometry=None) -> dict:
+    return {
+        "type": "Feature",
+        "properties": {"name": "Togo", "iso_a3": "TGO"},
+        "geometry": geometry or {"type": "Polygon", "coordinates": [[[0, 6], [1, 6], [0, 7]]]},
+    }
+
+
+def test_the_checked_in_basemap_validates():
+    validate_basemap()
+
+
+def test_a_non_empty_feature_collection_validates(tmp_path):
+    write(tmp_path, BASEMAP_FILENAME, {"type": "FeatureCollection", "features": [feature()]})
+    validate_basemap(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("payload", "message"),
+    [
+        ({"features": []}, "not a FeatureCollection"),
+        ({"type": "FeatureCollection", "features": []}, "holds no features"),
+        ({"type": "FeatureCollection"}, "holds no features"),
+        ([feature()], "must be an object"),
+        ({"type": "FeatureCollection", "features": [{"type": "Point"}]}, "is not a Feature"),
+        (
+            {"type": "FeatureCollection", "features": [{**feature(), "geometry": None}]},
+            "has no geometry",
+        ),
+        (
+            {
+                "type": "FeatureCollection",
+                "features": [feature({"type": "Polygon", "coordinates": []})],
+            },
+            "has no geometry",
+        ),
+    ],
+    ids=[
+        "empty-upstream",
+        "no-features",
+        "features-absent",
+        "array",
+        "not-a-feature",
+        "null-geometry",
+        "empty-geometry",
+    ],
+)
+def test_an_empty_or_malformed_basemap_is_rejected(tmp_path, payload, message):
+    write(tmp_path, BASEMAP_FILENAME, payload)
+    with pytest.raises(ContractError, match=message):
+        validate_basemap(tmp_path)
+
+
+def test_collect_violations_reports_a_missing_basemap_even_without_a_base(tmp_path):
+    violations = collect_violations(tmp_path)
+    assert any(line.startswith("base:") for line in violations)
+    assert any(line.startswith("basemap:") for line in violations)

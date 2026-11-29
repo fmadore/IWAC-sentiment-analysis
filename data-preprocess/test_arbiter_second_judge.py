@@ -18,7 +18,13 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from iwac_preprocess import CONTRACT_V2, arbiter_prompt, arbiter_schema, three_way_cache_fingerprint
+from iwac_preprocess import (
+    CONTRACT_V2,
+    arbiter_prompt,
+    arbiter_schema,
+    calculate_three_way_spread,
+    three_way_cache_fingerprint,
+)
 from iwac_preprocess.arbiter_judges import (
     GEMINI_4_ARGON,
     JUDGES,
@@ -823,8 +829,8 @@ def test_the_validator_rejects_a_judge_that_could_have_read_its_own_model(overri
         validate_second_judge_envelope(CONTRACT_V2, envelope(**overrides))
 
 
-def test_the_validator_recomputes_the_frame_over_the_whole_generation(tmp_path):
-    """Article 1's flip exists only because of Haiku, so only a six-model frame admits it."""
+def stub_sentiments() -> tuple[dict, set[str]]:
+    """The score maps the published files would hold for ``STUB_RECORDS``."""
     from iwac_preprocess import build_model_sentiment
 
     sentiments = {
@@ -834,13 +840,133 @@ def test_the_validator_recomputes_the_frame_over_the_whole_generation(tmp_path):
         }
         for model_id in FRAME
     }
-    base_ids = {str(row["o:id"]) for row in STUB_RECORDS}
-    payload = envelope()
-    payload["evaluations"] = [{"article_id": "1", "cache_fingerprint": "f"}]
-    (tmp_path / second.output_filename(JUDGE)).write_text(json.dumps(payload), encoding="utf-8")
-    validate_second_judges(CONTRACT_V2, base_ids, sentiments, tmp_path)
+    return sentiments, {str(row["o:id"]) for row in STUB_RECORDS}
 
-    payload["evaluations"] = [{"article_id": "4", "cache_fingerprint": "f"}]
-    (tmp_path / second.output_filename(JUDGE)).write_text(json.dumps(payload), encoding="utf-8")
+
+def judged_file(stub_pipeline, monkeypatch, frame: str = "full") -> dict:
+    """What a paid run over the stub corpus publishes, through the real script."""
+    client = FakeClient(interaction(text=valid_json()))
+    monkeypatch.setitem(second.CLIENT_FACTORIES, "google", lambda api_key: client)
+    assert second.main(["--frame", frame, "--yes"]) == 0
+    return output_of(stub_pipeline)
+
+
+def rewrite(directory: Path, payload: dict) -> None:
+    (directory / second.output_filename(JUDGE)).write_text(json.dumps(payload), encoding="utf-8")
+
+
+@pytest.mark.parametrize("frame", ["full", "recused"])
+def test_the_validator_accepts_what_the_script_publishes(stub_pipeline, monkeypatch, frame):
+    """Rows, spreads and selection, recomputed from the scores, agree with the run."""
+    payload = judged_file(stub_pipeline, monkeypatch, frame)
+    assert payload["evaluations"]
+    sentiments, base_ids = stub_sentiments()
+    validate_second_judges(CONTRACT_V2, base_ids, sentiments, stub_pipeline)
+
+
+def test_the_validator_recomputes_the_frame_over_the_whole_generation(stub_pipeline, monkeypatch):
+    """Article 1's flip exists only because of Haiku, so only a six-model frame admits it."""
+    payload = judged_file(stub_pipeline, monkeypatch)
+    sentiments, base_ids = stub_sentiments()
+    assert "1" in {row["article_id"] for row in payload["evaluations"]}
+    payload["evaluations"].append({**payload["evaluations"][0], "article_id": "4"})
+    payload["metadata"]["successful_evaluations"] += 1
+    rewrite(stub_pipeline, payload)
     with pytest.raises(ContractError, match="stale/non-eligible"):
-        validate_second_judges(CONTRACT_V2, base_ids, sentiments, tmp_path)
+        validate_second_judges(CONTRACT_V2, base_ids, sentiments, stub_pipeline)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        # The Opus panel's spread, not the judge's: what validate_arbiter_rows checks.
+        ("spread", None),
+        ("frame_spread", None),
+        ("panel_valence_flip", None),
+        ("flip_dissenters", {"luna": "positive"}),
+    ],
+)
+def test_the_validator_rejects_a_row_context_the_scores_do_not_give(
+    stub_pipeline, monkeypatch, field, value
+):
+    payload = judged_file(stub_pipeline, monkeypatch)
+    sentiments, base_ids = stub_sentiments()
+    row = payload["evaluations"][0]
+    if field == "spread":
+        published_panel = list(CONTRACT_V2.arbiter_model_ids)
+        value = calculate_three_way_spread(
+            [sentiments[m][row["article_id"]] for m in published_panel], CONTRACT_V2
+        )
+        assert value != row["spread"]
+    elif field == "panel_valence_flip":
+        value = not row["panel_valence_flip"]
+    elif field == "frame_spread":
+        value = row["spread"] if row["spread"] != row["frame_spread"] else None
+    row[field] = value
+    rewrite(stub_pipeline, payload)
+    with pytest.raises(ContractError, match="row context"):
+        validate_second_judges(CONTRACT_V2, base_ids, sentiments, stub_pipeline)
+
+
+def test_the_validator_rejects_a_row_without_its_context(stub_pipeline, monkeypatch):
+    payload = judged_file(stub_pipeline, monkeypatch)
+    sentiments, base_ids = stub_sentiments()
+    del payload["evaluations"][0]["flip_dissenters"]
+    rewrite(stub_pipeline, payload)
+    with pytest.raises(ContractError, match="row context"):
+        validate_second_judges(CONTRACT_V2, base_ids, sentiments, stub_pipeline)
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        (None, "records no selection"),
+        ({"arbiter_rule": "majority"}, "unknown rule"),
+        ({"frame": "partial"}, "unknown frame"),
+        ({"frame_models": PANEL}, "whole generation"),
+        ({"frame_articles": 2}, "frame_articles"),
+        ({"frame_in_published_arbiter": 3}, "frame_in_published_arbiter"),
+        ({"recused_only_articles": 0}, "recused_only_articles"),
+        ({"framed_articles": 1}, "framed_articles"),
+        ({"selected_articles": 4}, "selected articles"),
+        ({"threshold": 1}, "looser than the contract"),
+    ],
+    ids=[
+        "missing",
+        "rule",
+        "frame",
+        "frame-models",
+        "frame-size",
+        "in-published",
+        "recused-only",
+        "framed",
+        "selected",
+        "threshold",
+    ],
+)
+def test_the_validator_rejects_a_selection_the_scores_do_not_give(
+    stub_pipeline, monkeypatch, overrides, message
+):
+    payload = judged_file(stub_pipeline, monkeypatch)
+    sentiments, base_ids = stub_sentiments()
+    if overrides is None:
+        del payload["metadata"]["selection"]
+    else:
+        payload["metadata"]["selection"].update(overrides)
+    rewrite(stub_pipeline, payload)
+    with pytest.raises(ContractError, match=message):
+        validate_second_judges(CONTRACT_V2, base_ids, sentiments, stub_pipeline)
+
+
+def test_a_recused_frame_may_not_publish_a_flip_the_published_panel_sees(
+    stub_pipeline, monkeypatch
+):
+    """Relabelling a full run as `recused` leaves rows the recused frame never selects."""
+    payload = judged_file(stub_pipeline, monkeypatch, "full")
+    sentiments, base_ids = stub_sentiments()
+    selection = payload["metadata"]["selection"]
+    selection.update(frame="recused", framed_articles=selection["recused_only_articles"])
+    selection.pop("selected_articles")
+    rewrite(stub_pipeline, payload)
+    with pytest.raises(ContractError, match="'recused' frame"):
+        validate_second_judges(CONTRACT_V2, base_ids, sentiments, stub_pipeline)

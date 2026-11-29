@@ -1,8 +1,9 @@
 """Offline integrity checks for every checked-in browser data asset.
 
-Both published generations are validated. The shared article base is checked
-once, then each generation's score, justification, extreme-analysis, arbiter
-and manifest files are checked against their own contract.
+Both published generations are validated. The shared article base, places and
+basemap are checked once, then each generation's score, justification,
+extreme-analysis, arbiter and manifest files are checked against their own
+contract.
 
 Every check takes the directory it reads as ``data_dir``, defaulting to the
 checked-in data. The exports call the same checks on their staging directory
@@ -27,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from iwac_preprocess import (
+    BASE_FILENAME,
     CONTRACTS,
     SentimentContract,
     calculate_discrepancies,
@@ -37,7 +39,14 @@ from iwac_preprocess import (
     manifest_filename,
 )
 from iwac_preprocess.arbiter_prompt import BLIND_LABELS
-from iwac_preprocess.arbiter_selection import RULES, qualifies
+from iwac_preprocess.arbiter_selection import (
+    DIMENSIONS,
+    FRAME_RECUSED,
+    FRAMES,
+    RULES,
+    flip_dissenters,
+    qualifies,
+)
 from iwac_preprocess.extremes import CATEGORIES, check_category_labels
 from iwac_preprocess.shards import justification_shard
 
@@ -57,6 +66,10 @@ PANEL_ARBITER_MODES = {"panel", "three-way"}
 # ARBITER_BLIND_LABELS is held to by `test_arbiter_evaluation_v2.py`. A panel of N
 # models is presented as the first N labels.
 ARBITER_BLIND_LABELS = BLIND_LABELS
+# Drawn by the sentiment map; generation-independent, written by basemap-export.py.
+BASEMAP_FILENAME = "world-110m.geojson"
+# Distinguishes a key a row lacks from one stored as null.
+_MISSING = object()
 
 Sentiments = dict[str, dict[str, dict | None]]
 
@@ -101,7 +114,7 @@ def validate_source_block(payload: Mapping[str, Any], name: str) -> None:
 
 
 def validate_base(data_dir: Path = DATA_DIR) -> set[str]:
-    base = read_json("iwac_articles_base.json", data_dir)
+    base = read_json(BASE_FILENAME, data_dir)
     require(isinstance(base, list), "iwac_articles_base.json must be an array")
     ids: list[str] = []
     for index, row in enumerate(base):
@@ -129,6 +142,42 @@ def read_scores(contract: SentimentContract, data_dir: Path = DATA_DIR) -> Senti
         model_id: read_json(f"iwac_sentiment_{model_id}.json", data_dir).get("sentiments") or {}
         for model_id in contract.model_names
     }
+
+
+def validate_justification_rows(
+    contract: SentimentContract, model_id: str, shard: int, rows: Mapping[str, Any]
+) -> None:
+    """Each prose row is null or an object of the contract's justification fields.
+
+    The only structural guard against another field — the article OCR above
+    all, which the public projection masks — leaking into a public shard: a
+    row may carry nothing but ``contract.justification_suffixes``, each a
+    string or null.
+    """
+    allowed = set(contract.justification_suffixes)
+    for article_id, row in rows.items():
+        if row is None:
+            continue
+        require(
+            isinstance(row, dict),
+            f"justification {model_id}/{shard} row {article_id} must be an object or null",
+        )
+        unexpected = sorted(set(row) - allowed)
+        require(
+            not unexpected,
+            f"justification {model_id}/{shard} row {article_id} carries field(s) outside "
+            f"the contract's justifications: {unexpected}",
+        )
+        malformed = sorted(
+            field
+            for field, value in row.items()
+            if value is not None and not isinstance(value, str)
+        )
+        require(
+            not malformed,
+            f"justification {model_id}/{shard} row {article_id} has non-string prose in "
+            f"{malformed}",
+        )
 
 
 def validate_core_model(
@@ -189,7 +238,10 @@ def validate_core_model(
             prose.get("shard") == shard and prose.get("shard_count") == shard_count,
             f"justification shard metadata mismatch for {model_id}/{shard}",
         )
-        shard_ids = set(prose.get("justifications", {}))
+        rows = prose.get("justifications")
+        require(isinstance(rows, dict), f"justification {model_id}/{shard} has no map")
+        validate_justification_rows(contract, model_id, shard, rows)
+        shard_ids = set(rows)
         require(prose_ids.isdisjoint(shard_ids), f"duplicate prose IDs across {model_id} shards")
         # The browser fetches exactly the shard `justificationShard` names; a
         # row anywhere else would read as "no justification" in the detail.
@@ -342,6 +394,35 @@ def validate_places(base_ids: set[str], data_dir: Path = DATA_DIR) -> None:
         require(
             set(references).issubset(place_ids), f"article {article_id} references an unknown place"
         )
+
+
+def validate_basemap_payload(payload: Any, name: str = BASEMAP_FILENAME) -> None:
+    """A non-empty GeoJSON FeatureCollection of geometries the map can draw.
+
+    An empty upstream response would otherwise publish ``{"features": []}``,
+    a well-formed file under which the map paints no country at all.
+    """
+    require(isinstance(payload, dict), f"{name} must be an object")
+    require(payload.get("type") == "FeatureCollection", f"{name} is not a FeatureCollection")
+    features = payload.get("features")
+    require(isinstance(features, list) and bool(features), f"{name} holds no features")
+    for index, feature in enumerate(features):
+        require(
+            isinstance(feature, dict) and feature.get("type") == "Feature",
+            f"{name} feature {index} is not a Feature",
+        )
+        geometry = feature.get("geometry")
+        require(
+            isinstance(geometry, dict)
+            and isinstance(geometry.get("type"), str)
+            and isinstance(geometry.get("coordinates"), list)
+            and bool(geometry["coordinates"]),
+            f"{name} feature {index} has no geometry",
+        )
+
+
+def validate_basemap(data_dir: Path = DATA_DIR) -> None:
+    validate_basemap_payload(read_json(BASEMAP_FILENAME, data_dir))
 
 
 def validate_arbiter(
@@ -652,14 +733,158 @@ def validate_second_judges(
             evaluation_ids.issubset(eligible),
             f"{path.name} contains stale/non-eligible IDs",
         )
+        validate_second_judge_rows(contract, payload, base_ids, sentiments, path.name)
+
+
+def validate_second_judge_rows(
+    contract: SentimentContract,
+    payload: Mapping[str, Any],
+    base_ids: set[str],
+    sentiments: Mapping[str, Mapping[str, dict | None]],
+    name: str = "second judge",
+) -> None:
+    """A second judge's verdict context and recorded selection, from the scores.
+
+    `validate_arbiter_rows` cannot serve unchanged: it reads the published
+    judge's panel, while a second judge selects over the whole generation and
+    projects each row onto its *own* panel (`project_to_panel`). So each row's
+    ``spread`` and ``panel_valence_flip`` are recomputed over
+    ``panel_for(developer)``, and its ``frame_spread`` and ``flip_dissenters``
+    over every model of the generation. ``metadata.selection`` is required —
+    every second-judge file has recorded one — and its rule, frame and counts
+    must still be the ones the scores give.
+    """
+    metadata = payload.get("metadata") or {}
+    frame_models = list(contract.model_names)
+    panel = contract.panel_for(metadata.get("arbiter_developer"))
+    published_panel = list(contract.arbiter_model_ids)
+    evaluations = payload.get("evaluations", [])
+
+    def ratings(article_id: str, model_ids: Iterable[str]) -> list[dict]:
+        return [sentiments[model_id].get(article_id) or {} for model_id in model_ids]
+
+    stale: list[str] = []
+    for row in evaluations:
+        article_id = str(row.get("article_id"))
+        own, frame = ratings(article_id, panel), ratings(article_id, frame_models)
+        expected = {
+            "spread": calculate_three_way_spread(own, contract),
+            "frame_spread": calculate_three_way_spread(frame, contract),
+            "panel_valence_flip": has_polarity_valence_flip(own, contract),
+            "flip_dissenters": flip_dissenters(
+                dict(zip(frame_models, frame, strict=True)), contract
+            ),
+        }
+        if any(row.get(key, _MISSING) != value for key, value in expected.items()):
+            stale.append(article_id)
+    require(
+        not stale,
+        f"{name} stores {len(stale)} row context(s) (spread, frame_spread, "
+        f"panel_valence_flip, flip_dissenters) the scores no longer give (e.g. {stale[:5]})",
+    )
+
+    selection = metadata.get("selection")
+    require(isinstance(selection, dict), f"{name} records no selection")
+    rule = selection.get("arbiter_rule")
+    require(rule in RULES, f"{name} records unknown rule {rule!r}")
+    require(
+        selection.get("frame") in FRAMES,
+        f"{name} records unknown frame {selection.get('frame')!r}",
+    )
+    require(
+        list(selection.get("frame_models", [])) == frame_models,
+        f"{name} does not record the whole generation as its frame models",
+    )
+    threshold = selection.get("threshold", contract.significant_spread_threshold or 0)
+    require(
+        threshold >= (contract.significant_spread_threshold or 0),
+        f"{name} records a threshold looser than the contract's",
+    )
+    frame = panel_frame(
+        contract,
+        frame_models,
+        base_ids,
+        sentiments,
+        {
+            "arbiter_rule": rule,
+            "dimensions": selection.get("dimensions", list(DIMENSIONS)),
+            "threshold": threshold,
+        },
+    )
+    recused_only = {
+        article_id
+        for article_id in frame
+        if not has_polarity_valence_flip(ratings(article_id, published_panel), contract)
+    }
+    framed = recused_only if selection["frame"] == FRAME_RECUSED else frame
+    outside = sorted(
+        (
+            str(row.get("article_id"))
+            for row in evaluations
+            if str(row.get("article_id")) not in framed
+        ),
+        key=int,
+    )
+    require(
+        not outside,
+        f"{name} publishes {len(outside)} verdict(s) its recorded {selection['frame']!r} "
+        f"frame under the {rule!r} rule does not select (e.g. {outside[:5]})",
+    )
+    for key, actual in (
+        ("frame_articles", len(frame)),
+        ("frame_in_published_arbiter", len(frame) - len(recused_only)),
+        ("recused_only_articles", len(recused_only)),
+        ("framed_articles", len(framed)),
+    ):
+        if key in selection:
+            require(
+                selection[key] == actual,
+                f"{name} records {key} = {selection[key]!r}; the scores now give {actual}",
+            )
+    if "selected_articles" in selection:
+        require(
+            len(evaluations) <= selection["selected_articles"] <= len(framed),
+            f"{name} records {selection['selected_articles']!r} selected articles for "
+            f"{len(evaluations)} verdict(s) out of a frame of {len(framed)}",
+        )
+
+
+def expected_manifest_files(contract: SentimentContract) -> list[str]:
+    """What a generation's manifest must checksum: the base, scores and prose shards.
+
+    Exactly what `stage_generation` writes for every generation, the frozen v1
+    archive included (its published manifest lists the same set). The
+    extremes, places, basemap and arbiters are published by other commands and
+    carry no manifest entry.
+    """
+    names = [BASE_FILENAME]
+    for model_id in contract.model_names:
+        names.append(f"iwac_sentiment_{model_id}.json")
+        names += [
+            f"iwac_justifications_{model_id}_{shard:02d}.json"
+            for shard in range(contract.justification_shards)
+        ]
+    return names
 
 
 def validate_manifest(contract: SentimentContract, data_dir: Path = DATA_DIR) -> None:
+    """The generation's manifest, which every published generation carries.
+
+    A missing manifest is a violation, not a pass: both generations publish
+    one (``stage_generation`` writes it before the stage is validated), and a
+    manifest that lists nothing would otherwise vouch for nothing.
+    """
     name = manifest_filename(contract.analysis_version)
-    path = data_dir / name
-    if not path.exists():
-        return
+    require((data_dir / name).is_file(), f"{name} is missing")
     manifest = read_json(name, data_dir)
+    require(isinstance(manifest, dict), f"{name} must be an object")
+    files = manifest.get("files")
+    require(isinstance(files, dict), f"{name} has no file map")
+    uncovered = [entry for entry in expected_manifest_files(contract) if entry not in files]
+    require(
+        not uncovered,
+        f"{name} does not cover {len(uncovered)} of the generation's files (e.g. {uncovered[:5]})",
+    )
     require(
         manifest.get("schema_version") == contract.schema_version,
         f"{name} schema version mismatch",
@@ -713,6 +938,8 @@ def collect_violations(data_dir: Path = DATA_DIR) -> list[str]:
     """
     violations: list[str] = []
     base_ids: set[str] | None = _attempt(violations, "base", partial(validate_base, data_dir))
+    # Needs nothing else, so a failed base never hides it.
+    _attempt(violations, "basemap", partial(validate_basemap, data_dir))
     if base_ids is None:
         return violations
     _attempt(violations, "places", partial(validate_places, base_ids, data_dir))

@@ -32,6 +32,7 @@ from pathlib import Path
 
 from iwac_preprocess.publication import publish_json_files
 from shared import get_logger, get_staging_dir, get_webapp_data_dir
+from validate_generated_data import BASEMAP_FILENAME, validate_basemap
 
 logger = get_logger(__name__)
 
@@ -60,7 +61,7 @@ COORD_PRECISION = 2
 # Everything else in Natural Earth's 100+ property columns is dead weight here.
 KEEP_PROPERTIES = ("NAME", "ISO_A3")
 
-OUTPUT_FILENAME = "world-110m.geojson"
+OUTPUT_FILENAME = BASEMAP_FILENAME
 
 
 def round_coords(node):
@@ -116,6 +117,8 @@ def main(argv: list[str] | None = None) -> None:
         Path(get_staging_dir()),
         {OUTPUT_FILENAME: {"type": "FeatureCollection", "features": features}},
         indent=None,
+        # An empty or malformed upstream response must never replace the map.
+        validate=validate_basemap,
     )
 
     size = os.path.getsize(output_path)

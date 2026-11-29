@@ -18,7 +18,7 @@ from iwac_preprocess import BASE_FILENAME, CONTRACT_V1, CONTRACT_V2
 from iwac_preprocess.publication import JOURNAL
 from iwac_preprocess.refresh import RefreshSources, plan_generations, refresh_all
 from test_generation import fake_record
-from validate_generated_data import ContractError, validate_all
+from validate_generated_data import BASEMAP_FILENAME, ContractError, validate_all
 
 LOGGER = logging.getLogger("test_refresh")
 REVISION = "0123456789abcdef0123456789abcdef01234567"
@@ -76,12 +76,32 @@ def empty_v1_arbiters(target: Path) -> None:
         )
 
 
+def a_basemap(target: Path) -> None:
+    """Published by basemap-export.py, never by a refresh, which copies it through."""
+    (target / BASEMAP_FILENAME).write_text(
+        json.dumps(
+            {
+                "type": "FeatureCollection",
+                "features": [
+                    {
+                        "type": "Feature",
+                        "properties": {"name": "Togo", "iso_a3": "TGO"},
+                        "geometry": {"type": "Polygon", "coordinates": [[[0, 6], [1, 6], [0, 7]]]},
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+
 @pytest.fixture
 def published(tmp_path):
     """A complete published set for articles 1-3, built by a first full refresh."""
     target, staging = tmp_path / "data", tmp_path / "staging"
     target.mkdir()
     empty_v1_arbiters(target)
+    a_basemap(target)
     refresh_all(
         target,
         staging,
@@ -191,6 +211,19 @@ def test_a_stage_the_validator_rejects_publishes_nothing(published):
         refresh_all(target, staging, validate=reject, sources=FakeUpstream([1, 2, 3]).sources())
     assert digests(target) == before
     assert not (target / JOURNAL).exists()
+
+
+@pytest.mark.parametrize("lost", ["iwac_data_manifest.json", BASEMAP_FILENAME])
+def test_a_stage_missing_a_file_no_refresh_rewrites_publishes_nothing(published, lost):
+    """A v2 refresh copies the v1 manifest and the basemap through; their loss fails it."""
+    target, staging = published
+    (target / lost).unlink()
+    before = digests(target)
+    with pytest.raises(ContractError, match=lost.replace(".", r"\.")):
+        refresh_all(
+            target, staging, validate=validate_all, sources=FakeUpstream([1, 2, 3]).sources()
+        )
+    assert digests(target) == before
 
 
 def test_a_dry_run_validates_the_whole_stage_but_publishes_nothing(published):

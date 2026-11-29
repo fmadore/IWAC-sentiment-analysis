@@ -117,6 +117,9 @@ from iwac_preprocess.arbiter_run import (
 )
 from iwac_preprocess.arbiter_schema import ArbiterResponseV2, convert_response, inline_json_schema
 from iwac_preprocess.arbiter_selection import (
+    FRAME_FULL,
+    FRAME_RECUSED,
+    FRAMES,
     RULE_VALENCE,
     SelectionError,
     apply_limit,
@@ -151,9 +154,6 @@ CONTRACT = CONTRACT_V2
 # The frame is the generation's panel: every model, recused or not, may put an
 # article in it. Only the judge's panel ever reaches the prompt.
 FRAME_MODEL_IDS = list(CONTRACT.model_names)
-FRAME_FULL = "full"
-FRAME_RECUSED = "recused"
-FRAMES = (FRAME_FULL, FRAME_RECUSED)
 DEFAULT_FRAME = FRAME_FULL
 
 # Thinking and the answer share this budget on Gemini 4 Argon; Google advises at
