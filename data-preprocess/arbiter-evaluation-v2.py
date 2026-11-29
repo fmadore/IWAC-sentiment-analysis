@@ -73,6 +73,7 @@ import argparse
 import json
 import os
 import random
+from collections.abc import Sequence
 from dataclasses import asdict
 from functools import cache, partial
 from pathlib import Path
@@ -409,6 +410,17 @@ def save_results(path: str | Path, evaluations: list[dict], metadata: dict) -> N
     )
 
 
+def limit_dimensions(rule: str, dimensions: Sequence[str]) -> tuple[str, ...]:
+    """The dimensions ``--limit`` ranks on: the ones the rule selected on.
+
+    The valence rule selects on polarity alone and ignores ``--dimensions``, so
+    ranking its frame on all three would keep the widest subjectivity or
+    centrality spreads rather than the widest reversals — the same ranking the
+    second judge uses.
+    """
+    return ("polarity",) if rule == RULE_VALENCE else tuple(dimensions)
+
+
 def report_estimate(estimate: dict, effort: str) -> None:
     logger.info("Estimated spend for %d call(s) at effort=%s:", estimate["calls"], effort)
     logger.info(
@@ -580,13 +592,14 @@ def run(args: argparse.Namespace) -> int:
             ", ".join(missing_text[:5]),
         )
 
-    selected = apply_limit(with_text, args.limit, args.dimensions)
+    ranked_on = limit_dimensions(args.rule, args.dimensions)
+    selected = apply_limit(with_text, args.limit, ranked_on)
     if args.limit is not None:
         logger.info(
             "--limit %d kept the %d widest disagreements, ranked on %s",
             args.limit,
             len(selected),
-            " / ".join(args.dimensions),
+            " / ".join(ranked_on),
         )
 
     selection = {
@@ -659,12 +672,8 @@ def run(args: argparse.Namespace) -> int:
             len(panel_run.remaining),
         )
         report_estimate(estimate, args.effort)
-        notice = panel_run.transition_notice(len(panel_run.remaining), estimate["usd"])
-        if notice:
+        for notice in panel_run.dry_run_notices(estimate["usd"]):
             logger.warning("%s", notice)
-        refusal = panel_run.shrink_refusal()
-        if refusal and not panel_run.remaining:
-            logger.warning("%s", refusal)
         logger.info("No API call was made and no file was written.")
         return 0
 

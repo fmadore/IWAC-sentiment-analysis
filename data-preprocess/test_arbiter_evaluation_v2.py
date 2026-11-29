@@ -1071,6 +1071,60 @@ def test_dry_run_honours_the_dimension_filter(stub_pipeline, caplog):
     assert "0 selected" in caplog.text
 
 
+def test_limit_dimensions_follow_the_rule():
+    """The valence rule selects on polarity alone, so --limit must rank on it alone."""
+    assert arbiter.limit_dimensions(arbiter.RULE_VALENCE, list(arbiter.DIMENSIONS)) == ("polarity",)
+    assert arbiter.limit_dimensions("spread", ["subjectivity"]) == ("subjectivity",)
+    assert arbiter.limit_dimensions("union", list(arbiter.DIMENSIONS)) == tuple(arbiter.DIMENSIONS)
+
+
+def test_a_valence_limit_keeps_the_widest_reversal_not_the_noisiest_article(
+    stub_pipeline, monkeypatch, caplog
+):
+    """Ranked on all three dimensions, the two-rank flip with loud subjectivity
+    and centrality spreads would outrank the four-rank reversal."""
+    narrow_flip_loud_elsewhere = {
+        model_id: (polarity, subjectivity, centrality)
+        for model_id, polarity, subjectivity, centrality in zip(
+            MODEL_IDS,
+            ["Positif", "Négatif", "Neutre", "Neutre", "Neutre"],
+            ["Très objectif", "Très subjectif", "Mixte", "Mixte", "Mixte"],
+            ["Très central", "Marginal", "Central", "Central", "Central"],
+            strict=True,
+        )
+    }
+    wide_reversal = spread_of(["Très positif", "Très négatif", "Neutre", "Neutre", "Neutre"])
+    records = [record(10, narrow_flip_loud_elsewhere), record(20, wide_reversal)]
+    monkeypatch.setattr(
+        arbiter, "load_dataset_records", lambda revision=None: (list(records), "rev-scores")
+    )
+    monkeypatch.setattr(
+        arbiter, "load_article_texts", stub_texts({"10": "Texte dix.", "20": "Texte vingt."})
+    )
+    kept: list = []
+    original = arbiter.apply_limit
+
+    def spy(articles, limit, dimensions):
+        result = original(articles, limit, dimensions)
+        kept.append([str(article["o:id"]) for article in result])
+        return result
+
+    monkeypatch.setattr(arbiter, "apply_limit", spy)
+    with caplog.at_level("INFO"):
+        assert arbiter.main(["--dry-run", "--rule", "valence", "--limit", "1"]) == 0
+    assert kept == [["20"]]
+    assert "ranked on polarity" in caplog.text
+    # The control: the old three-dimension ranking picks the other article.
+    assert [
+        str(a["o:id"])
+        for a in original(
+            arbiter.find_three_way_conflicts(records, rule=arbiter.RULE_VALENCE),
+            1,
+            list(arbiter.DIMENSIONS),
+        )
+    ] == ["10"]
+
+
 def test_a_threshold_below_the_contract_exits_nonzero_before_spending(stub_pipeline):
     assert arbiter.main(["--dry-run", "--threshold", "1"]) == 2
 

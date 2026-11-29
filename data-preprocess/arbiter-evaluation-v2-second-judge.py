@@ -311,6 +311,11 @@ PROVIDER_ENV_NAMES = {PROVIDER_GOOGLE: ("GOOGLE_API_KEY", "GEMINI_API_KEY")}
 # ============================================================================
 
 
+def panel_flip_hidden(selected: list[dict]) -> int:
+    """How many selected rows show the judge no flip (its recused member was the dissenter)."""
+    return sum(1 for article in selected if not article["panel_valence_flip"])
+
+
 def build_fingerprint(
     judge: JudgeSpec,
     source_revision: str,
@@ -654,20 +659,22 @@ def run(args: argparse.Namespace, judge: JudgeSpec) -> int:
             ", ".join(missing_text[:5]),
         )
     projected = [project_to_panel(article, panel) for article in with_text]
-    hidden = sum(1 for article in projected if not article["panel_valence_flip"])
-    logger.info(
-        "%s sees no flip on %d of the %d framed articles: the only reader across the line "
-        "is its own recused member (%s). It still scores them.",
-        judge.display_name,
-        hidden,
-        len(projected),
-        ", ".join(recused),
-    )
     selected = apply_limit(projected, args.limit, ("polarity",))
     if args.limit is not None:
         logger.info(
             "--limit %d kept the %d widest polarity disagreements", args.limit, len(selected)
         )
+    # Counted over the selection, so the metadata never sets a hidden count
+    # beside a smaller ``selected_articles`` after a --limit.
+    hidden = panel_flip_hidden(selected)
+    logger.info(
+        "%s sees no flip on %d of the %d selected articles: the only reader across the line "
+        "is its own recused member (%s). It still scores them.",
+        judge.display_name,
+        hidden,
+        len(selected),
+        ", ".join(recused),
+    )
 
     selection = {
         "arbiter_rule": RULE_VALENCE,
@@ -789,6 +796,8 @@ def run(args: argparse.Namespace, judge: JudgeSpec) -> int:
         )
         logger.info("Every registered judge, at its default effort and today's rates:")
         report_alternatives(rows, recused_only, texts, args.prompt_version)
+        for notice in panel_run.dry_run_notices(estimate["usd"]):
+            logger.warning("%s", notice)
         compare_with_published(records, panel_run.evaluations, judge, published_path, logger)
         logger.info("No API call was made and no file was written.")
         return 0

@@ -453,7 +453,7 @@ class PanelRun:
         """
         cache = PanelCache.load(cache_path, output_path, panel, effort)
         permutation = resolve_blind_permutation(
-            cache.metadata, panel, populated=bool(cache.evaluations)
+            cache.metadata, panel, populated=bool(cache.evaluations or cache.failures)
         )
         usage = ArbiterUsage.from_metadata(cache.metadata.get("usage"), usage_provider)
         run = cls(
@@ -629,6 +629,22 @@ class PanelRun:
             f"verdicts until the {self.prompt_version} selection holds at least as many "
             "(or pass --allow-shrink)."
         )
+
+    def dry_run_notices(self, usd: float) -> list[str]:
+        """The warnings a paid run would log before calling or publishing.
+
+        The paid path gets the transition notice from `finish` and the shrink
+        refusal from `publish` when nothing remains; a dry run must say the same
+        without doing either.
+        """
+        notices = []
+        notice = self.transition_notice(len(self.remaining), usd)
+        if notice:
+            notices.append(notice)
+        refusal = self.shrink_refusal()
+        if refusal and not self.remaining:
+            notices.append(refusal)
+        return notices
 
     # -- publication ---------------------------------------------------------
 

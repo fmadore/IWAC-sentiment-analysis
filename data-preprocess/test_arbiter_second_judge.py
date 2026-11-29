@@ -24,10 +24,12 @@ from iwac_preprocess.arbiter_judges import (
     JUDGES,
     PAID_PROVIDERS,
     PROVIDER_GOOGLE,
+    PROVIDER_OPENAI,
     TIER_FLEX,
     ArbiterUsage,
     Rates,
     estimate_judge_cost,
+    format_estimate,
     judge_panel,
 )
 from iwac_preprocess.arbiter_selection import (
@@ -474,6 +476,33 @@ def test_usage_resumes_from_the_recorded_metadata():
     assert ArbiterUsage(PROVIDER_GOOGLE).as_metadata() == {}
 
 
+def test_every_registered_judge_can_resume_its_recorded_usage():
+    """`from_metadata` keyed only Anthropic and Google, so an OpenAI judge raised KeyError."""
+    for judge in JUDGES.values():
+        assert ArbiterUsage.from_metadata({}, judge.provider).calls == 0
+
+
+def test_openai_usage_resumes_under_the_counters_it_is_published_with():
+    stored = {
+        "calls": 2,
+        "input_tokens": 9000,  # Responses API usage.input_tokens
+        "cached_input_tokens": 4000,  # input_tokens_details.cached_tokens
+        "output_tokens": 1500,  # usage.output_tokens, reasoning included
+        "thought_tokens": 900,  # output_tokens_details.reasoning_tokens
+        "generated_tokens": 1500,
+        "usd": 0.04,
+    }
+    resumed = ArbiterUsage.from_metadata(stored, PROVIDER_OPENAI)
+    assert (resumed.calls, resumed.input_tokens, resumed.cached_input_tokens) == (2, 9000, 4000)
+    assert (resumed.output_tokens, resumed.thought_tokens, resumed.generated_tokens) == (
+        1500,
+        900,
+        1500,
+    )
+    assert resumed.usd == pytest.approx(0.04)
+    assert {key: resumed.as_metadata()[key] for key in stored} == stored
+
+
 # ---------------------------------------------------------------------------
 # Judge comparison
 # ---------------------------------------------------------------------------
@@ -494,6 +523,14 @@ def test_judge_agreement_counts_exact_within_one_and_sign():
     assert agreement["comparable"] == 3
     assert agreement["within_one"] == 3
     assert agreement["same_sign"] == 2
+
+
+def test_format_estimate_shows_the_point_and_its_interval():
+    assert format_estimate(0.5, [0.25, 0.75], percent=True) == "50.0% [25.0%, 75.0%]"
+    assert format_estimate(0.4123, [0.1, 0.7]) == "0.412 [0.100, 0.700]"
+    assert format_estimate(-0.05, [-0.2, 0.1], signed=True) == "-0.050 [-0.200, +0.100]"
+    assert format_estimate(0.3, None) == "0.300 [interval n/a]"
+    assert format_estimate(None, None) == "n/a"
 
 
 def test_polarity_verdicts_read_the_published_shape():
@@ -590,7 +627,7 @@ def test_dry_run_reports_the_frame_and_prices_both_frames(stub_pipeline, caplog)
     text = caplog.text
     assert "3 six-model valence flips; 2 also flip over the published arbiter's panel" in text
     assert "1 exist only because of haiku (1 as the sole negative reader, 0 as the sole" in text
-    assert "sees no flip on 1 of the 3 framed articles" in text
+    assert "sees no flip on 1 of the 3 selected articles" in text
     assert "(a) --frame recused: 1 call(s)" in text
     assert "(b) --frame full: 3 call(s)" in text
     assert "No API call was made" in text
@@ -669,6 +706,42 @@ def test_systematic_truncation_trips_the_failure_breaker(stub_pipeline, monkeypa
     assert output_of(stub_pipeline)["metadata"]["usage"]["calls"] == 2
 
 
+@pytest.mark.parametrize(("limit", "hidden"), [(2, 0), (3, 1)])
+def test_the_hidden_flip_count_describes_the_selection_not_the_frame(stub_pipeline, limit, hidden):
+    """Gemma's row ranks last on the judge's polarity spread, so --limit 2 drops it."""
+    assert second.main(["--prune-cache-only", "--limit", str(limit)]) == 0
+    selection = output_of(stub_pipeline)["metadata"]["selection"]
+    assert selection["framed_articles"] == 3
+    assert selection["selected_articles"] == limit
+    assert selection["panel_flip_hidden"] == hidden
+    assert second.panel_flip_hidden([{"panel_valence_flip": False}]) == 1
+
+
+def test_the_dry_run_warns_of_a_prompt_transition(stub_pipeline, monkeypatch, caplog):
+    client = FakeClient(interaction(text=valid_json()))
+    monkeypatch.setitem(second.CLIENT_FACTORIES, "google", lambda api_key: client)
+    assert second.main(["--frame", "recused", "--yes"]) == 0
+    path = stub_pipeline / second.output_filename(JUDGE)
+    published = json.loads(path.read_text(encoding="utf-8"))
+    published["metadata"]["prompt_version"] = "v2.2.0"
+    path.write_text(json.dumps(published), encoding="utf-8")
+    with caplog.at_level("WARNING"):
+        assert second.main(["--frame", "full", "--dry-run"]) == 0
+    assert "1 published verdicts were judged under prompt v2.2.0" in caplog.text
+    assert "needs 2 call(s)" in caplog.text
+    assert len(client.calls) == 1
+
+
+def test_the_dry_run_warns_that_publishing_would_shrink(stub_pipeline, monkeypatch, caplog):
+    client = FakeClient(interaction(text=valid_json()))
+    monkeypatch.setitem(second.CLIENT_FACTORIES, "google", lambda api_key: client)
+    assert second.main(["--frame", "full", "--yes"]) == 0
+    with caplog.at_level("WARNING"):
+        assert second.main(["--frame", "recused", "--dry-run"]) == 0
+    assert "it holds 3 evaluations and this run has 1, so 2 would be lost" in caplog.text
+    assert len(client.calls) == 3
+
+
 def test_a_rerun_with_another_effort_is_refused_rather_than_relabelled(stub_pipeline, monkeypatch):
     client = FakeClient(interaction(text=valid_json()))
     monkeypatch.setitem(second.CLIENT_FACTORIES, "google", lambda api_key: client)
@@ -689,8 +762,13 @@ def test_the_comparison_runs_against_the_published_arbiter(stub_pipeline, monkey
     (stub_pipeline / second.ARBITER_V2_FILENAME).write_text(json.dumps(published), encoding="utf-8")
     with caplog.at_level("INFO"):
         assert second.main(["--yes"]) == 0
-    assert "Judge agreement on 2 shared articles: exact 1" in caplog.text
-    assert "own-developer affinity" in caplog.text
+    text = caplog.text
+    assert "Judge agreement on 2 shared articles (95% article-bootstrap intervals" in text
+    assert "exact 1 of 2: 50.0% [" in text
+    # The κ statistics and their intervals were computed and then discarded.
+    assert "Cohen's kappa " in text and "quadratic-weighted kappa " in text
+    assert "over the 2 comparable" in text
+    assert "own-developer affinity" in text
 
 
 # ---------------------------------------------------------------------------
