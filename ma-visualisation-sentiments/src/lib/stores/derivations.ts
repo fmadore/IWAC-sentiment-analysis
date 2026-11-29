@@ -388,55 +388,56 @@ export function filterComparisons(
 	const countrySet = criterion(countries);
 	const journalSet = criterion(journals);
 	const dimensions = new Set(filters.dimensions);
+	// No dimension selected means "no dimension filter": rows pass unchanged,
+	// agreeing ones included. Any selection — all three included — keeps only
+	// rows that differ on a selected dimension.
 	const allDimensions = dimensions.size === 0;
+	// With every dimension selected the masked discrepancy equals the stored one
+	// (`calculateDiscrepancies` applies the same conflict rule), so it is reused
+	// rather than rebuilt for every row.
+	const everyDimension =
+		dimensions.has('polarity') && dimensions.has('subjectivity') && dimensions.has('centrality');
 
-	return comparisons
-		.map((comparison) => {
-			const originalDisc = comparison.discrepancies;
-			if (allDimensions) return comparison;
+	const result: ComparisonData[] = [];
+	for (const comparison of comparisons) {
+		// Cheap corpus facets first, so rejected rows never allocate.
+		if (countrySet && !countrySet.has(comparison.article.Country || '')) continue;
+		if (journalSet && !journalSet.has(getJournalName(comparison.article))) continue;
 
-			const polarityDiff = dimensions.has('polarity') ? originalDisc.polarityDiff : 0;
-			const subjectivityDiff = dimensions.has('subjectivity') ? originalDisc.subjectivityDiff : 0;
-			const centralityDiff = dimensions.has('centrality') ? originalDisc.centralityDiff : 0;
-			const filteredDiscrepancy: DiscrepancyInfo = {
-				polarityDiff,
-				subjectivityDiff,
-				centralityDiff,
-				totalDiff: polarityDiff + subjectivityDiff + centralityDiff,
-				hasConflict:
-					polarityDiff >= SIGNIFICANT_CONFLICT_THRESHOLD ||
-					subjectivityDiff >= SIGNIFICANT_CONFLICT_THRESHOLD ||
-					centralityDiff >= SIGNIFICANT_CONFLICT_THRESHOLD,
-				isComparable: originalDisc.isComparable
-			};
+		const masked =
+			allDimensions || everyDimension ? comparison : maskDimensions(comparison, dimensions);
+		const disc = masked.discrepancies;
 
-			return { ...comparison, discrepancies: filteredDiscrepancy };
-		})
-		.filter((comparison) => {
-			if (countrySet && !countrySet.has(comparison.article.Country || '')) {
-				return false;
-			}
+		if (filters.excludeNonApplicable && !disc.isComparable) continue;
+		if (disc.totalDiff < filters.minDifference || disc.totalDiff > filters.maxDifference) continue;
+		if (!allDimensions && disc.totalDiff <= 0) continue;
 
-			if (journalSet && !journalSet.has(getJournalName(comparison.article))) {
-				return false;
-			}
+		result.push(masked);
+	}
+	return result;
+}
 
-			if (filters.excludeNonApplicable && !comparison.discrepancies.isComparable) {
-				return false;
-			}
-
-			const disc = comparison.discrepancies;
-
-			if (disc.totalDiff < filters.minDifference || disc.totalDiff > filters.maxDifference) {
-				return false;
-			}
-
-			if (allDimensions) {
-				return true;
-			}
-
-			return disc.totalDiff > 0;
-		});
+/** The comparison with unselected dimensions zeroed and the totals recomputed. */
+function maskDimensions(
+	comparison: ComparisonData,
+	dimensions: ReadonlySet<string>
+): ComparisonData {
+	const originalDisc = comparison.discrepancies;
+	const polarityDiff = dimensions.has('polarity') ? originalDisc.polarityDiff : 0;
+	const subjectivityDiff = dimensions.has('subjectivity') ? originalDisc.subjectivityDiff : 0;
+	const centralityDiff = dimensions.has('centrality') ? originalDisc.centralityDiff : 0;
+	const filteredDiscrepancy: DiscrepancyInfo = {
+		polarityDiff,
+		subjectivityDiff,
+		centralityDiff,
+		totalDiff: polarityDiff + subjectivityDiff + centralityDiff,
+		hasConflict:
+			polarityDiff >= SIGNIFICANT_CONFLICT_THRESHOLD ||
+			subjectivityDiff >= SIGNIFICANT_CONFLICT_THRESHOLD ||
+			centralityDiff >= SIGNIFICANT_CONFLICT_THRESHOLD,
+		isComparable: originalDisc.isComparable
+	};
+	return { ...comparison, discrepancies: filteredDiscrepancy };
 }
 
 export interface ComparisonStatistics {

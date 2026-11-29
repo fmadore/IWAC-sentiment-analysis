@@ -222,6 +222,32 @@ describe('filterComparisons', () => {
 		expect(result).toHaveLength(0); // polarity masked out, nothing left to differ
 	});
 
+	it('drops agreeing rows in the default all-dimensions state', () => {
+		const rows = [comparison(1, 'Positif', 'Positif'), comparison(2, 'Positif', 'Neutre')];
+		const result = filterComparisons(rows, baseFilter, [], []);
+		expect(result.map((c) => c.article['o:id'])).toEqual([2]);
+		// Nothing is masked, so the stored discrepancy is passed through as-is.
+		expect(result[0]).toBe(rows[1]);
+	});
+
+	it('keeps agreeing rows when no dimension is selected', () => {
+		const rows = [comparison(1, 'Positif', 'Positif'), comparison(2, 'Positif', 'Neutre')];
+		const result = filterComparisons(rows, { ...baseFilter, dimensions: [] }, [], []);
+		expect(result.map((c) => c.article['o:id'])).toEqual([1, 2]);
+	});
+
+	it('recomputes the conflict flag over the selected dimensions only', () => {
+		const rows = [comparison(1, 'Très positif', 'Très négatif')];
+		const [row] = filterComparisons(
+			rows,
+			{ ...baseFilter, dimensions: ['polarity', 'subjectivity'] },
+			[],
+			[]
+		);
+		expect(row.discrepancies.totalDiff).toBe(rows[0].discrepancies.polarityDiff);
+		expect(row.discrepancies.hasConflict).toBe(true);
+	});
+
 	it('respects country filters', () => {
 		const rows = [
 			{ ...comparison(1, 'Très positif', 'Très négatif'), article: comparisonArticle(1, 'Togo') },

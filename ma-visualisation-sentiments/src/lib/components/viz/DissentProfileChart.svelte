@@ -53,10 +53,7 @@
 	import type { DatasetId } from '#lib/types/data.js';
 	import {
 		barycentric,
-		rankNewspaperDisagreement,
 		TRIANGLE_CORNERS,
-		type AgreementDimension,
-		type ConsensusRow,
 		type NewspaperDisagreement
 	} from '#lib/utils/consensus.js';
 	import ChartTypeToggle from './ChartTypeToggle.svelte';
@@ -73,20 +70,13 @@
 	import TriangleIcon from '@lucide/svelte/icons/triangle';
 
 	interface DissentProfileChartProps {
-		rows: ConsensusRow[];
+		/** Ranked once by ConsensusSection, which mounts the three charts reading it. */
+		ranked: NewspaperDisagreement[];
 		models: readonly string[];
-		dimension: AgreementDimension;
-		includeDeclined: boolean;
 		minArticles?: number;
 	}
 
-	let {
-		rows,
-		models,
-		dimension,
-		includeDeclined,
-		minArticles = 30
-	}: DissentProfileChartProps = $props();
+	let { ranked, models, minArticles = 30 }: DissentProfileChartProps = $props();
 
 	// Compact layout follows the chart's own width, not the window's.
 	let containerWidth = $state<number>();
@@ -124,10 +114,6 @@
 		title: $t.agreement.dissentTitle,
 		subtitle: $t.agreement.dissentSubtitle
 	}));
-
-	let ranked = $derived(
-		rankNewspaperDisagreement(rows, dimension, models.length, { includeDeclined, minArticles })
-	);
 
 	/** Ranked by how often anyone breaks ranks, so the contested titles lead. */
 	let byDissent = $derived([...ranked].sort((a, b) => a.unanimity - b.unanimity));
