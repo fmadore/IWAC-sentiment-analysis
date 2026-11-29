@@ -19,6 +19,7 @@
 	import Chart from './CitableChart.svelte';
 	import { dec, num, pct } from '#lib/i18n/utils.js';
 	import { init } from '#lib/utils/echartsSetup.js';
+	import { tooltipHeader, tooltipPanel, tooltipRow } from '#lib/utils/chartFormatters.js';
 	import type { EChartsOption } from 'echarts';
 	import { isCompactWidth } from '#lib/utils/viewport.svelte.js';
 	import { useChartCardHeading } from '#lib/components/ui/chartCardHeading.svelte.js';
@@ -99,18 +100,13 @@
 					const bucket = buckets[i];
 					if (!bucket) return '';
 
-					return `<div style="min-width:220px;">
-						<div style="font-weight:600;margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid ${chartColors.border.light};">${bucket.key}</div>
-						<div style="display:flex;justify-content:space-between;padding:2px 0;">
-							<span>${currentT.comparison.averageDiscrepancy}:</span><strong>${$dec(bucket.meanTotal, 2)}</strong>
-						</div>
-						<div style="display:flex;justify-content:space-between;padding:2px 0;">
-							<span>${currentT.comparison.highConflicts}:</span><strong>${$pct(bucket.conflictRate / 100, 1)}</strong>
-						</div>
-						<div style="display:flex;justify-content:space-between;padding:2px 0;">
-							<span>${currentT.common.articles}:</span><strong>${$num(bucket.n)}</strong>
-						</div>
-					</div>`;
+					return tooltipPanel(
+						220,
+						tooltipHeader(bucket.key),
+						tooltipRow(currentT.comparison.averageDiscrepancy, $dec(bucket.meanTotal, 2)),
+						tooltipRow(currentT.comparison.highConflicts, $pct(bucket.conflictRate / 100, 1)),
+						tooltipRow(currentT.common.articles, $num(bucket.n))
+					);
 				}
 			},
 			legend: {

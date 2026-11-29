@@ -225,20 +225,6 @@ export function getFontSize(
 }
 
 /**
- * Common title style configuration. Charts inside ChartCard now get their
- * title from the card header, so this is rarely used — kept for charts that
- * render standalone (heatmap legend titles, etc.).
- */
-export function getTitleStyle(isMobile: boolean) {
-	return {
-		color: chartColors.text.primary,
-		fontWeight: 600 as const,
-		fontSize: getFontSize(isMobile, 'title'),
-		fontFamily: '"Source Serif 4", "Source Serif Pro", Georgia, "Times New Roman", Times, serif'
-	};
-}
-
-/**
  * Tooltip — opaque editorial panel, no backdrop blur. Tooltips appear *over*
  * chart canvases; blur there read as cheap glass-over-data. FT/Bloomberg
  * tooltips are flat and high-contrast.

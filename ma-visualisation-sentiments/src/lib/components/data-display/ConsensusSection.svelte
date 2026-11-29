@@ -25,7 +25,7 @@
 	import { dec, num, pct } from '#lib/i18n/utils.js';
 	import type { AgreementDimension } from '#lib/stores/index.js';
 	import { AGREEMENT_DIMENSIONS } from '#lib/stores/index.js';
-	import { profileDissent, usableValues } from '#lib/utils/consensus.js';
+	import { profileDissent, rankNewspaperDisagreement, usableValues } from '#lib/utils/consensus.js';
 	import { t } from '#lib/i18n/index.js';
 	import StatCard from '#lib/components/common/StatCard.svelte';
 	import StatCardGrid from '#lib/components/common/StatCardGrid.svelte';
@@ -72,6 +72,20 @@
 		AGREEMENT_DIMENSIONS.map((d) => profileDissent(rows, d, models.length, includeDeclined))
 	);
 	const profile = $derived(profiles[AGREEMENT_DIMENSIONS.indexOf(dimension)]);
+
+	/** Titles with fewer articles than this are left off the per-newspaper charts. */
+	const MIN_ARTICLES = 30;
+
+	/**
+	 * Computed once here: the disagreement ranking, the dissent profile and the
+	 * scatter all read the same ranking, and each used to recompute it.
+	 */
+	const ranked = $derived(
+		rankNewspaperDisagreement(rows, dimension, models.length, {
+			includeDeclined,
+			minArticles: MIN_ARTICLES
+		})
+	);
 
 	/** Mean of (max − min) over the rows the current setting keeps. */
 	const meanSpread = $derived.by(() => {
@@ -213,11 +227,17 @@
 </ChartCard>
 
 <ChartCard variant="comparison" class="mb-6">
-	<NewspaperDisagreementChart {rows} modelCount={models.length} {dimension} {includeDeclined} />
+	<NewspaperDisagreementChart
+		{rows}
+		ranks={ranked}
+		{dimension}
+		{includeDeclined}
+		minArticles={MIN_ARTICLES}
+	/>
 </ChartCard>
 
 <ChartCard variant="comparison" class="mb-6">
-	<DissentProfileChart {rows} {models} {dimension} {includeDeclined} />
+	<DissentProfileChart {ranked} {models} minArticles={MIN_ARTICLES} />
 </ChartCard>
 
 <ChartCard variant="comparison" class="mb-6">
@@ -229,7 +249,7 @@
 </ChartCard>
 
 <ChartCard variant="comparison">
-	<ConsensusScatterChart {rows} modelCount={models.length} {dimension} {includeDeclined} />
+	<ConsensusScatterChart {ranked} {dimension} {includeDeclined} minArticles={MIN_ARTICLES} />
 </ChartCard>
 
 <style>

@@ -117,6 +117,9 @@ from iwac_preprocess.arbiter_run import (
 )
 from iwac_preprocess.arbiter_schema import ArbiterResponseV2, convert_response, inline_json_schema
 from iwac_preprocess.arbiter_selection import (
+    FRAME_FULL,
+    FRAME_RECUSED,
+    FRAMES,
     RULE_VALENCE,
     SelectionError,
     apply_limit,
@@ -151,9 +154,6 @@ CONTRACT = CONTRACT_V2
 # The frame is the generation's panel: every model, recused or not, may put an
 # article in it. Only the judge's panel ever reaches the prompt.
 FRAME_MODEL_IDS = list(CONTRACT.model_names)
-FRAME_FULL = "full"
-FRAME_RECUSED = "recused"
-FRAMES = (FRAME_FULL, FRAME_RECUSED)
 DEFAULT_FRAME = FRAME_FULL
 
 # Thinking and the answer share this budget on Gemini 4 Argon; Google advises at
@@ -309,6 +309,11 @@ PROVIDER_ENV_NAMES = {PROVIDER_GOOGLE: ("GOOGLE_API_KEY", "GEMINI_API_KEY")}
 # ============================================================================
 # Cache and output
 # ============================================================================
+
+
+def panel_flip_hidden(selected: list[dict]) -> int:
+    """How many selected rows show the judge no flip (its recused member was the dissenter)."""
+    return sum(1 for article in selected if not article["panel_valence_flip"])
 
 
 def build_fingerprint(
@@ -654,20 +659,22 @@ def run(args: argparse.Namespace, judge: JudgeSpec) -> int:
             ", ".join(missing_text[:5]),
         )
     projected = [project_to_panel(article, panel) for article in with_text]
-    hidden = sum(1 for article in projected if not article["panel_valence_flip"])
-    logger.info(
-        "%s sees no flip on %d of the %d framed articles: the only reader across the line "
-        "is its own recused member (%s). It still scores them.",
-        judge.display_name,
-        hidden,
-        len(projected),
-        ", ".join(recused),
-    )
     selected = apply_limit(projected, args.limit, ("polarity",))
     if args.limit is not None:
         logger.info(
             "--limit %d kept the %d widest polarity disagreements", args.limit, len(selected)
         )
+    # Counted over the selection, so the metadata never sets a hidden count
+    # beside a smaller ``selected_articles`` after a --limit.
+    hidden = panel_flip_hidden(selected)
+    logger.info(
+        "%s sees no flip on %d of the %d selected articles: the only reader across the line "
+        "is its own recused member (%s). It still scores them.",
+        judge.display_name,
+        hidden,
+        len(selected),
+        ", ".join(recused),
+    )
 
     selection = {
         "arbiter_rule": RULE_VALENCE,
@@ -789,6 +796,8 @@ def run(args: argparse.Namespace, judge: JudgeSpec) -> int:
         )
         logger.info("Every registered judge, at its default effort and today's rates:")
         report_alternatives(rows, recused_only, texts, args.prompt_version)
+        for notice in panel_run.dry_run_notices(estimate["usd"]):
+            logger.warning("%s", notice)
         compare_with_published(records, panel_run.evaluations, judge, published_path, logger)
         logger.info("No API call was made and no file was written.")
         return 0

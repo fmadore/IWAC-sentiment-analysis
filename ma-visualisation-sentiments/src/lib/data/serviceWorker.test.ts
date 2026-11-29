@@ -80,7 +80,13 @@ function worker(network: (request: Request | string) => Promise<Response>) {
 		skipWaiting,
 		claim,
 		dispatch,
-		request: async (path = dataPath) => (await dispatch('fetch', new Request(origin + path)))!
+		request: async (path = dataPath) => (await dispatch('fetch', new Request(origin + path)))!,
+		/** A top-level navigation. `new Request()` refuses mode 'navigate', so it is set on the instance. */
+		navigate: async (path: string) => {
+			const request = new Request(origin + path);
+			Object.defineProperty(request, 'mode', { value: 'navigate' });
+			return (await dispatch('fetch', request))!;
+		}
 	};
 }
 
@@ -148,5 +154,52 @@ describe('published service worker', () => {
 		expect((await data.keys()).map((request) => new URL(request.url).pathname)).toEqual([
 			`${base}/data/releases/${release}/iwac_articles_base.json`
 		]);
+	});
+});
+
+describe('navigations', () => {
+	const shell = `${base}/`;
+	const runtime = 'iwac-runtime-current';
+
+	async function installed(network: (request: Request | string) => Promise<Response>) {
+		const app = worker(async () => new Response('installed shell'));
+		await app.dispatch('install');
+		app.fetch.mockImplementation(network);
+		return app;
+	}
+
+	it('returns a genuine 404 instead of the app shell', async () => {
+		const app = await installed(async () => new Response('not found page', { status: 404 }));
+		const response = await app.navigate(`${base}/unknown`);
+		expect(response.status).toBe(404);
+		expect(await response.text()).toBe('not found page');
+		expect(await (await app.open(runtime)).keys()).toEqual([]);
+	});
+
+	it('falls back to the installed shell on a server error or offline', async () => {
+		const app = await installed(async () => new Response('down', { status: 503 }));
+		expect(await (await app.navigate(`${base}/?view=map`)).text()).toBe('installed shell');
+		app.fetch.mockRejectedValue(new TypeError('offline'));
+		expect(await (await app.navigate(`${base}/?view=map`)).text()).toBe('installed shell');
+	});
+
+	it('caches one shell per path, whatever the query string', async () => {
+		const app = await installed(async () => new Response('fresh shell'));
+		await app.navigate(`${base}/?dataset=qwen`);
+		await app.navigate(`${base}/?dataset=luna&view=map#top`);
+		const keys = (await (await app.open(runtime)).keys()).map((request) => request.url);
+		expect(keys).toEqual([`${origin}${base}/`]);
+
+		app.fetch.mockRejectedValue(new TypeError('offline'));
+		expect(await (await app.navigate(`${base}/?dataset=gemma`)).text()).toBe('fresh shell');
+	});
+
+	it('serves the offline page when nothing is cached', async () => {
+		const app = worker(async () => {
+			throw new TypeError('offline');
+		});
+		const response = await app.navigate(shell);
+		expect(response.status).toBe(503);
+		expect(await response.text()).toContain('Offline');
 	});
 });

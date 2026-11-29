@@ -25,6 +25,7 @@
 	import Chart from './CitableChart.svelte';
 	import { dec, num, pct } from '#lib/i18n/utils.js';
 	import { init } from '#lib/utils/echartsSetup.js';
+	import { tooltipHeader, tooltipPanel, tooltipRow } from '#lib/utils/chartFormatters.js';
 	import type { EChartsOption } from 'echarts';
 	import { isCompactWidth } from '#lib/utils/viewport.svelte.js';
 	import { useChartCardHeading } from '#lib/components/ui/chartCardHeading.svelte.js';
@@ -173,18 +174,13 @@
 					const low = formatValue(rank.low, 3);
 					const high = formatValue(rank.high, 3);
 
-					return `<div style="min-width:230px;">
-						<div style="font-weight:600;margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid ${chartColors.border.light};">${rank.newspaper}</div>
-						<div style="display:flex;justify-content:space-between;padding:2px 0;">
-							<span>${measureLabel}:</span><strong>${formatValue(rank.mean, 3)}</strong>
-						</div>
-						<div style="display:flex;justify-content:space-between;padding:2px 0;">
-							<span>${currentT.ranking.confidenceInterval}:</span><strong>${low} – ${high}</strong>
-						</div>
-						<div style="display:flex;justify-content:space-between;padding:2px 0;">
-							<span>${currentT.common.articles}:</span><strong>${$num(rank.n)}</strong>
-						</div>
-					</div>`;
+					return tooltipPanel(
+						230,
+						tooltipHeader(rank.newspaper),
+						tooltipRow(measureLabel, formatValue(rank.mean, 3)),
+						tooltipRow(currentT.ranking.confidenceInterval, `${low} – ${high}`),
+						tooltipRow(currentT.common.articles, $num(rank.n))
+					);
 				}
 			},
 			grid: {

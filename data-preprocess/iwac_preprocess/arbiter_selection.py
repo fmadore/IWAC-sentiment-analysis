@@ -158,6 +158,13 @@ def find_three_way_conflicts(
     return selected
 
 
+# The second judge's frames (`--frame`): every six-model valence flip, or only
+# those the published arbiter's recused member creates. Shared with the
+# validator, which holds a published second-judge file to the frame it records.
+FRAME_FULL = "full"
+FRAME_RECUSED = "recused"
+FRAMES = (FRAME_FULL, FRAME_RECUSED)
+
 FLIP_NEGATIVE = "negative"
 FLIP_POSITIVE = "positive"
 

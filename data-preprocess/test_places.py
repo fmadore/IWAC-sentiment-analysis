@@ -154,6 +154,39 @@ def test_a_payload_the_validator_rejects_is_never_published(stub_export, monkeyp
     assert (data_dir / "iwac_places.json").read_text(encoding="utf-8") == previous
 
 
+def test_an_interrupted_publication_is_recovered_before_the_base_is_read(stub_export, monkeypatch):
+    """A killed publisher left a new base and its journal; the export must not
+    scope against that base, which recovery is about to roll back."""
+    from iwac_preprocess import publication
+
+    script, data_dir = stub_export
+    backup = data_dir / publication.BACKUP
+    backup.mkdir()
+    (backup / "iwac_articles_base.json").write_text(
+        (data_dir / "iwac_articles_base.json").read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    (data_dir / "iwac_articles_base.json").write_text(
+        json.dumps([{"o:id": 1}, {"o:id": 2}, {"o:id": 3}]), encoding="utf-8"
+    )
+    (data_dir / publication.JOURNAL).write_text(
+        json.dumps({"files": [{"name": "iwac_articles_base.json", "existed": True}]}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        script,
+        "load_iwac_records",
+        lambda: [
+            {"o:id": 1, "spatial": "Lomé"},
+            {"o:id": 2, "spatial": "Bamako"},
+            {"o:id": 3, "spatial": "Niamey"},
+        ],
+    )
+    script.main()
+    payload = json.loads((data_dir / "iwac_places.json").read_text(encoding="utf-8"))
+    assert payload["articles"] == {"1": [10], "2": [11]}
+    assert not (data_dir / publication.JOURNAL).exists()
+
+
 def test_edges_are_ordered_by_article_id_and_provenance_is_optional():
     from iwac_preprocess.serialization import provenance_block
 

@@ -287,6 +287,20 @@ _TOKEN_FIELDS = {
         "thought_tokens",
         "generated_tokens",
     ),
+    # The Responses API's usage, under the counters `as_metadata` writes for a
+    # non-Anthropic judge: ``input_tokens`` -> input_tokens,
+    # ``input_tokens_details.cached_tokens`` -> cached_input_tokens,
+    # ``output_tokens`` -> output_tokens, and
+    # ``output_tokens_details.reasoning_tokens`` -> thought_tokens. OpenAI's
+    # ``output_tokens`` already includes reasoning and is what is billed at the
+    # output rate, so ``generated_tokens`` equals it.
+    PROVIDER_OPENAI: (
+        "input_tokens",
+        "cached_input_tokens",
+        "output_tokens",
+        "thought_tokens",
+        "generated_tokens",
+    ),
 }
 
 
@@ -474,6 +488,28 @@ def model_polarities(
     return ratings
 
 
+def format_estimate(
+    value: float | None,
+    interval: Sequence[float] | None,
+    *,
+    percent: bool = False,
+    signed: bool = False,
+) -> str:
+    """A point estimate and its bootstrap interval for the log, ``n/a`` when undefined."""
+    if value is None:
+        return "n/a"
+
+    def show(number: float) -> str:
+        if percent:
+            return f"{100 * number:.1f}%"
+        return f"{number:+.3f}" if signed else f"{number:.3f}"
+
+    if interval is None:
+        return f"{show(value)} [interval n/a]"
+    low, high = interval
+    return f"{show(value)} [{show(low)}, {show(high)}]"
+
+
 def compare_with_published(
     records: list[dict],
     evaluations: list[dict],
@@ -506,24 +542,46 @@ def compare_with_published(
         model_polarities(records, shared, contract),
         contract,
     )
+    intervals = agreement["intervals"]
+    confidence = round(100 * agreement["bootstrap"]["confidence"])
     logger.info(
-        "Judge agreement on %d shared articles: exact %d (%.1f%%); of %d comparable, "
-        "within one step %d, same sign %d",
+        "Judge agreement on %d shared articles (%d%% article-bootstrap intervals, %d draws):",
         agreement["articles"],
+        confidence,
+        agreement["bootstrap"]["samples"],
+    )
+    logger.info(
+        "  exact %d of %d: %s",
         agreement["exact"],
-        100 * (agreement["exact_rate"] or 0),
+        agreement["articles"],
+        format_estimate(agreement["exact_rate"], intervals["exact_rate"], percent=True),
+    )
+    logger.info(
+        "  of %d comparable (both on the 1-5 scale): within one step %d, %s; same sign %d, %s",
         agreement["comparable"],
         agreement["within_one"],
+        format_estimate(agreement["within_one_rate"], intervals["within_one_rate"], percent=True),
         agreement["same_sign"],
+        format_estimate(agreement["same_sign_rate"], intervals["same_sign_rate"], percent=True),
+    )
+    logger.info(
+        "  Cohen's kappa %s over all %d; quadratic-weighted kappa %s over the %d comparable",
+        format_estimate(agreement["kappa"], intervals["kappa"]),
+        agreement["articles"],
+        format_estimate(agreement["weighted_kappa"], intervals["weighted_kappa"]),
+        agreement["comparable"],
     )
     for name, entry in affinity["affinity"].items():
-        did = entry["difference_in_differences"]
         logger.info(
             "  %s own-developer affinity (%s vs controls %s): %s",
             name,
             ", ".join(entry["own_models"]) or "none",
             ", ".join(affinity["controls"]),
-            "n/a" if did is None else f"{did:+.3f}",
+            format_estimate(
+                entry["difference_in_differences"],
+                entry["intervals"]["difference_in_differences"],
+                signed=True,
+            ),
         )
     logger.info(
         "  Conservative by construction: each judge never read its own developer's "

@@ -160,7 +160,7 @@ export const en = {
 		models: 'Models',
 		patternsTitle: 'Full label patterns',
 		patternsNote:
-			'Each row preserves the labels assigned to the same articles by every model, in column order. Split sizes describe equal-label groups: 3–2, for example, means three models used one label and two used another. Missing ratings are excluded; the “Not applicable” setting above applies.',
+			'Each row preserves the labels assigned to the same articles by every model, in column order. Split sizes count the models that gave each label, largest group first, and always add up to the panel. Missing ratings are excluded; the “Not applicable” setting above applies.',
 		patternKind: 'Pattern group',
 		allPatterns: 'All patterns',
 		unanimousPatterns: 'Unanimous',
@@ -1060,7 +1060,6 @@ export const en = {
 		verdictDistribution: 'Verdict distribution',
 		verdictsByDimension: 'Verdicts by dimension',
 		confidenceDistribution: 'Confidence distribution',
-		totalVerdicts: 'Total verdicts',
 		dimension: 'Dimension',
 		polarity: 'Polarity',
 		subjectivity: 'Subjectivity',

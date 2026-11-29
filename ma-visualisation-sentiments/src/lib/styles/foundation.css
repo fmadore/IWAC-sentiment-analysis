@@ -62,12 +62,9 @@ h3 {
    Surface Presets
    Canonical card/panel backgrounds — use these instead of redefining in components.
    ----------------------------------------------------------------------------- */
-/* Editorial surfaces — opaque panels, no backdrop-filter. The legacy
-   `.preset-glass-*` and `.glass-*` aliases now resolve to flat surfaces too,
-   so any component still using them gets the new look automatically. */
-.preset-surface-card,
-.preset-glass,
-.variant-glass {
+/* Editorial surface — an opaque panel, no backdrop-filter. The name is a
+   legacy of the glass look it replaced; the arbiter detail modal uses it. */
+.preset-glass {
 	background: var(--surface-card);
 	border: 1px solid var(--border-subtle);
 	border-radius: var(--radius-panel);

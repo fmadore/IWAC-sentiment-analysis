@@ -96,10 +96,14 @@
 			fallback face regardless — so the blocking cost is negligible and the
 			inline onload handler (also a CSP liability) buys nothing.
 		-->
-		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<!-- `crossorigin` makes this a CORS request (Google sends
+		     Access-Control-Allow-Origin: *). Without it the service worker gets an
+		     opaque response it cannot cache, and the fonts fail offline. -->
 		<link
 			rel="stylesheet"
+			crossorigin
 			href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,400..800;1,400..800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..800;1,8..60,400..800&family=JetBrains+Mono:ital,wght@0,400..700;1,400..700&display=swap"
 		/>
 
@@ -110,40 +114,6 @@
 				font-family:
 					-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell,
 					sans-serif;
-			}
-
-			/* Font loading optimization */
-			.font-loading {
-				font-family:
-					-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell,
-					sans-serif;
-			}
-
-			/* Prevent accordion layout shift */
-			.accordion-content {
-				will-change: height;
-				overflow: hidden;
-			}
-
-			/* Reserve space for loading states */
-			.loading-skeleton {
-				background: linear-gradient(
-					90deg,
-					rgba(255, 255, 255, 0.1) 25%,
-					rgba(255, 255, 255, 0.2) 50%,
-					rgba(255, 255, 255, 0.1) 75%
-				);
-				background-size: 200% 100%;
-				animation: loading 1.5s infinite;
-			}
-
-			@keyframes loading {
-				0% {
-					background-position: 200% 0;
-				}
-				100% {
-					background-position: -200% 0;
-				}
 			}
 		</style>
 

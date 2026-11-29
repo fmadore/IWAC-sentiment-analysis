@@ -155,7 +155,8 @@ def test_a_persistent_sharing_violation_rolls_back_after_bounded_retries(tmp_pat
     replace = publication.os.replace
 
     def always_locked(src, dst):
-        if Path(dst).name != "scores.json":
+        # Only the promotion is locked; the rollback's own replace succeeds.
+        if Path(dst).name != "scores.json" or Path(src).parent != stage:
             return replace(src, dst)
         attempts.append(src)
         raise PermissionError("sharing violation")
@@ -190,3 +191,64 @@ def test_a_stage_cleanup_failure_does_not_fail_a_committed_publication(tmp_path)
             handle.close()
     assert (target / "a.json").read_text() == "[1]"
     assert not (target / publication.JOURNAL).exists()
+
+
+def test_a_missing_staged_file_fails_before_any_backup_exists(tmp_path):
+    stage, target = tmp_path / "stage", tmp_path / "data"
+    stage.mkdir()
+    target.mkdir()
+    (target / "scores.json").write_text("old")
+    (stage / "scores.json").write_text("new")
+    with pytest.raises(ValueError, match="Staged file missing"):
+        publication.publish_generation(stage, target, ["scores.json", "manifest.json"])
+    assert sorted(path.name for path in target.iterdir()) == ["scores.json"]
+    assert (target / "scores.json").read_text() == "old"
+
+
+def test_a_failed_backup_is_cleaned_up_before_the_journal_exists(tmp_path, monkeypatch):
+    stage, target = tmp_path / "stage", tmp_path / "data"
+    stage.mkdir()
+    target.mkdir()
+    for name in ["a.json", "b.json"]:
+        (target / name).write_text("old")
+        (stage / name).write_text("new")
+    copy2 = publication.shutil.copy2
+
+    def fail_second_backup(src, dst):
+        if Path(src).name == "b.json":
+            raise OSError("disk full")
+        return copy2(src, dst)
+
+    monkeypatch.setattr(publication.shutil, "copy2", fail_second_backup)
+    with pytest.raises(OSError, match="disk full"):
+        publication.publish_generation(stage, target, ["a.json", "b.json"])
+    assert sorted(path.name for path in target.iterdir()) == ["a.json", "b.json"]
+    assert all((target / name).read_text() == "old" for name in ["a.json", "b.json"])
+
+
+def test_rollback_retries_a_transient_sharing_violation(tmp_path, monkeypatch):
+    """The restore goes through a temp file and the same bounded retry."""
+    stage, target = tmp_path / "stage", tmp_path / "data"
+    stage.mkdir()
+    target.mkdir()
+    (target / "scores.json").write_text("old")
+    (stage / "scores.json").write_text("new")
+    (stage / "manifest.json").write_text("new manifest")
+    replace = publication.os.replace
+    restore_failures = {"left": 2}
+
+    def flaky(src, dst):
+        if Path(dst).name == "manifest.json":
+            raise OSError("interrupted")
+        if Path(src).name.endswith(".restore.tmp") and restore_failures["left"]:
+            restore_failures["left"] -= 1
+            raise PermissionError("sharing violation")
+        return replace(src, dst)
+
+    monkeypatch.setattr(publication.os, "replace", flaky)
+    monkeypatch.setattr(publication.time, "sleep", lambda seconds: None)
+    with pytest.raises(OSError, match="interrupted"):
+        publication.publish_generation(stage, target, ["scores.json", "manifest.json"])
+    assert restore_failures["left"] == 0
+    assert (target / "scores.json").read_text() == "old"
+    assert sorted(path.name for path in target.iterdir()) == ["scores.json"]

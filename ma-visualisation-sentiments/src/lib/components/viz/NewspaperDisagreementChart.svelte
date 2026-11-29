@@ -26,11 +26,11 @@
 
 	import { t } from '#lib/i18n/index.js';
 	import {
-		rankNewspaperDisagreement,
 		countExcludedTitles,
 		dimensionScale,
 		type AgreementDimension,
-		type ConsensusRow
+		type ConsensusRow,
+		type NewspaperDisagreement
 	} from '#lib/utils/consensus.js';
 	import ChartDataTable from '../common/ChartDataTable.svelte';
 	import { tooltipHeader, tooltipPanel, tooltipRow } from '#lib/utils/chartFormatters.js';
@@ -44,7 +44,8 @@
 
 	interface NewspaperDisagreementChartProps {
 		rows: ConsensusRow[];
-		modelCount: number;
+		/** Ranked once by ConsensusSection, which mounts the three charts reading it. */
+		ranks: NewspaperDisagreement[];
 		dimension: AgreementDimension;
 		includeDeclined: boolean;
 		minArticles?: number;
@@ -52,7 +53,7 @@
 
 	let {
 		rows,
-		modelCount,
+		ranks,
 		dimension,
 		includeDeclined,
 		minArticles = 30
@@ -62,9 +63,6 @@
 	let containerWidth = $state<number>();
 	let isMobile = $derived(isCompactWidth(containerWidth));
 
-	let ranks = $derived(
-		rankNewspaperDisagreement(rows, dimension, modelCount, { includeDeclined, minArticles })
-	);
 	let excluded = $derived(countExcludedTitles(rows, dimension, { includeDeclined, minArticles }));
 
 	// The axis runs the full width the scale allows, not the width the data

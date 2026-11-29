@@ -170,8 +170,6 @@
 		border: 1px solid var(--border-subtle);
 	}
 
-	/* Loading spinner - using CSS custom properties */
-
 	/* Pair picker section — z-index ensures dropdown floats above stats cards */
 	.comparison-pair-picker {
 		position: relative;
@@ -179,12 +177,6 @@
 		background: var(--surface-card);
 		border: 1px solid var(--border-subtle);
 		padding: var(--space-4);
-	}
-
-	@keyframes spin {
-		to {
-			transform: rotate(360deg);
-		}
 	}
 
 	/* Responsive adjustments */

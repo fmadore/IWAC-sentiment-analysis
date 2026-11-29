@@ -163,7 +163,6 @@
 	@media (prefers-reduced-motion: reduce) {
 		.filter-chip {
 			transition: none;
-			transform: none !important;
 		}
 	}
 </style>

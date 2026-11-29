@@ -26,7 +26,6 @@ import { countGroupsBelow, summarizeMean, wilsonInterval } from '#lib/utils/stat
 export type RankingMeasure =
 	'polarity' | 'subjectivity' | 'centrality' | 'positive' | 'negative' | 'net';
 
-export const MEAN_MEASURES = ['polarity', 'subjectivity', 'centrality'] as const;
 export const PROPORTION_MEASURES = ['positive', 'negative', 'net'] as const;
 
 /** Whether the measure is a share (plotted as a percentage) rather than a mean code. */

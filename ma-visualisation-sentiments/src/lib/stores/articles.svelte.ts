@@ -63,12 +63,39 @@ function setLoadState(datasetId: DatasetId, state: LoadState<Article[]>): void {
 // Derived State (reactive runes)
 // ============================================
 
+/*
+ * The corpora the derivations below read, each isolated in its own derived.
+ * `_datasetArticles` is replaced whenever any dataset lands — every background
+ * prefetch included — but these resolve to the same array reference unless the
+ * dataset they name changed, so a prefetch arriving on a cold load no longer
+ * re-filters the active corpus (and re-renders every chart reading it).
+ * `comparison.svelte.ts` isolates the pair's corpora the same way.
+ */
+const _activeCorpus = $derived(
+	datasetState.isComparisonMode ? undefined : _datasetArticles[datasetState.selected]
+);
+const _journalCorpora = $derived.by(() =>
+	datasetState.isComparisonMode
+		? getPairModels(datasetState.pair).map((id: DatasetId) => _datasetArticles[id])
+		: [_datasetArticles[datasetState.selected]]
+);
+/** Same array as long as every corpus in it is the same array. */
+let _journalCorporaStable: (Article[] | undefined)[] = [];
+const _journalSources = $derived.by(() => {
+	const next = _journalCorpora;
+	const prev = _journalCorporaStable;
+	if (next.length !== prev.length || next.some((corpus, i) => corpus !== prev[i])) {
+		_journalCorporaStable = next;
+	}
+	return _journalCorporaStable;
+});
+
 /** Filtered articles based on all active filters */
 const _filteredArticlesRune = $derived.by(() => {
 	if (datasetState.isComparisonMode) {
 		return [];
 	}
-	return filterArticles(_datasetArticles[datasetState.selected] || [], {
+	return filterArticles(_activeCorpus || [], {
 		countries: filterState.countries,
 		journals: filterState.journals,
 		polarities: filterState.polarities,
@@ -81,9 +108,7 @@ const _filteredArticlesRune = $derived.by(() => {
 const _availableJournalsRune = $derived.by(() => {
 	// In comparison mode the journals must come from the pair actually being
 	// compared, not from a fixed pair of models.
-	const articles = datasetState.isComparisonMode
-		? getPairModels(datasetState.pair).flatMap((id: DatasetId) => _datasetArticles[id] || [])
-		: _datasetArticles[datasetState.selected] || [];
+	const articles = _journalSources.flatMap((corpus) => corpus || []);
 	return computeAvailableJournals(articles, filterState.countries);
 });
 

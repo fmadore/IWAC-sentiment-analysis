@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import importlib.util
+import io
+import json
 import random
 import sys
 from pathlib import Path
 
 import pytest
+from validate_generated_data import ContractError
 
 
 def load(filename: str, name: str):
@@ -40,6 +43,52 @@ def test_basemap_downloads_from_the_requested_ref(basemap):
 def test_basemap_refuses_something_that_is_not_a_ref(basemap, ref):
     with pytest.raises(ValueError):
         basemap.source_url(ref)
+
+
+NATURAL_EARTH_FEATURE = {
+    "type": "Feature",
+    "properties": {"NAME": "Togo", "ISO_A3": "TGO", "POP_EST": 1},
+    "geometry": {"type": "Polygon", "coordinates": [[[0.123, 6.456], [1.0, 6.0], [0.0, 7.0]]]},
+}
+
+
+@pytest.fixture
+def offline_basemap(basemap, monkeypatch, tmp_path):
+    """The exporter with its download and its directories replaced; returns a setter."""
+    target = tmp_path / "data"
+    target.mkdir()
+    monkeypatch.setattr(basemap, "get_webapp_data_dir", lambda: str(target))
+    monkeypatch.setattr(basemap, "get_staging_dir", lambda: str(tmp_path / "staging"))
+
+    def serve(payload: dict) -> Path:
+        body = json.dumps(payload).encode("utf-8")
+        monkeypatch.setattr(
+            basemap.urllib.request, "urlopen", lambda *args, **kwargs: io.BytesIO(body)
+        )
+        return target
+
+    return serve
+
+
+def test_the_basemap_export_publishes_a_validated_collection(basemap, offline_basemap):
+    target = offline_basemap({"type": "FeatureCollection", "features": [NATURAL_EARTH_FEATURE]})
+    basemap.main(["--ref", "abc123"])
+    published = json.loads((target / basemap.OUTPUT_FILENAME).read_text(encoding="utf-8"))
+    (feature,) = published["features"]
+    assert feature["properties"] == {"name": "Togo", "iso_a3": "TGO"}
+    assert feature["geometry"]["coordinates"][0][0] == [0.12, 6.46]
+
+
+@pytest.mark.parametrize(
+    "upstream", [{"type": "FeatureCollection", "features": []}, {}], ids=["empty", "no-features"]
+)
+def test_an_empty_upstream_response_never_replaces_the_basemap(basemap, offline_basemap, upstream):
+    target = offline_basemap(upstream)
+    previous = '{"type":"FeatureCollection","features":["kept"]}'
+    (target / basemap.OUTPUT_FILENAME).write_text(previous, encoding="utf-8")
+    with pytest.raises(ContractError, match="holds no features"):
+        basemap.main(["--ref", "abc123"])
+    assert (target / basemap.OUTPUT_FILENAME).read_text(encoding="utf-8") == previous
 
 
 def test_differences_parse_their_own_arguments(differences):

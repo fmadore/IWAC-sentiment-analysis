@@ -361,14 +361,6 @@
 		grid-column: 1 / -1;
 	}
 
-	/* Loading spinner */
-
-	@keyframes spin {
-		to {
-			transform: rotate(360deg);
-		}
-	}
-
 	/* Responsive */
 	/* No size override for .arbiter-title: its clamp() already scales fluidly
 	   across the whole range. The query that used to sit here forced 34px below

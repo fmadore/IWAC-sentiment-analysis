@@ -7,8 +7,13 @@
 import { describe, expect, it } from 'vitest';
 import {
 	createPieTooltipFormatter,
+	createStackedBarTooltipFormatter,
 	createTrendTooltipFormatter,
+	escapeHtml,
 	polarityGlyphKeys,
+	tooltipFooterRow,
+	tooltipHeader,
+	tooltipRow,
 	tooltipSeriesRow
 } from './chartFormatters.js';
 
@@ -105,5 +110,58 @@ describe('createPieTooltipFormatter', () => {
 			lang: () => 'fr'
 		})({ seriesName: 'Polarité', name: 'Négatif', value: 4, percent: 40, color: '#333333' });
 		expect(html).toContain('▽');
+	});
+});
+
+/**
+ * ECharts renders formatter output through innerHTML, and labels come from the
+ * corpus (newspapers, countries, keywords). A name must render as text, never
+ * as markup; values are formatted by the caller and pass through.
+ */
+describe('tooltip label escaping', () => {
+	const hostile = 'Le <b>Pays</b> & "Co"';
+	const escaped = 'Le &lt;b&gt;Pays&lt;/b&gt; &amp; &quot;Co&quot;';
+
+	it('escapes the five HTML-significant characters', () => {
+		expect(escapeHtml(`<a href='x'>&</a>`)).toBe('&lt;a href=&#39;x&#39;&gt;&amp;&lt;/a&gt;');
+		expect(escapeHtml(undefined)).toBe('');
+		expect(escapeHtml(1965)).toBe('1965');
+	});
+
+	it('escapes labels and names in the building blocks', () => {
+		for (const html of [
+			tooltipHeader(hostile),
+			tooltipRow(hostile, '1'),
+			tooltipSeriesRow('#123456', hostile, '1'),
+			tooltipFooterRow(hostile, '1')
+		]) {
+			expect(html).toContain(escaped);
+			expect(html).not.toContain('<b>');
+		}
+	});
+
+	it('leaves values as markup', () => {
+		expect(tooltipRow('n', '<em>3</em>')).toContain('<strong><em>3</em></strong>');
+	});
+
+	it('escapes series and axis names in the factories', () => {
+		const param = { seriesName: hostile, name: hostile, value: 2, color: '#333333' };
+		const outputs = [
+			createPieTooltipFormatter({ formatValue: String, lang: () => 'en' })(param),
+			createStackedBarTooltipFormatter({ getTotalLabel: () => 'Total', lang: () => 'en' })([
+				{ ...param, axisValueLabel: hostile }
+			]),
+			createTrendTooltipFormatter({ getTotalLabel: () => 'Total', lang: () => 'en' })([
+				{ ...param, axisValue: hostile }
+			])
+		];
+		for (const html of outputs) {
+			expect(html).toContain(escaped);
+			expect(html).not.toContain('<b>');
+		}
+	});
+
+	it('still finds the polarity glyph for a name that needs no escaping', () => {
+		expect(tooltipSeriesRow('#123456', 'Négatif', '1')).toContain('▽');
 	});
 });

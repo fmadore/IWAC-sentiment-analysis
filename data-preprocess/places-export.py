@@ -31,7 +31,7 @@ import os
 from pathlib import Path
 
 from iwac_preprocess.places import build_place_edges, build_place_lookup, build_places_payload
-from iwac_preprocess.publication import publish_json_files
+from iwac_preprocess.publication import publish_json_stage, staged_publication
 from iwac_preprocess.serialization import provenance_block
 from shared import (
     HF_REPO_ID,
@@ -56,46 +56,50 @@ def main() -> None:
 
     lookup, place_records = build_place_lookup(load_iwac_index())
 
+    records = load_iwac_records()
     output_dir = get_webapp_data_dir()
-    base_ids = get_base_article_ids(output_dir)
-    # Scope to the articles the panel processed. The live corpus keeps growing,
-    # and `validate_places` rejects an edge for any article outside the base, so
-    # an unscoped run would write a file the repo's own tests refuse.
-    articles = restrict_to_base_articles(load_iwac_records(), base_ids, logger)
-    logger.info("Resolving spatial tags for %d articles...", len(articles))
+    # Locked and recovered before the base is read, so the scoping and the
+    # validation see the set this run publishes against.
+    with staged_publication(Path(output_dir), Path(get_staging_dir())) as stage:
+        base_ids = get_base_article_ids(output_dir)
+        # Scope to the articles the panel processed. The live corpus keeps growing,
+        # and `validate_places` rejects an edge for any article outside the base, so
+        # an unscoped run would write a file the repo's own tests refuse.
+        articles = restrict_to_base_articles(records, base_ids, logger)
+        logger.info("Resolving spatial tags for %d articles...", len(articles))
 
-    edges = build_place_edges(articles, lookup)
-    payload = build_places_payload(
-        place_records, edges, provenance_block(HF_REPO_ID, get_source_revision(HF_REPO_ID))
-    )
+        edges = build_place_edges(articles, lookup)
+        payload = build_places_payload(
+            place_records, edges, provenance_block(HF_REPO_ID, get_source_revision(HF_REPO_ID))
+        )
 
-    logger.info(
-        "Mappable articles: %d / %d (%.1f%%)",
-        len(edges.edges),
-        len(articles),
-        100 * len(edges.edges) / max(len(articles), 1),
-    )
-    logger.info(
-        "Cited places: %d   article-place pairs: %d",
-        len(payload["places"]),
-        sum(edges.mentions.values()),
-    )
-    logger.info(
-        "Unresolved spatial labels: %d distinct, %d mentions",
-        len(edges.unresolved),
-        sum(edges.unresolved.values()),
-    )
-    for label, count in edges.unresolved.most_common(10):
-        logger.info("  unresolved: %-40s %d", label[:40], count)
+        logger.info(
+            "Mappable articles: %d / %d (%.1f%%)",
+            len(edges.edges),
+            len(articles),
+            100 * len(edges.edges) / max(len(articles), 1),
+        )
+        logger.info(
+            "Cited places: %d   article-place pairs: %d",
+            len(payload["places"]),
+            sum(edges.mentions.values()),
+        )
+        logger.info(
+            "Unresolved spatial labels: %d distinct, %d mentions",
+            len(edges.unresolved),
+            sum(edges.unresolved.values()),
+        )
+        for label, count in edges.unresolved.most_common(10):
+            logger.info("  unresolved: %-40s %d", label[:40], count)
 
-    logger.info("Saving place map data to: %s", os.path.join(output_dir, OUTPUT_FILENAME))
-    publish_json_files(
-        Path(output_dir),
-        Path(get_staging_dir()),
-        {OUTPUT_FILENAME: payload},
-        indent=None,
-        validate=lambda stage: validate_places(base_ids, data_dir=stage),
-    )
+        logger.info("Saving place map data to: %s", os.path.join(output_dir, OUTPUT_FILENAME))
+        publish_json_stage(
+            stage,
+            Path(output_dir),
+            {OUTPUT_FILENAME: payload},
+            indent=None,
+            validate=lambda staged: validate_places(base_ids, data_dir=staged),
+        )
     logger.info("Saved %d places and %d article edges", len(payload["places"]), len(edges.edges))
 
 

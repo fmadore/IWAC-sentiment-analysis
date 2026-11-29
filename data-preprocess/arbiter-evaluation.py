@@ -1019,11 +1019,15 @@ if __name__ == "__main__":
         description="IWAC Arbiter Evaluation - Compare AI models using Gemini 3 Pro as arbiter",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
+The v1 archive is frozen: without --unfreeze nothing is written or spent.
+Its judge, gemini-3-pro-preview, has also been shut down upstream.
+
 Examples:
-  python arbiter-evaluation.py                      # Process all pairs (default)
-  python arbiter-evaluation.py --pair chatgpt-gemini  # Process single pair
-  python arbiter-evaluation.py --pair chatgpt-mistral --pair gemini-mistral
-  python arbiter-evaluation.py --yes                # Skip the confirmation prompt (CI)
+  python arbiter-evaluation.py --prune-cache-only --unfreeze   # Reconcile caches, no API calls
+  python arbiter-evaluation.py --unfreeze                      # Process all pairs
+  python arbiter-evaluation.py --unfreeze --pair chatgpt-gemini  # Process single pair
+  python arbiter-evaluation.py --unfreeze --pair chatgpt-mistral --pair gemini-mistral
+  python arbiter-evaluation.py --unfreeze --yes                # Skip the confirmation prompt
 """,
     )
     parser.add_argument(

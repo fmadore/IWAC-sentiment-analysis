@@ -27,7 +27,7 @@ import os
 from pathlib import Path
 
 from iwac_preprocess.extremes import CATEGORIES, TOP_KEYWORDS, build_extremes_payloads
-from iwac_preprocess.publication import publish_json_files
+from iwac_preprocess.publication import publish_json_stage, staged_publication
 from iwac_preprocess.serialization import provenance_block
 from shared import (
     GENERATIONS,
@@ -70,31 +70,35 @@ def main(argv: list[str] | None = None) -> None:
     records = load_iwac_records(contract)
     logger.info("Dataset loaded: %d articles", len(records))
 
-    # Scope every figure below to the articles the panel actually processed.
-    # Without this the corpus-wide facets and `total_articles` drift away from
-    # the annotation-scoped category counts as new articles are ingested.
-    base_ids = get_base_article_ids(output_dir)
-    records = restrict_to_base_articles(records, base_ids, logger)
-    logger.info("Analysing %d processed articles", len(records))
+    # Locked and recovered before the first read of the published set: the base
+    # ids and the scores are then the files this run validates and publishes
+    # against, not a state an interrupted or concurrent writer may still change.
+    with staged_publication(Path(output_dir), Path(get_staging_dir())) as stage:
+        # Scope every figure below to the articles the panel actually processed.
+        # Without this the corpus-wide facets and `total_articles` drift away from
+        # the annotation-scoped category counts as new articles are ingested.
+        base_ids = get_base_article_ids(output_dir)
+        records = restrict_to_base_articles(records, base_ids, logger)
+        logger.info("Analysing %d processed articles", len(records))
 
-    source = provenance_block(HF_REPO_ID, get_source_revision(HF_REPO_ID))
-    payloads = build_extremes_payloads(records, contract, source, top_n=TOP_KEYWORDS)
-    all_results = {payload["model"]: payload for payload in payloads.values()}
-    for name in payloads:
-        logger.info("Saving %s", os.path.join(output_dir, name))
-    # Staged and validated as a set, then promoted together under the writer
-    # lock: a failure part-way leaves every published file untouched. The
-    # membership check reads the published scores, so extremes computed from a
-    # different revision than the score files are refused.
-    published_scores = read_scores(contract, Path(output_dir))
-    publish_json_files(
-        Path(output_dir),
-        Path(get_staging_dir()),
-        payloads,
-        validate=lambda stage: validate_extremes(
-            contract, base_ids, data_dir=stage, sentiments=published_scores
-        ),
-    )
+        source = provenance_block(HF_REPO_ID, get_source_revision(HF_REPO_ID))
+        payloads = build_extremes_payloads(records, contract, source, top_n=TOP_KEYWORDS)
+        all_results = {payload["model"]: payload for payload in payloads.values()}
+        for name in payloads:
+            logger.info("Saving %s", os.path.join(output_dir, name))
+        # Staged and validated as a set, then promoted together: a failure
+        # part-way leaves every published file untouched. The membership check
+        # reads the published scores, so extremes computed from a different
+        # revision than the score files are refused.
+        published_scores = read_scores(contract, Path(output_dir))
+        publish_json_stage(
+            stage,
+            Path(output_dir),
+            payloads,
+            validate=lambda staged: validate_extremes(
+                contract, base_ids, data_dir=staged, sentiments=published_scores
+            ),
+        )
 
     logger.info("ANALYSIS SUMMARY")
     for model_id, results in all_results.items():

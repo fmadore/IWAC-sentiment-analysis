@@ -92,16 +92,18 @@ def main(argv: list[str] | None = None) -> None:
     records = load_iwac_records(contract)
     logger.info("Dataset loaded successfully! Number of articles: %d", len(records))
     target = Path(get_webapp_data_dir())
-    records = scope_to_published_corpus(
-        records, args.generation, args.admit_new_articles, target / BASE_FILENAME, logger
-    )
-
-    logger.info("Processing %d records...", len(records))
-    payloads = build_generation_payloads(records, contract)
 
     # Exclusive writer lock, released by the OS even if a run is killed; the
-    # stage sits beside static/, never inside it.
+    # stage sits beside static/, never inside it. Taken before the base is read,
+    # so the scoping sees a recovered set no concurrent writer can change.
     with staged_publication(target, Path(get_staging_dir())) as stage:
+        records = scope_to_published_corpus(
+            records, args.generation, args.admit_new_articles, target / BASE_FILENAME, logger
+        )
+
+        logger.info("Processing %d records...", len(records))
+        payloads = build_generation_payloads(records, contract)
+
         if (target / BASE_FILENAME).exists():
             shutil.copy2(target / BASE_FILENAME, stage / BASE_FILENAME)
         names = stage_generation(

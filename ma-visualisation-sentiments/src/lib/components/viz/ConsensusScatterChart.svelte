@@ -29,9 +29,8 @@
 	import {
 		dimensionScale,
 		pearson,
-		rankNewspaperDisagreement,
 		type AgreementDimension,
-		type ConsensusRow
+		type NewspaperDisagreement
 	} from '#lib/utils/consensus.js';
 	import { tooltipHeader, tooltipPanel, tooltipRow } from '#lib/utils/chartFormatters.js';
 	import {
@@ -45,16 +44,15 @@
 	} from '#lib/utils/chartTheme.js';
 
 	interface ConsensusScatterChartProps {
-		rows: ConsensusRow[];
-		modelCount: number;
+		/** Ranked once by ConsensusSection, which mounts the three charts reading it. */
+		ranked: NewspaperDisagreement[];
 		dimension: AgreementDimension;
 		includeDeclined: boolean;
 		minArticles?: number;
 	}
 
 	let {
-		rows,
-		modelCount,
+		ranked,
 		dimension,
 		includeDeclined,
 		minArticles = 30
@@ -68,10 +66,6 @@
 		title: $t.agreement.scatterTitle,
 		subtitle: $t.agreement.scatterSubtitle
 	}));
-
-	let ranked = $derived(
-		rankNewspaperDisagreement(rows, dimension, modelCount, { includeDeclined, minArticles })
-	);
 
 	let scale = $derived(dimensionScale(dimension, includeDeclined));
 

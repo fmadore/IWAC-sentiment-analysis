@@ -15,7 +15,7 @@ from types import SimpleNamespace
 import pytest
 from iwac_preprocess import CONTRACT_V2, arbiter_run, source
 from iwac_preprocess.arbiter_judges import PROVIDER_ANTHROPIC, ArbiterUsage
-from iwac_preprocess.arbiter_lifecycle import CACHE_FILENAME
+from iwac_preprocess.arbiter_lifecycle import CACHE_FILENAME, CacheUnreadableError
 from iwac_preprocess.arbiter_prompt import BLIND_LABELS, display_order
 from iwac_preprocess.arbiter_run import (
     HEAD,
@@ -413,6 +413,82 @@ def test_a_refusal_is_remembered_and_counted_apart(tmp_path):
     assert again.counts()["refused"] == 1
     retry, _ = open_run(tmp_path, articles(1, 2), retry_failed=True)
     assert [article["o:id"] for article in retry.remaining] == [1]
+
+
+def all_failure_cache(tmp_path: Path) -> Path:
+    """A durable cache whose only paid history is two billed truncations."""
+    evaluate, _ = scripted_outcomes(OUTCOME_TRUNCATED, OUTCOME_TRUNCATED)
+    run, _ = open_run(tmp_path, articles(1, 2))
+    run.usage.add_anthropic({"input_tokens": 10, "output_tokens": 5})
+    assert run.evaluate_remaining(evaluate, row, desc="t") == arbiter_run.EXIT_INCOMPLETE
+    path = tmp_path / "staging" / CACHE_FILENAME
+    durable = json.loads(path.read_text())
+    assert durable["evaluations"] == [] and sorted(durable["failures"]) == ["fp-1", "fp-2"]
+    return path
+
+
+def test_a_cache_of_failures_alone_still_binds_its_effort(tmp_path):
+    """Otherwise a resume at another effort skips the old failures as already
+    tried and pools their usage with the new effort's."""
+    all_failure_cache(tmp_path)
+    with pytest.raises(CacheUnreadableError, match="effort='medium', not 'high'"):
+        open_run(tmp_path, articles(1, 2), effort="high")
+    again, _ = open_run(tmp_path, articles(1, 2))
+    assert again.skipped_failures == 2
+
+
+def test_a_cache_of_failures_alone_still_needs_its_blind_permutation(tmp_path):
+    path = all_failure_cache(tmp_path)
+    durable = json.loads(path.read_text())
+    del durable["metadata"]["blind_permutation"]
+    path.write_text(json.dumps(durable))
+    with pytest.raises(CacheUnreadableError, match="blind_permutation"):
+        open_run(tmp_path, articles(1, 2))
+
+
+def test_a_cache_of_failures_alone_must_agree_with_the_published_assignment(tmp_path):
+    all_failure_cache(tmp_path)
+    published = json.loads((tmp_path / "out.json").read_text())
+    labels = list(BLIND_LABELS)
+    original = published["metadata"]["blind_permutation"]
+    published["metadata"]["blind_permutation"] = {
+        label: original[labels[(index + 1) % len(labels)]] for index, label in enumerate(labels)
+    }
+    published["evaluations"] = [
+        {"article_id": "9", "cache_fingerprint": "fp-9", "arbiter": {}},
+    ]
+    (tmp_path / "out.json").write_text(json.dumps(published))
+    with pytest.raises(CacheUnreadableError, match="disagree"):
+        open_run(tmp_path, articles(1, 2))
+
+
+def test_dry_run_notices_name_a_prompt_transition(tmp_path):
+    run, _ = open_run(tmp_path, articles(1))
+    run.evaluate_remaining(ok, row, desc="t")
+    published = json.loads((tmp_path / "out.json").read_text())
+    published["metadata"]["prompt_version"] = "v2.2.0"
+    (tmp_path / "out.json").write_text(json.dumps(published))
+
+    again, _ = open_run(tmp_path, articles(1, 2))
+    (notice,) = again.dry_run_notices(1.5)
+    assert "judged under prompt v2.2.0" in notice
+    assert "needs 1 call(s) (~$1.50)" in notice
+
+
+def test_dry_run_notices_carry_the_shrink_refusal_a_publish_would_log(tmp_path):
+    run, _ = open_run(tmp_path, articles(1, 2))
+    run.evaluate_remaining(ok, row, desc="t")
+
+    narrowed, _ = open_run(tmp_path, articles(1))
+    (refusal,) = narrowed.dry_run_notices(0.0)
+    assert refusal.startswith("Refusing to replace out.json: it holds 2 evaluations")
+    assert refusal == narrowed.shrink_refusal()
+    allowed, _ = open_run(tmp_path, articles(1), allow_shrink=True)
+    assert allowed.dry_run_notices(0.0) == []
+    # With calls still to make the paid run would go on, not refuse yet.
+    pending, _ = open_run(tmp_path, articles(1, 3))
+    assert pending.shrink_refusal() is not None
+    assert pending.dry_run_notices(0.0) == []
 
 
 def test_a_no_op_republish_keeps_generated_and_does_not_rewrite(tmp_path):

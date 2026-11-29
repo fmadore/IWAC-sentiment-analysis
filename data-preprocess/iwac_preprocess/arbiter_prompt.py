@@ -2,9 +2,9 @@
 
 The system instruction is versioned. Every version stays addressable by its id,
 because the version is hashed into each cached verdict's fingerprint
-(`arbiter_cache.three_way_cache_fingerprint`): the published Claude Opus 5 run
-was judged under ``v2.2.0`` and its fingerprints must keep verifying after the
-default moves on. The contract's ``arbiter.promptVersion`` names the default
+(`arbiter_cache.three_way_cache_fingerprint`): the original Claude Opus 5 run
+was judged under ``v2.2.0`` (the published file is the ``v2.3.0`` re-run), and
+the cached verdicts of both must keep verifying after the default moves on. The contract's ``arbiter.promptVersion`` names the default
 for new runs; ``arbiter.acceptedPromptVersions`` lists every version a
 published file may carry.
 
@@ -26,8 +26,6 @@ from .contract import SentimentContract
 ARBITER_MAX_INPUT_CHARS = 15000
 
 BLIND_LABELS = ("a", "b", "c", "d", "e")
-
-SUBJECTIVITY_LABELS = {rank: label for label, rank in CONTRACT.subjectivity_label_scores.items()}
 
 PROMPT_V2_2_0 = "v2.2.0"
 PROMPT_V2_3_0 = "v2.3.0"

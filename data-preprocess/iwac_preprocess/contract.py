@@ -31,10 +31,6 @@ GENERATIONS = tuple(CONTRACT_PATHS)
 # helper that predates the second generation.
 DEFAULT_GENERATION = "v1"
 
-# Retained for backwards compatibility: the v1 contract path used to be the only
-# one this module knew about.
-CONTRACT_PATH = CONTRACT_PATHS["v1"]
-
 # The only recusal rule: a judge never reads a model from its own developer.
 SAME_DEVELOPER = "same-developer"
 
@@ -366,7 +362,6 @@ CONTRACT_SCHEMA_VERSION = CONTRACT_V1.schema_version
 ANALYSIS_VERSION = CONTRACT_V1.analysis_version
 
 MODEL_NAMES = CONTRACT_V1.model_names
-HF_COLUMN_PREFIX_CANDIDATES = CONTRACT_V1.hf_column_prefix_candidates
 HF_COLUMN_PREFIXES = CONTRACT_V1.hf_column_prefixes
 MODEL_PAIRS = CONTRACT_V1.model_pairs
 

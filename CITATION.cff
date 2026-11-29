@@ -14,7 +14,8 @@ abstract: >-
   Haiku 5.5) and an archived first campaign of three (GPT-5 mini, Gemini 3 Flash preview,
   Ministral 14B 2512), retained unchanged so figures and citations published
   from it stay reproducible. The dashboard reports each model's distributions,
-  their agreement (Cohen's kappa, quadratic-weighted kappa and Fleiss' kappa),
+  their agreement (ordinal Krippendorff's alpha as the headline, with Cohen's
+  kappa, quadratic-weighted kappa and Fleiss' kappa),
   where and how they diverge, and blind third-party arbiter evaluations of which
   annotation better fits the source text, with geographic and temporal views, a
   bilingual French/English interface, and CSV export.

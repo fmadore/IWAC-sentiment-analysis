@@ -16,11 +16,9 @@ from __future__ import annotations
 
 import json
 import random
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .arbiter_cache import CacheReconciliation
 from .arbiter_prompt import BLIND_LABELS
 from .serialization import safe_save_json
 
@@ -131,8 +129,15 @@ class PanelCache:
         """
         published, public_metadata = load_cached_evaluations(published_path)
         durable, durable_metadata = load_cached_evaluations(path)
-        for rows, metadata in ((published, public_metadata), (durable, durable_metadata)):
-            if rows:
+        provenance, failures = cls._read_durable_extras(path)
+        # A cache holding only failures is populated too: its paid attempts were
+        # made at one effort under one blind assignment, and resuming it at
+        # another would skip them as already tried and pool their usage.
+        for populated, metadata in (
+            (bool(published), public_metadata),
+            (bool(durable or failures), durable_metadata),
+        ):
+            if populated:
                 resolve_blind_permutation(metadata, model_ids, populated=True)
                 if metadata.get("effort") != effort:
                     raise CacheUnreadableError(
@@ -142,7 +147,7 @@ class PanelCache:
                     )
         if (
             published
-            and durable
+            and (durable or failures)
             and public_metadata["blind_permutation"] != durable_metadata["blind_permutation"]
         ):
             raise CacheUnreadableError("Published and durable cache blind assignments disagree.")
@@ -159,48 +164,38 @@ class PanelCache:
         cache = cls(
             path,
             metadata,
+            provenance=provenance,
+            failures=failures,
             published_evaluations=list(published),
             published_metadata=dict(public_metadata),
         )
-        if path.exists():
-            payload = json.loads(path.read_text(encoding="utf-8"))
-            if payload.get("storage_schema_version") != STORAGE_SCHEMA_VERSION or not isinstance(
-                payload.get("provenance"), dict
-            ):
-                raise CacheUnreadableError(f"{path} has an unsupported durable cache format.")
-            failures = payload.get("failures", {})
-            if not isinstance(failures, dict) or not all(
-                isinstance(entry, dict) and isinstance(entry.get("outcome"), str)
-                for entry in failures.values()
-            ):
-                raise CacheUnreadableError(f"{path} has an unreadable failure record.")
-            cache.provenance = payload["provenance"]
-            cache.failures = failures
         cache.remember(published, public_metadata)
         cache.remember(durable, durable_metadata)
         return cache
+
+    @staticmethod
+    def _read_durable_extras(path: Path) -> tuple[dict[str, dict], dict[str, dict]]:
+        """The durable file's provenance and negative cache; empty on a first run."""
+        if not path.exists():
+            return {}, {}
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        if payload.get("storage_schema_version") != STORAGE_SCHEMA_VERSION or not isinstance(
+            payload.get("provenance"), dict
+        ):
+            raise CacheUnreadableError(f"{path} has an unsupported durable cache format.")
+        failures = payload.get("failures", {})
+        if not isinstance(failures, dict) or not all(
+            isinstance(entry, dict) and isinstance(entry.get("outcome"), str)
+            for entry in failures.values()
+        ):
+            raise CacheUnreadableError(f"{path} has an unreadable failure record.")
+        return payload["provenance"], failures
 
     def remember(self, evaluations: list[dict], metadata: dict) -> None:
         for evaluation in evaluations:
             fingerprint = evaluation["cache_fingerprint"]
             self.evaluations.setdefault(fingerprint, evaluation)
             self.provenance.setdefault(fingerprint, _provenance(metadata))
-
-    def select(
-        self, articles: list[dict], fingerprint: Callable[[dict], str]
-    ) -> CacheReconciliation:
-        selected = []
-        for article in articles:
-            evaluation = self.evaluations.get(fingerprint(article))
-            if evaluation is not None:
-                selected.append(evaluation)
-        return CacheReconciliation(
-            evaluations=selected,
-            evaluated_ids={row["article_id"] for row in selected},
-            pruned=0,
-            invalidated=0,
-            adopted_legacy=0,
-        )
 
     def record_failure(self, fingerprint: str, failure: dict) -> None:
         """Remember a deterministic paid failure so a rerun does not re-bill it."""
