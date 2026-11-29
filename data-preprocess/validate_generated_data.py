@@ -784,7 +784,8 @@ def validate_second_judge_rows(
     )
 
     selection = metadata.get("selection")
-    require(isinstance(selection, dict), f"{name} records no selection")
+    if not isinstance(selection, dict):
+        raise ContractError(f"{name} records no selection")
     rule = selection.get("arbiter_rule")
     require(rule in RULES, f"{name} records unknown rule {rule!r}")
     require(
@@ -800,7 +801,7 @@ def validate_second_judge_rows(
         threshold >= (contract.significant_spread_threshold or 0),
         f"{name} records a threshold looser than the contract's",
     )
-    frame = panel_frame(
+    framed_ids = panel_frame(
         contract,
         frame_models,
         base_ids,
@@ -813,10 +814,10 @@ def validate_second_judge_rows(
     )
     recused_only = {
         article_id
-        for article_id in frame
+        for article_id in framed_ids
         if not has_polarity_valence_flip(ratings(article_id, published_panel), contract)
     }
-    framed = recused_only if selection["frame"] == FRAME_RECUSED else frame
+    framed = recused_only if selection["frame"] == FRAME_RECUSED else framed_ids
     outside = sorted(
         (
             str(row.get("article_id"))
@@ -831,8 +832,8 @@ def validate_second_judge_rows(
         f"frame under the {rule!r} rule does not select (e.g. {outside[:5]})",
     )
     for key, actual in (
-        ("frame_articles", len(frame)),
-        ("frame_in_published_arbiter", len(frame) - len(recused_only)),
+        ("frame_articles", len(framed_ids)),
+        ("frame_in_published_arbiter", len(framed_ids) - len(recused_only)),
         ("recused_only_articles", len(recused_only)),
         ("framed_articles", len(framed)),
     ):
