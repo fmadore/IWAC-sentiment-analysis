@@ -143,8 +143,11 @@ it now reads the sizes from the contracts.
 - **A resumed run reads the revisions recorded in the file it resumes**
   (`plan_revisions`), not upstream HEAD; `--source-revision head` moves it.
   Refused, invalid or truncated paid calls are remembered in the durable cache
-  and not billed again unless `--retry-failed`. The v1 arbiter writes nothing
-  and spends nothing without `--unfreeze`
+  and not billed again unless `--retry-failed`. A durable cache holding only
+  failures counts as a file to resume, so its revisions bind like its effort
+  and blind assignment (a published file with verdicts still outranks it);
+  otherwise HEAD moves their fingerprints and re-bills them. The v1 arbiter
+  writes nothing and spends nothing without `--unfreeze`
 - **Within a run, two breakers stop the paid loop.** `--max-consecutive-errors`
   counts API errors; `--max-consecutive-failures` (default 5) counts billed
   calls that came back truncated or invalid, a systematic fault (output ceiling
@@ -301,6 +304,10 @@ the article: it sorts to 0 in `POLARITY_ORDER` but means "no stance expressed",
 so averaging it in drags every heavily-covered place toward the negative pole. A
 map bubble counts articles that **mention** a place (`dcterms:spatial` is
 item-level tagging, ~3.8 places per article), never articles _about_ it.
+Places resolve through `spatial_ids` (authority ids aligned with `spatial`),
+never by label: a label can be another record's alias, so an authority without
+coordinates (Gourma, 126862) borrowed Province du Gourma's (125974). Label
+matching survives only as a fallback for a source without the id column.
 
 ## Deployment and the base path
 
