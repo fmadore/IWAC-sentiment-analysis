@@ -95,6 +95,16 @@
 		return new Intl.DateTimeFormat($currentLanguage, { dateStyle: 'long' }).format(date);
 	}
 
+	/*
+	 * The acknowledgement wording is mandated by the computing centre, URL
+	 * included, so the catalogue keeps it as one sentence and the URL is turned
+	 * into a link here. Splitting on a capturing group puts every URL at an odd
+	 * index; the closing parenthesis stays outside the link.
+	 */
+	const acknowledgementParts = $derived(
+		$t.footer.acknowledgementText.split(/(https?:\/\/[^\s)]+)/)
+	);
+
 	const provenance = $derived.by(() => {
 		if (manifest.status !== 'ready') return null;
 		const parts: string[] = [
@@ -151,7 +161,17 @@
 				<!-- Required by the HPC centre for work run on its cluster (Qwen, v2 only). -->
 				<div class="footer-fact">
 					<dt class="footer-label">{$t.footer.acknowledgements}</dt>
-					<dd>{$t.footer.acknowledgementText}</dd>
+					<dd>
+						{#each acknowledgementParts as part, i (i)}
+							{#if i % 2 === 1}
+								<a class="footer-link" href={part} target="_blank" rel="noopener noreferrer">
+									{part}
+								</a>
+							{:else}
+								{part}
+							{/if}
+						{/each}
+					</dd>
 				</div>
 			{/if}
 		</dl>
