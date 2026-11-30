@@ -308,7 +308,6 @@
 		font-weight: var(--font-weight-medium);
 		font-size: var(--font-size-base);
 		text-align: left;
-		white-space: nowrap;
 		cursor: pointer;
 		transition:
 			background-color var(--timing-fast) var(--easing-default),
@@ -358,22 +357,33 @@
 	   `width: 0 -> auto` is not interpolable, so that half of the transition
 	   never ran, and now that the rail's width snaps the label has nothing to
 	   follow. Expanding therefore fades the labels in; collapsing is instant. */
+	/* A label longer than the 14rem rail ("Polarity × subjectivity") wraps
+	   onto a second line instead of being clipped mid-word: min-width: 0 lets
+	   the flex item shrink below its text, and .nav-item no longer forces
+	   nowrap. */
 	.nav-label {
 		opacity: 1;
 		width: auto;
+		min-width: 0;
 		overflow: hidden;
+		line-height: var(--line-height-snug);
+		text-wrap: balance;
 		transition: opacity var(--timing-normal) var(--easing-default);
 	}
 
 	@media (min-width: 1024px) {
+		/* nowrap while hidden: a zero-width label would otherwise break after
+		   every word and stretch the collapsed rail's items vertically. */
 		.nav-label {
 			opacity: 0;
 			width: 0;
+			white-space: nowrap;
 		}
 
 		:global(.sidebar[data-expanded='true']) .nav-label {
 			opacity: 1;
 			width: auto;
+			white-space: normal;
 		}
 	}
 
