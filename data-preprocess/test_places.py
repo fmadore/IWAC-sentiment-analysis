@@ -77,8 +77,9 @@ def test_coordinates_are_rounded_to_the_export_precision():
     assert records[11] == {"id": 11, "title": "Bamako", "lat": 12.6392, "lng": -8.0029}
 
 
-def test_an_article_tagging_a_place_and_its_alias_counts_it_once():
-    lookup, _ = build_place_lookup(index_frame())
+def test_without_spatial_ids_a_place_and_its_alias_resolve_by_label_once():
+    """The fallback for a source schema that predates ``spatial_ids``."""
+    lookup, records = build_place_lookup(index_frame())
     edges = build_place_edges(
         [
             {"o:id": 1, "spatial": "Lomé|Lome|Atlantis"},
@@ -86,15 +87,98 @@ def test_an_article_tagging_a_place_and_its_alias_counts_it_once():
             {"o:id": None, "spatial": "Lomé"},
         ],
         lookup,
+        records,
     )
     assert edges.edges == {"1": [10]}
     assert edges.mentions[10] == 1
     assert edges.unresolved == {"Atlantis": 1}
+    assert edges.label_fallback == 1
+
+
+def gourma_index() -> pd.DataFrame:
+    """The two records behind issue #246, as the index subset carries them."""
+    return pd.DataFrame(
+        [
+            {
+                "o:id": "126862",
+                "Type": "Lieux",
+                "Titre": "Gourma",
+                "Titre alternatif": "Gulmu",
+                "Coordonnées": "",
+            },
+            {
+                "o:id": "125974",
+                "Type": "Lieux",
+                "Titre": "Province du Gourma",
+                "Titre alternatif": "Gourma",
+                "Coordonnées": "12.083333,-0.5",
+            },
+            {
+                "o:id": "311",
+                "Type": "Lieux",
+                "Titre": "Fada N'Gourma",
+                "Titre alternatif": None,
+                "Coordonnées": "12.0616,0.3584",
+            },
+        ]
+    )
+
+
+def test_an_ungeocoded_authority_does_not_borrow_an_alias_coordinates():
+    """Article 3323 tags Gourma (126862, no coordinates); Province du Gourma
+    (125974) lists "Gourma" as an alias. The label join put the article on the
+    province; the id join leaves Gourma unmapped and says so."""
+    lookup, records = build_place_lookup(gourma_index())
+    assert lookup["Gourma"] == 125974  # the trap: the alias is in the label map
+    edges = build_place_edges(
+        [{"o:id": "3323", "spatial": "Fada N'Gourma|Gourma", "spatial_ids": "311|126862"}],
+        lookup,
+        records,
+    )
+    assert edges.edges == {"3323": [311]}
+    assert edges.mentions[125974] == 0
+    assert edges.unresolved == {"Gourma (126862)": 1}
+    assert edges.label_fallback == 0
+    payload = build_places_payload(records, edges)
+    assert [place["id"] for place in payload["places"]] == [311]
+
+
+def test_the_id_join_still_reaches_the_province_when_it_is_tagged():
+    lookup, records = build_place_lookup(gourma_index())
+    edges = build_place_edges(
+        [{"o:id": 7, "spatial": "Province du Gourma|Gourma", "spatial_ids": "125974|126862"}],
+        lookup,
+        records,
+    )
+    assert edges.edges == {"7": [125974]}
+    assert edges.mentions[125974] == 1
+    assert edges.unresolved == {"Gourma (126862)": 1}
+
+
+def test_id_resolution_ignores_labels_and_counts_each_place_once():
+    lookup, records = build_place_lookup(index_frame())
+    edges = build_place_edges(
+        [
+            # A label that matches nothing does not matter when the id is geocoded.
+            {"o:id": 1, "spatial": "Lomé|Lomé (ville)|Mars", "spatial_ids": "10|10|99"},
+            # No tags at all: the column is present but null.
+            {"o:id": 2, "spatial": None, "spatial_ids": None},
+            # Labels that do not line up with ids are reported by bare id.
+            {"o:id": 3, "spatial": "Bamako", "spatial_ids": "11|12|x"},
+        ],
+        lookup,
+        records,
+    )
+    assert edges.edges == {"1": [10], "3": [11]}
+    assert edges.mentions == {10: 1, 11: 1}
+    # 12 exists but has no usable coordinates; "x" is not an id.
+    assert edges.unresolved == {"Mars (99)": 1, "12": 1, "x": 1}
+    assert edges.label_fallback == 0
 
 
 def test_only_cited_places_ship_sorted_by_id():
     lookup, records = build_place_lookup(index_frame())
-    edges = build_place_edges([{"o:id": 1, "spatial": "Niamey|Bamako"}], lookup)
+    edges = build_place_edges([{"o:id": 1, "spatial": "Niamey|Bamako"}], lookup, records)
     payload = build_places_payload(records, edges)
     assert [place["id"] for place in payload["places"]] == [11, 14]
     assert payload["articles"] == {"1": [14, 11]}
@@ -134,6 +218,23 @@ def test_an_article_ingested_after_the_panel_run_is_left_off_the_map(stub_export
     payload = json.loads((data_dir / "iwac_places.json").read_text(encoding="utf-8"))
     assert payload["articles"] == {"1": [10], "2": [11]}
     assert [place["id"] for place in payload["places"]] == [10, 11]
+
+
+def test_the_export_joins_on_authority_ids_when_the_source_has_them(stub_export, monkeypatch):
+    script, data_dir = stub_export
+    monkeypatch.setattr(
+        script,
+        "load_iwac_records",
+        # "Bamako" is Lomé's alias too; the id says which authority was tagged.
+        lambda: [
+            {"o:id": 1, "spatial": "Bamako", "spatial_ids": "11"},
+            {"o:id": 2, "spatial": "Nowhere", "spatial_ids": "12"},
+        ],
+    )
+    script.main()
+    payload = json.loads((data_dir / "iwac_places.json").read_text(encoding="utf-8"))
+    assert payload["articles"] == {"1": [11]}
+    assert [place["id"] for place in payload["places"]] == [11]
 
 
 def test_a_payload_the_validator_rejects_is_never_published(stub_export, monkeypatch):
@@ -192,7 +293,7 @@ def test_edges_are_ordered_by_article_id_and_provenance_is_optional():
 
     lookup, records = build_place_lookup(index_frame())
     edges = build_place_edges(
-        [{"o:id": 40, "spatial": "Lomé"}, {"o:id": 3, "spatial": "Bamako"}], lookup
+        [{"o:id": 40, "spatial": "Lomé"}, {"o:id": 3, "spatial": "Bamako"}], lookup, records
     )
     payload = build_places_payload(records, edges)
     assert list(payload["articles"]) == ["3", "40"]
