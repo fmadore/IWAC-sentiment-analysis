@@ -87,6 +87,40 @@ def load_cached_evaluations(path: str | Path) -> tuple[list[dict], dict]:
         ) from error
 
 
+def _validated_failures(payload: dict, path: Path) -> dict[str, dict]:
+    """The file's negative cache (optional key), refusing a malformed record."""
+    failures = payload.get("failures", {})
+    if not isinstance(failures, dict) or not all(
+        isinstance(entry, dict) and isinstance(entry.get("outcome"), str)
+        for entry in failures.values()
+    ):
+        raise CacheUnreadableError(f"{path} has an unreadable failure record.")
+    return failures
+
+
+def load_recorded_failures(path: str | Path) -> dict[str, dict]:
+    """The remembered paid failures of an arbiter file; empty when it has none.
+
+    Read strictly, like `load_cached_evaluations`: absence alone means none, and
+    a file that exists but cannot be interpreted raises `CacheUnreadableError`.
+    Unlike `PanelCache.load` it does not require the durable storage format, so
+    it can be asked of the public file too (which never carries failures).
+    """
+    path = Path(path)
+    if not path.exists():
+        return {}
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise CacheUnreadableError(
+            f"{path} exists but is not a readable arbiter file ({error}). "
+            "Restore the paid cache instead of starting over."
+        ) from error
+    if not isinstance(payload, dict):
+        raise CacheUnreadableError(f"{path} exists but is not a readable arbiter file.")
+    return _validated_failures(payload, path)
+
+
 def _provenance(metadata: dict) -> dict:
     return {
         key: metadata.get(key)
@@ -183,13 +217,7 @@ class PanelCache:
             payload.get("provenance"), dict
         ):
             raise CacheUnreadableError(f"{path} has an unsupported durable cache format.")
-        failures = payload.get("failures", {})
-        if not isinstance(failures, dict) or not all(
-            isinstance(entry, dict) and isinstance(entry.get("outcome"), str)
-            for entry in failures.values()
-        ):
-            raise CacheUnreadableError(f"{path} has an unreadable failure record.")
-        return payload["provenance"], failures
+        return payload["provenance"], _validated_failures(payload, path)
 
     def remember(self, evaluations: list[dict], metadata: dict) -> None:
         for evaluation in evaluations:

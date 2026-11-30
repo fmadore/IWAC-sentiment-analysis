@@ -45,6 +45,7 @@ from .arbiter_lifecycle import (
     CacheUnreadableError,
     PanelCache,
     load_cached_evaluations,
+    load_recorded_failures,
     resolve_blind_permutation,
 )
 from .arbiter_prompt import DEFAULT_PROMPT_VERSION, PROMPT_VERSIONS
@@ -286,12 +287,31 @@ def _source_revisions(metadata: Mapping[str, Any]) -> tuple[str | None, str | No
 def recorded_revisions(*paths: Path) -> tuple[tuple[str | None, str | None], Path | None]:
     """The revisions recorded in the first populated arbiter file of ``paths``.
 
+    A file is populated when it holds saved verdicts **or** remembered paid
+    failures. A durable cache whose only history is billed truncations, invalid
+    answers or refusals still records the revisions those calls read; ignoring
+    them would plan upstream HEAD, give the failed articles new input
+    fingerprints and bill them again without ``--retry-failed``. This is the
+    same rule `PanelCache.load` applies to the effort and blind assignment.
+
+    Order is precedence: the first populated file wins, and the callers pass the
+    public file before the durable cache. The public file never carries
+    failures, so it wins only with verdicts. If it holds verdicts at one
+    revision while the cache holds only failures at another (a publication
+    imported from elsewhere; a checkpoint copies the published verdicts into the
+    cache, so the cache would not be failures-only otherwise), the published
+    revisions win: resuming them keeps every published verdict matching its
+    fingerprint, so a republish spends nothing. The cached failures then do not
+    match and would be attempted again; the dry run's call count shows them,
+    and ``--source-revision`` / ``--text-revision`` with the cache's SHAs
+    resume those instead.
+
     Read strictly: an unreadable file raises `CacheUnreadableError` rather than
     being taken for a first run.
     """
     for path in paths:
         rows, metadata = load_cached_evaluations(path)
-        if rows:
+        if rows or load_recorded_failures(path):
             return _source_revisions(metadata), path
     return (None, None), None
 

@@ -712,6 +712,39 @@ def test_systematic_truncation_trips_the_failure_breaker(stub_pipeline, monkeypa
     assert output_of(stub_pipeline)["metadata"]["usage"]["calls"] == 2
 
 
+def test_a_rerun_after_failures_alone_resumes_their_revisions(stub_pipeline, monkeypatch, caplog):
+    """The second judge plans revisions through the shared helper (#248): a
+    durable cache holding only billed truncations keeps its revisions after
+    upstream moves, so nothing is billed again without --retry-failed."""
+    client = FakeClient(interaction(status="incomplete"))
+    monkeypatch.setitem(second.CLIENT_FACTORIES, "google", lambda api_key: client)
+    assert second.main(["--frame", "recused", "--yes"]) == 1
+    assert len(client.calls) == 1
+    assert output_of(stub_pipeline)["evaluations"] == []
+
+    # Upstream HEAD moves on both repositories.
+    monkeypatch.setattr(
+        second,
+        "load_dataset_records",
+        lambda revision=None: (list(STUB_RECORDS), revision or "rev-scores-moved"),
+    )
+    monkeypatch.setattr(
+        second,
+        "load_article_texts",
+        lambda revision=None: (
+            {"1": "Texte un.", "2": "Texte deux.", "3": "Texte trois."},
+            revision or "rev-text-moved",
+        ),
+    )
+    with caplog.at_level("INFO"):
+        assert second.main(["--frame", "recused", "--yes"]) == 0
+    assert len(client.calls) == 1
+    assert f"rev-scores — recorded in {second.CACHE_FILENAME}" in caplog.text
+
+    assert second.main(["--frame", "recused", "--yes", "--retry-failed"]) == 1
+    assert len(client.calls) == 2
+
+
 @pytest.mark.parametrize(("limit", "hidden"), [(2, 0), (3, 1)])
 def test_the_hidden_flip_count_describes_the_selection_not_the_frame(stub_pipeline, limit, hidden):
     """Gemma's row ranks last on the judge's polarity spread, so --limit 2 drops it."""
