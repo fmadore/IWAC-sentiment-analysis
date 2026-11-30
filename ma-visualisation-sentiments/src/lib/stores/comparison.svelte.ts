@@ -13,6 +13,7 @@ import {
 	buildComparisonData,
 	filterComparisons,
 	computeComparisonStatistics,
+	dimensionSubset,
 	type ComparisonStatistics
 } from './derivations';
 
@@ -55,6 +56,9 @@ const _filteredComparisonsRune = $derived.by(() =>
 		filterState.journals
 	)
 );
+
+/** The selected dimension subset, or null when the selection total is `totalDiff`. */
+const _dimensionSubsetRune = $derived(dimensionSubset(filterState.discrepancy.dimensions));
 
 const _comparisonStatisticsRune = $derived.by(() =>
 	computeComparisonStatistics(
@@ -128,6 +132,15 @@ export const comparisonState = {
 	// Filtered comparisons (reactive runes-based derivation)
 	get filtered() {
 		return _filteredComparisonsRune;
+	},
+
+	/**
+	 * The dimension subset the filter selects (one or two dimensions), or null
+	 * when there is none to single out. Pass it to `selectionDiff` for the total
+	 * the range, the dimension rule and the discrepancy sort read.
+	 */
+	get dimensionSubset() {
+		return _dimensionSubsetRune;
 	},
 
 	// Statistics (reactive runes-based derivation)

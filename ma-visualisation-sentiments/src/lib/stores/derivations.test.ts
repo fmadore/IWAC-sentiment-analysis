@@ -23,6 +23,8 @@ import {
 	buildComparisonData,
 	filterComparisons,
 	computeComparisonStatistics,
+	dimensionSubset,
+	selectionDiff,
 	calculatePanelSpread,
 	summarizePanelFlags
 } from './derivations';
@@ -216,10 +218,51 @@ describe('filterComparisons', () => {
 		expect(result.map((c) => c.article['o:id'])).toEqual([1]);
 	});
 
-	it('zeroes out dimensions that are not selected', () => {
+	it('drops rows that differ only on unselected dimensions', () => {
 		const rows = [comparison(1, 'Très positif', 'Très négatif')];
 		const result = filterComparisons(rows, { ...baseFilter, dimensions: ['subjectivity'] }, [], []);
-		expect(result).toHaveLength(0); // polarity masked out, nothing left to differ
+		expect(result).toHaveLength(0); // polarity is not selected, nothing selected differs
+	});
+
+	it('never rewrites the measured gaps under a dimension subset (#244)', () => {
+		const modelA = sa('Positif', 4, 'Très central');
+		const modelB = sa('Neutre', 1, 'Marginal');
+		const row: ComparisonData = {
+			article: comparisonArticle(2233),
+			modelA,
+			modelB,
+			modelAId: 'luna',
+			modelBId: 'mistral-small',
+			discrepancies: calculateDiscrepancies(modelA, modelB)
+		};
+		const measured = { ...row.discrepancies };
+		const [kept] = filterComparisons([row], { ...baseFilter, dimensions: ['polarity'] }, [], []);
+		// The very row, untouched: subjectivity 4 vs 1 is still a 3-step gap.
+		expect(kept).toBe(row);
+		expect(kept.discrepancies).toEqual(measured);
+		expect(kept.discrepancies.subjectivityDiff).toBe(3);
+		expect(kept.discrepancies.totalDiff).toBeGreaterThan(1);
+		expect(selectionDiff(kept.discrepancies, ['polarity'])).toBe(1);
+	});
+
+	it('applies the difference range to the selection total', () => {
+		// Polarity 1 apart, subjectivity 3 apart: a total of 4, a selection of 1.
+		const modelA = sa('Positif', 4, 'Central');
+		const modelB = sa('Neutre', 1, 'Central');
+		const row: ComparisonData = {
+			...comparison(1, 'Positif', 'Neutre'),
+			modelA,
+			modelB,
+			discrepancies: calculateDiscrepancies(modelA, modelB)
+		};
+		const polarityOnly = {
+			...baseFilter,
+			dimensions: ['polarity'] as DiscrepancyFilter['dimensions']
+		};
+		expect(filterComparisons([row], { ...polarityOnly, minDifference: 2 }, [], [])).toEqual([]);
+		expect(filterComparisons([row], { ...polarityOnly, maxDifference: 1 }, [], [])).toEqual([row]);
+		// Every dimension selected: the range reads the measured total.
+		expect(filterComparisons([row], { ...baseFilter, minDifference: 4 }, [], [])).toEqual([row]);
 	});
 
 	it('drops agreeing rows in the default all-dimensions state', () => {
@@ -236,16 +279,18 @@ describe('filterComparisons', () => {
 		expect(result.map((c) => c.article['o:id'])).toEqual([1, 2]);
 	});
 
-	it('recomputes the conflict flag over the selected dimensions only', () => {
-		const rows = [comparison(1, 'Très positif', 'Très négatif')];
-		const [row] = filterComparisons(
-			rows,
-			{ ...baseFilter, dimensions: ['polarity', 'subjectivity'] },
-			[],
-			[]
-		);
-		expect(row.discrepancies.totalDiff).toBe(rows[0].discrepancies.polarityDiff);
-		expect(row.discrepancies.hasConflict).toBe(true);
+	it('keeps the measured conflict flag under a dimension subset', () => {
+		// Centrality is 3 apart, polarity 1: the flag is centrality's, and stays.
+		const modelA = sa('Positif', 3, 'Très central');
+		const modelB = sa('Neutre', 3, 'Marginal');
+		const row: ComparisonData = {
+			...comparison(1, 'Positif', 'Neutre'),
+			modelA,
+			modelB,
+			discrepancies: calculateDiscrepancies(modelA, modelB)
+		};
+		const [kept] = filterComparisons([row], { ...baseFilter, dimensions: ['polarity'] }, [], []);
+		expect(kept.discrepancies.hasConflict).toBe(true);
 	});
 
 	it('respects country filters', () => {
@@ -255,6 +300,39 @@ describe('filterComparisons', () => {
 		];
 		const result = filterComparisons(rows, baseFilter, ['Togo'], []);
 		expect(result.map((c) => c.article['o:id'])).toEqual([1]);
+	});
+});
+
+describe('dimensionSubset', () => {
+	it('is null when the selection total is the measured total', () => {
+		expect(dimensionSubset([])).toBeNull();
+		expect(dimensionSubset(['centrality', 'polarity', 'subjectivity'])).toBeNull();
+	});
+
+	it('lists one or two dimensions in their usual order', () => {
+		expect(dimensionSubset(['centrality', 'polarity'])).toEqual(['polarity', 'centrality']);
+		expect(dimensionSubset(['subjectivity'])).toEqual(['subjectivity']);
+	});
+});
+
+describe('selectionDiff', () => {
+	const disc = {
+		polarityDiff: 1,
+		subjectivityDiff: 3,
+		centralityDiff: 2,
+		totalDiff: 6,
+		hasConflict: true,
+		isComparable: true
+	};
+
+	it('sums the selected dimensions only', () => {
+		expect(selectionDiff(disc, ['polarity'])).toBe(1);
+		expect(selectionDiff(disc, ['subjectivity', 'centrality'])).toBe(5);
+	});
+
+	it('is the measured total without a subset', () => {
+		expect(selectionDiff(disc, null)).toBe(6);
+		expect(selectionDiff(disc, [])).toBe(6);
 	});
 });
 

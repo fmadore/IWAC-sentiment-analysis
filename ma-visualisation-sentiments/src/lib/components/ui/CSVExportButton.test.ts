@@ -9,7 +9,10 @@ import ComparisonCSVExportButton from './ComparisonCSVExportButton.svelte';
 
 const mocks = vi.hoisted(() => ({
 	articleState: { filtered: [] as Article[] },
-	comparisonState: { filtered: [] as ComparisonData[] },
+	comparisonState: {
+		filtered: [] as ComparisonData[],
+		dimensionSubset: null as ('polarity' | 'subjectivity' | 'centrality')[] | null
+	},
 	datasetState: {
 		selected: 'luna',
 		pair: 'luna-gemma',
@@ -55,6 +58,7 @@ beforeEach(() => {
 	mocks.datasetState.selected = 'luna';
 	mocks.datasetState.pair = 'luna-gemma';
 	mocks.urlState.countries = ['Bénin'];
+	mocks.comparisonState.dimensionSubset = null;
 });
 afterEach(() => {
 	cleanup();
@@ -152,4 +156,57 @@ it('prepares only the clicked comparison rows for both original models', async (
 	expect(csv).toContain(',v2,luna;gemma,development,fr,filtered_comparisons,');
 	expect(csv).toContain('Luna -');
 	expect(csv).not.toContain('DeepSeek');
+});
+
+function gapRow(): ComparisonData {
+	const original = article(7, 'Écarts mesurés');
+	return {
+		article: original,
+		modelAId: 'luna',
+		modelBId: 'gemma',
+		modelA: { ...original.sentiment_analysis!, subjectivite_score: 4 },
+		modelB: { ...original.sentiment_analysis!, polarite: 'Neutre', subjectivite_score: 1 },
+		discrepancies: {
+			polarityDiff: 1,
+			subjectivityDiff: 3,
+			centralityDiff: 0,
+			totalDiff: 4,
+			hasConflict: true,
+			isComparable: true
+		}
+	};
+}
+
+async function exportedComparison(): Promise<string[][]> {
+	mocks.loadJustifications.mockResolvedValue(undefined);
+	const { getByRole } = render(ComparisonCSVExportButton);
+	await fireEvent.click(getByRole('button'));
+	await waitFor(() => expect(downloadCSVFile).toHaveBeenCalledOnce());
+	return vi
+		.mocked(downloadCSVFile)
+		.mock.calls[0][0].split('\n')
+		.map((line) => line.split(','));
+}
+
+it('keeps the measured gaps and adds a labelled selection total under a dimension subset', async () => {
+	mocks.comparisonState.filtered = [gapRow()];
+	mocks.comparisonState.dimensionSubset = ['polarity'];
+	currentLanguage.set('en');
+	const [header, row] = await exportedComparison();
+	const cell = (name: string) => row[header.indexOf(name)];
+	expect(cell('Polarity steps apart')).toBe('1');
+	expect(cell('Subjectivity steps apart')).toBe('3');
+	expect(cell('Total difference')).toBe('4');
+	// Appended after the article id, so no existing column moves.
+	expect(header.indexOf('Difference on the selected dimensions (Polarity)')).toBe(
+		header.indexOf('Article ID') + 1
+	);
+	expect(cell('Difference on the selected dimensions (Polarity)')).toBe('1');
+});
+
+it('adds no selection column without a dimension subset', async () => {
+	mocks.comparisonState.filtered = [gapRow()];
+	currentLanguage.set('fr');
+	const [header] = await exportedComparison();
+	expect(header.some((name) => name.startsWith('Écart sur les dimensions retenues'))).toBe(false);
 });

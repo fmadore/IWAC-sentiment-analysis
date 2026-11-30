@@ -8,8 +8,14 @@
 	import EmptyState from '#lib/components/common/EmptyState.svelte';
 	import IIIFViewer from '#lib/components/viz/IIIFViewer.svelte';
 	import { untrack } from 'svelte';
-	import { loadJustifications, justificationsOf, datasetState } from '#lib/stores/index.js';
+	import {
+		loadJustifications,
+		justificationsOf,
+		justificationStatusOf,
+		datasetState
+	} from '#lib/stores/index.js';
 	import PanelRatingsStrip from '#lib/components/common/PanelRatingsStrip.svelte';
+	import JustificationLoadError from '#lib/components/common/JustificationLoadError.svelte';
 
 	let { article }: { article: Article | null } = $props();
 
@@ -29,6 +35,11 @@
 	});
 
 	const prose = $derived(justificationsOf(article?.sentiment_analysis));
+	// A failed shard says so once, above the three ratings it leaves without
+	// reasons, instead of letting them read as ratings no model explained.
+	const proseStatus = $derived(
+		article ? justificationStatusOf(article.dataset_id, article['o:id']) : null
+	);
 
 	// The corpus is French and the models were prompted in French, so titles and
 	// justifications are French whatever the interface language. The base
@@ -83,6 +94,14 @@
 		</h4>
 
 		{#if article.sentiment_analysis}
+			{#if proseStatus?.status === 'error'}
+				<JustificationLoadError
+					datasetId={article.dataset_id}
+					articleId={article['o:id']}
+					{modelName}
+				/>
+			{/if}
+
 			<!-- Centralité -->
 			<section class="dimension-section centrality-section">
 				<header class="dimension-head">

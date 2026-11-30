@@ -131,6 +131,9 @@
 						<span class="dimension-eyebrow">{$t.comparison.polarity}</span>
 						<ComparisonPanel
 							compact
+							articleId={comparison.article['o:id']}
+							modelAId={comparison.modelAId}
+							modelBId={comparison.modelBId}
 							dimension="polarity"
 							modelAName={modelNames.modelAName}
 							modelAValue={comparison.modelA?.polarite}
@@ -144,6 +147,9 @@
 						<span class="dimension-eyebrow">{$t.comparison.subjectivity}</span>
 						<ComparisonPanel
 							compact
+							articleId={comparison.article['o:id']}
+							modelAId={comparison.modelAId}
+							modelBId={comparison.modelBId}
 							dimension="subjectivity"
 							modelAName={modelNames.modelAName}
 							modelAValue={comparison.modelA?.subjectivite_score}
@@ -157,6 +163,9 @@
 						<span class="dimension-eyebrow">{$t.comparison.centrality}</span>
 						<ComparisonPanel
 							compact
+							articleId={comparison.article['o:id']}
+							modelAId={comparison.modelAId}
+							modelBId={comparison.modelBId}
 							dimension="centrality"
 							modelAName={modelNames.modelAName}
 							modelAValue={comparison.modelA?.centralite_islam_musulmans}

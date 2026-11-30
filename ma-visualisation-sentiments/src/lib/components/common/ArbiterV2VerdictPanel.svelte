@@ -35,8 +35,10 @@
 		arbiterV2Evaluations,
 		arbiterV2Legend,
 		loadJustifications,
-		justificationsOf
+		justificationsOf,
+		justificationStatusOf
 	} from '#lib/stores/index.js';
+	import JustificationLoadError from './JustificationLoadError.svelte';
 	import SentimentBadge from '#lib/components/common/SentimentBadge.svelte';
 	import PanelRatingChip from './PanelRatingChip.svelte';
 	import { SvelteSet } from 'svelte/reactivity';
@@ -310,6 +312,7 @@
 					<ul class="model-reasons">
 						{#each [...legend, ...recused] as entry (entry.modelId)}
 							{@const prose = justificationsOf(row.analyses[entry.modelId])[dimension]}
+							{@const reasonStatus = justificationStatusOf(entry.modelId, row.articleId)}
 							<li class="model-reason" style="--model-color: {modelColor(entry.modelId)}">
 								<span class="model-reason-head">
 									<span class="chip-letter" aria-hidden={'label' in entry ? undefined : 'true'}>
@@ -322,10 +325,16 @@
 								</span>
 								{#if prose}
 									<blockquote class="justification">{prose}</blockquote>
-								{:else if loadingReasoning || !panelLoaded}
+								{:else if reasonStatus.status === 'error'}
+									<JustificationLoadError
+										datasetId={entry.modelId}
+										articleId={row.articleId}
+										modelName={entry.name}
+									/>
+								{:else if loadingReasoning || !panelLoaded || reasonStatus.status === 'loading'}
 									<p class="justification-empty">{$t.arbiterV2.modelsReasoningLoading}</p>
 								{:else}
-									<p class="justification-empty">{$t.article.noAnalysisData}</p>
+									<p class="justification-empty">{$t.article.justificationEmpty}</p>
 								{/if}
 							</li>
 						{/each}

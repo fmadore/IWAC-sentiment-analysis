@@ -158,7 +158,7 @@ def stage_refresh(
     # same base, so any generation's rows give the same edges.
     records = next(reversed(scoped.values()))
     lookup, place_records = build_place_lookup(sources.load_index())
-    edges = build_place_edges(records, lookup)
+    edges = build_place_edges(records, lookup, place_records)
     safe_save_json(
         build_places_payload(place_records, edges, source), stage / PLACES_FILENAME, indent=None
     )

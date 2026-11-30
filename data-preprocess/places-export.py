@@ -22,6 +22,11 @@ article mentions, not the place the article is "about". Articles average
 far more than the corpus size. The webapp must label these as *articles
 mentioning X*; anything stronger is a claim the data does not support.
 
+HOW A TAG BECOMES A PLACE: by authority id (``spatial_ids``), never by label
+when the id is available. A tag whose authority has no coordinates stays off
+the map and is reported as unresolved, even when another geocoded record lists
+its label as an alias.
+
 The payload records the Hugging Face revision it was computed from under an
 optional ``source`` block. ``refresh-all.py`` runs this export together with
 the data fetch, which is the preferred path after a corpus change.
@@ -30,7 +35,12 @@ the data fetch, which is the preferred path after a corpus change.
 import os
 from pathlib import Path
 
-from iwac_preprocess.places import build_place_edges, build_place_lookup, build_places_payload
+from iwac_preprocess.places import (
+    SPATIAL_IDS_COLUMN,
+    build_place_edges,
+    build_place_lookup,
+    build_places_payload,
+)
 from iwac_preprocess.publication import publish_json_stage, staged_publication
 from iwac_preprocess.serialization import provenance_block
 from shared import (
@@ -68,7 +78,7 @@ def main() -> None:
         articles = restrict_to_base_articles(records, base_ids, logger)
         logger.info("Resolving spatial tags for %d articles...", len(articles))
 
-        edges = build_place_edges(articles, lookup)
+        edges = build_place_edges(articles, lookup, place_records)
         payload = build_places_payload(
             place_records, edges, provenance_block(HF_REPO_ID, get_source_revision(HF_REPO_ID))
         )
@@ -91,6 +101,13 @@ def main() -> None:
         )
         for label, count in edges.unresolved.most_common(10):
             logger.info("  unresolved: %-40s %d", label[:40], count)
+        if edges.label_fallback:
+            logger.warning(
+                "%d articles resolved by label: their source rows carry no %s column, "
+                "so a tag can borrow another authority's alias",
+                edges.label_fallback,
+                SPATIAL_IDS_COLUMN,
+            )
 
         logger.info("Saving place map data to: %s", os.path.join(output_dir, OUTPUT_FILENAME))
         publish_json_stage(

@@ -17,7 +17,8 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import EmptyState from '#lib/components/common/EmptyState.svelte';
-	import type { ComparisonData } from '#lib/types/data.js';
+	import type { ComparisonData, DiscrepancyDimension } from '#lib/types/data.js';
+	import type { Translations } from '#lib/i18n/types.js';
 	import ComparisonPanel from '#lib/components/common/ComparisonPanel.svelte';
 	import ArbiterSection from '#lib/components/common/ArbiterSection.svelte';
 	import ArbiterV2VerdictPanel from '#lib/components/common/ArbiterV2VerdictPanel.svelte';
@@ -28,7 +29,9 @@
 	import { discrepancyAttributes } from '#lib/utils/discrepancy.js';
 	import { t } from '#lib/i18n/index.js';
 	import { fmtDate } from '#lib/i18n/utils.js';
+	import { selectionDiff } from '#lib/stores/derivations.js';
 	import {
+		comparisonState,
 		datasetState,
 		getArbiterForArticle,
 		getArbiterV2RowForArticle,
@@ -39,6 +42,26 @@
 
 	// Props: Accept comparison data as a prop
 	let { comparison }: { comparison: ComparisonData | null } = $props();
+
+	/** Read statically, so the i18n key check sees every label. */
+	const DIMENSION_LABEL: Record<DiscrepancyDimension, (labels: Translations) => string> = {
+		polarity: (labels) => labels.comparison.polarity,
+		subjectivity: (labels) => labels.comparison.subjectivity,
+		centrality: (labels) => labels.comparison.centrality
+	};
+
+	/**
+	 * The gaps shown are always the measured ones, however the row was reached.
+	 * Under a one- or two-dimension filter, the total the table sorts and
+	 * filters on is named beneath them.
+	 */
+	const selectionNote = $derived.by(() => {
+		const subset = comparisonState.dimensionSubset;
+		if (!comparison || !subset) return null;
+		const names = subset.map((dimension) => DIMENSION_LABEL[dimension]($t)).join(' + ');
+		const total = selectionDiff(comparison.discrepancies, subset);
+		return `${$t.comparison.selectionDiscrepancyValue.replace('{count}', String(total))} (${names})`;
+	});
 
 	// Both models' justification prose loads on demand (see articles.svelte.ts);
 	// a comparison detail needs each side's reasoning, not just the scores.
@@ -185,6 +208,9 @@
 					</div>
 				</div>
 			</div>
+			{#if selectionNote}
+				<p class="selection-note" title={$t.comparison.selectionDiscrepancy}>{selectionNote}</p>
+			{/if}
 		</div>
 
 		<!-- Centralité Comparison -->
@@ -391,6 +417,13 @@
 
 	.diff-cell-value[data-discrepancy] {
 		color: var(--discrepancy-fg);
+	}
+
+	.selection-note {
+		margin: var(--space-3) 0 0;
+		font-size: var(--font-size-xs);
+		color: var(--text-muted);
+		text-align: center;
 	}
 
 	.diff-grid {

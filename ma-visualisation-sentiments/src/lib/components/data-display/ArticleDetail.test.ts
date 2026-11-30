@@ -1,16 +1,21 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, render } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import type { Article } from '#lib/types/data.js';
 import ArticleDetail from './ArticleDetail.svelte';
 import { datasetIdsOf } from '#lib/domain/sentimentContract.js';
+import { fr } from '#lib/i18n/fr.js';
 
 const stores = vi.hoisted(() => ({
-	datasets: {} as Record<string, unknown[]>
+	datasets: {} as Record<string, unknown[]>,
+	statuses: {} as Record<string, { status: string; error?: Error }>,
+	retryJustifications: vi.fn(async () => {})
 }));
 
 vi.mock('#lib/stores/index.js', () => ({
 	loadJustifications: vi.fn(async () => {}),
 	justificationsOf: () => ({ polarity: null, subjectivity: null, centrality: null }),
+	justificationStatusOf: (datasetId: string) => stores.statuses[datasetId] ?? { status: 'loading' },
+	retryJustifications: stores.retryJustifications,
 	articleState: {
 		get datasets() {
 			return stores.datasets;
@@ -21,6 +26,8 @@ vi.mock('#lib/stores/index.js', () => ({
 afterEach(() => {
 	cleanup();
 	stores.datasets = {};
+	stores.statuses = {};
+	stores.retryJustifications.mockClear();
 });
 
 it('preserves a missing centrality as not annotated in article details', () => {
@@ -72,4 +79,28 @@ it('shows every model of the generation, loading or not annotated, with the sele
 	expect(polarityChips[0].querySelector('[data-polarity="na"]')).toBeNull();
 	expect(polarityChips[models.length - 1].querySelector('.sentiment-badge')).toBeNull();
 	expect(polarityChips[1].getAttribute('data-highlighted')).toBe('false');
+});
+
+it("reports a failed justification shard once, beside the model's ratings, with a retry", async () => {
+	stores.statuses = { luna: { status: 'error', error: new Error('503') } };
+	const article: Article = {
+		'o:id': 2233,
+		'o:title': 'Article',
+		dataset_id: 'luna',
+		sentiment_analysis: {
+			centralite_islam_musulmans: 'Central',
+			centralite_justification: null,
+			polarite: 'Positif',
+			polarite_justification: null,
+			subjectivite_score: 2,
+			subjectivite_justification: null
+		}
+	};
+	render(ArticleDetail, { article });
+
+	const message = fr.article.justificationLoadError.replace('{model}', 'Model luna');
+	expect(screen.getAllByText(message)).toHaveLength(1);
+	expect(screen.queryByText(fr.article.noAnalysisData)).toBeNull();
+	await fireEvent.click(screen.getByRole('button', { name: fr.messages.retry }));
+	expect(stores.retryJustifications).toHaveBeenCalledWith('luna', [2233]);
 });

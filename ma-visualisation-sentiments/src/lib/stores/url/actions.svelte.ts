@@ -225,6 +225,11 @@ export function handlePendingArticleSelection(): void {
 	}
 }
 
+/**
+ * A restored link looks the article up in the unfiltered rows: the filter may
+ * hide it. `filterComparisons` returns those same row objects, never masked
+ * copies, so the link reopens the gaps the table showed (issue 244).
+ */
 export function handlePendingComparisonArticleSelection(): void {
 	const pending = pendingComparisonArticleState.current;
 	if (pending === null || uiState.activeView !== 'comparison') return;

@@ -66,7 +66,11 @@
 	let oppositeCategory = $derived(OPPOSITE_CATEGORY[selectedCategory]);
 	let oppositeData = $derived(extremeState.filtered?.analysis[oppositeCategory] ?? null);
 
-	/** Category size and its share of the corpus (or of the filtered articles). */
+	/**
+	 * Category size and its share of the selected corpus: the whole corpus, or
+	 * every article from the filtered countries (`filteredCorpusSize`), so the
+	 * share answers the same question with and without a filter.
+	 */
 	let categorySize = $derived(categoryData?.articles.length ?? 0);
 	let corpusSize = $derived(extremeState.filtered?.statistics.total_articles ?? 0);
 	let categoryShare = $derived(corpusSize > 0 ? categorySize / corpusSize : 0);
@@ -266,6 +270,7 @@
 		{distinctive
 			? $t.extremeAnalysis.distinctiveNote.replace('{opposite}', oppositeLabel)
 			: $t.extremeAnalysis.countNote}
+		{$t.extremeAnalysis.shareNote}
 	</p>
 
 	<!-- Statistics Card -->

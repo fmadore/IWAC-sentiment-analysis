@@ -214,6 +214,11 @@ export interface ComparisonData {
 	discrepancies: DiscrepancyInfo;
 }
 
+/**
+ * The measured gaps between two analyses. A dimension filter never rewrites
+ * these: it selects rows by `selectionDiff`, a separate total, so a row reads
+ * the same in the table, the detail view, a restored link and the CSV.
+ */
 export interface DiscrepancyInfo {
 	polarityDiff: number;
 	subjectivityDiff: number;
@@ -224,10 +229,17 @@ export interface DiscrepancyInfo {
 	isComparable: boolean;
 }
 
+/** A rated dimension a discrepancy is measured on. */
+export type DiscrepancyDimension = 'polarity' | 'subjectivity' | 'centrality';
+
 export interface DiscrepancyFilter {
+	/**
+	 * The range applies to the selection total (`selectionDiff`): the gap summed
+	 * over the selected dimensions, or over all three when none is selected.
+	 */
 	minDifference: number;
 	maxDifference: number;
-	dimensions: ('polarity' | 'subjectivity' | 'centrality')[];
+	dimensions: DiscrepancyDimension[];
 	excludeNonApplicable: boolean;
 }
 

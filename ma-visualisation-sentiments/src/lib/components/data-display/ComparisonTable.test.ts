@@ -34,7 +34,11 @@ function comparison(id: number): ComparisonData {
 }
 
 const mocks = vi.hoisted(() => ({
-	comparisonState: { filtered: [] as unknown[], selected: null as unknown },
+	comparisonState: {
+		filtered: [] as unknown[],
+		selected: null as unknown,
+		dimensionSubset: null as string[] | null
+	},
 	datasetState: {
 		pair: 'luna-mistral-small',
 		available: [
@@ -51,6 +55,7 @@ beforeEach(() => {
 	currentLanguage.set('en');
 	Object.assign(viewOptionsState, defaultViewOptions());
 	mocks.comparisonState.filtered = Array.from({ length: 30 }, (_, i) => comparison(i + 1));
+	mocks.comparisonState.dimensionSubset = null;
 });
 
 afterEach(() => {
@@ -75,5 +80,36 @@ describe('ComparisonTable', () => {
 
 		expect(viewOptionsState.comparisonSort).toBe(column);
 		expect(viewOptionsState.comparisonPage).toBe(1);
+	});
+
+	it('shows measured totals and sorts by the selection total under a dimension subset', () => {
+		// Article 01: polarity 1, subjectivity 3 (total 4). Article 02: polarity 2 (total 2).
+		const first = comparison(1);
+		first.discrepancies = {
+			...first.discrepancies,
+			polarityDiff: 1,
+			subjectivityDiff: 3,
+			totalDiff: 4
+		};
+		const second = comparison(2);
+		second.discrepancies = { ...second.discrepancies, polarityDiff: 2, totalDiff: 2 };
+		mocks.comparisonState.filtered = [first, second];
+		mocks.comparisonState.dimensionSubset = ['polarity'];
+		viewOptionsState.comparisonLayout = 'table';
+		render(ComparisonTable);
+
+		const rows = screen.getAllByRole('row').slice(2);
+		// Largest polarity gap first, though its measured total is the smaller one.
+		expect(within(rows[0]).getByText('Article 02')).toBeTruthy();
+		expect(within(rows[0]).getByText('2')).toBeTruthy();
+		expect(within(rows[0]).getByText('On selection: 2')).toBeTruthy();
+		expect(within(rows[1]).getByText('4')).toBeTruthy();
+		expect(within(rows[1]).getByText('On selection: 1')).toBeTruthy();
+	});
+
+	it('shows no selection total without a dimension subset', () => {
+		viewOptionsState.comparisonLayout = 'table';
+		render(ComparisonTable);
+		expect(screen.queryByText(/^On selection:/)).toBeNull();
 	});
 });

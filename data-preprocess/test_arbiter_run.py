@@ -462,6 +462,63 @@ def test_a_cache_of_failures_alone_must_agree_with_the_published_assignment(tmp_
         open_run(tmp_path, articles(1, 2))
 
 
+def test_a_cache_of_failures_alone_resumes_its_recorded_revisions(tmp_path):
+    """Upstream has moved since the failures were billed. Planning HEAD would
+    give both articles new fingerprints and bill them again unasked (#248)."""
+    path = all_failure_cache(tmp_path)
+    output = tmp_path / "out.json"
+    assert json.loads(output.read_text())["evaluations"] == []
+
+    recorded, where = recorded_revisions(output, path)
+    assert (recorded, where) == (("s", "t"), path)
+    request = plan_revisions(
+        source_flag=None, text_flag=None, recorded=recorded, recorded_in=where, environ={}
+    )
+    assert (request.scores, request.text) == ("s", "t")
+    assert CACHE_FILENAME in request.scores_reason
+
+    def fingerprint_at(revision):
+        # The input fingerprint covers the source revision: the cache's own
+        # revision reproduces its keys, any other one does not.
+        return lambda article: f"fp-{article['o:id']}" + ("" if revision == "s" else f"@{revision}")
+
+    resumed, _ = open_run(tmp_path, articles(1, 2), fingerprint=fingerprint_at(request.scores))
+    assert resumed.remaining == [] and resumed.skipped_failures == 2
+    retry, _ = open_run(
+        tmp_path, articles(1, 2), fingerprint=fingerprint_at(request.scores), retry_failed=True
+    )
+    assert [article["o:id"] for article in retry.remaining] == [1, 2]
+
+    # Moving off the recorded revision stays possible, and deliberate.
+    moved = plan_revisions(
+        source_flag=HEAD, text_flag=None, recorded=recorded, recorded_in=where, environ={}
+    )
+    rebased, _ = open_run(tmp_path, articles(1, 2), fingerprint=fingerprint_at(moved.scores))
+    assert [article["o:id"] for article in rebased.remaining] == [1, 2]
+
+
+def test_published_verdicts_outrank_a_cache_of_failures_alone(tmp_path):
+    """The public file is passed first: resuming its revisions keeps every
+    published verdict on its fingerprint, so a republish spends nothing."""
+    path = all_failure_cache(tmp_path)
+    published = tmp_path / "out.json"
+    payload = json.loads(published.read_text())
+    payload["metadata"]["source"] = {"scores": {"revision": "a"}, "text": {"revision": "b"}}
+    payload["evaluations"] = [{"article_id": "9", "cache_fingerprint": "fp-9", "arbiter": {}}]
+    published.write_text(json.dumps(payload))
+    assert recorded_revisions(published, path) == (("a", "b"), published)
+    assert recorded_revisions(path, published) == (("s", "t"), path)
+
+
+def test_an_unreadable_failure_record_is_not_taken_for_a_first_run(tmp_path):
+    path = all_failure_cache(tmp_path)
+    durable = json.loads(path.read_text())
+    durable["failures"]["fp-1"] = {"article_id": "1"}
+    path.write_text(json.dumps(durable))
+    with pytest.raises(CacheUnreadableError, match="unreadable failure record"):
+        recorded_revisions(tmp_path / "out.json", path)
+
+
 def test_dry_run_notices_name_a_prompt_transition(tmp_path):
     run, _ = open_run(tmp_path, articles(1))
     run.evaluate_remaining(ok, row, desc="t")

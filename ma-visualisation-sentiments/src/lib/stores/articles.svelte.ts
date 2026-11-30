@@ -227,6 +227,18 @@ const justificationsLoaded = new SvelteSet<DatasetId>();
 const loadedJustificationShards = new SvelteMap<DatasetId, SvelteSet<number>>();
 // eslint-disable-next-line svelte/prefer-svelte-reactivity -- internal plumbing read inside effects
 const justificationLoads = new Map<string, Promise<void>>();
+/**
+ * The error each shard's last attempt ended in, keyed `${datasetId}:${shard}`.
+ * Reactive, because the views read it through `justificationStatusOf`; only
+ * the loader writes it. A shard is cleared from here the moment it is
+ * requested again, so a retry reads as loading, not as the old failure, and a
+ * failed shard is never added to `loadedJustificationShards`.
+ */
+const failedJustificationShards = new SvelteMap<string, Error>();
+
+const shardKey = (datasetId: DatasetId, shard: number): string => `${datasetId}:${shard}`;
+const toError = (error: unknown): Error =>
+	error instanceof Error ? error : new Error(String(error));
 
 async function loadJustificationShard(
 	datasetId: DatasetId,
@@ -234,13 +246,14 @@ async function loadJustificationShard(
 	fetchFunction: typeof fetch
 ): Promise<void> {
 	const loaded = loadedJustificationShards.get(datasetId) ?? new SvelteSet<number>();
-	loadedJustificationShards.set(datasetId, loaded);
+	if (!loadedJustificationShards.has(datasetId)) loadedJustificationShards.set(datasetId, loaded);
 	if (loaded.has(shard)) return;
 
-	const key = `${datasetId}:${shard}`;
+	const key = shardKey(datasetId, shard);
 	const existing = justificationLoads.get(key);
 	if (existing) return existing;
 
+	failedJustificationShards.delete(key);
 	const load = (async () => {
 		const data = parseJustificationFile(
 			await fetchJSON(
@@ -254,7 +267,13 @@ async function loadJustificationShard(
 		loaded.add(shard);
 		// The corpora are raw state: announce the in-place prose write.
 		_justificationVersion++;
-	})().finally(() => justificationLoads.delete(key));
+	})()
+		.catch((error: unknown) => {
+			const normalized = toError(error);
+			failedJustificationShards.set(key, normalized);
+			throw normalized;
+		})
+		.finally(() => justificationLoads.delete(key));
 
 	justificationLoads.set(key, load);
 	return load;
@@ -266,20 +285,55 @@ async function loadJustificationShard(
  * Idempotent and deduped: the detail modal, the comparison detail and the CSV
  * export can all ask at once and only one request goes out. Ensures the
  * dataset's articles are present first, since there is nothing to merge into
- * otherwise. Failures are logged and not cached, so a later open retries — the
- * app stays usable without prose (scores, charts and filters never need it).
+ * otherwise. A failed shard is recorded for `justificationStatusOf` and never
+ * marked loaded, so a later request — a reopened dialog or the Retry button
+ * (`retryJustifications`) — fetches it again. The app stays usable without
+ * prose (scores, charts and filters never need it).
  */
 export const loadJustifications = async (
 	datasetId: DatasetId,
 	fetchFunction: typeof fetch = fetch,
 	articleIds?: Array<string | number>
-): Promise<void> => {
+): Promise<void> => runJustificationLoad(datasetId, fetchFunction, articleIds, false);
+
+/**
+ * The Retry behind a justification load error: re-requests the shards holding
+ * `articleIds` (every shard without them) and, if the model's articles
+ * themselves failed, forces that load too — an implicit request never does.
+ */
+export const retryJustifications = async (
+	datasetId: DatasetId,
+	articleIds?: Array<string | number>,
+	fetchFunction: typeof fetch = fetch
+): Promise<void> => runJustificationLoad(datasetId, fetchFunction, articleIds, true);
+
+async function runJustificationLoad(
+	datasetId: DatasetId,
+	fetchFunction: typeof fetch,
+	articleIds: Array<string | number> | undefined,
+	force: boolean
+): Promise<void> {
 	if (justificationsLoaded.has(datasetId)) return;
+	const shards = articleIds
+		? unique(articleIds.map(justificationShard))
+		: Array.from({ length: JUSTIFICATION_SHARD_COUNT }, (_, index) => index);
+	// A Retry reads as loading at once, even while it waits on the articles.
+	if (force)
+		for (const shard of shards) failedJustificationShards.delete(shardKey(datasetId, shard));
 	try {
-		await loadSpecificDataset(datasetId, fetchFunction, { showLoading: false });
-		const shards = articleIds
-			? unique(articleIds.map(justificationShard))
-			: Array.from({ length: JUSTIFICATION_SHARD_COUNT }, (_, index) => index);
+		try {
+			await loadSpecificDataset(datasetId, fetchFunction, { showLoading: false, force });
+		} catch (error) {
+			// Nothing was fetched, but the prose these shards hold cannot be shown:
+			// report them as failed rather than leave them loading forever.
+			const normalized = toError(error);
+			for (const shard of shards) {
+				if (!loadedJustificationShards.get(datasetId)?.has(shard)) {
+					failedJustificationShards.set(shardKey(datasetId, shard), normalized);
+				}
+			}
+			throw normalized;
+		}
 
 		// A bounded batch avoids opening 32 HTTP connections for a CSV export.
 		for (let start = 0; start < shards.length; start += 8) {
@@ -297,11 +351,36 @@ export const loadJustifications = async (
 		}
 		delete _justificationErrors[datasetId];
 	} catch (error) {
-		_justificationErrors[datasetId] = error instanceof Error ? error : new Error(String(error));
+		_justificationErrors[datasetId] = toError(error);
 		console.error(`Error fetching justifications for ${datasetId}:`, error);
 		throw error;
 	}
-};
+}
+
+/**
+ * Where one article's prose for one model stands:
+ * - `loaded` — its shard is merged; an empty field means the model gave no
+ *   reason, and only then may a view say so;
+ * - `error` — the shard's last attempt failed (`error` carries why);
+ * - `loading` — requested and in flight, or not requested yet. Every view that
+ *   shows prose requests it on mount, so the two are not told apart.
+ *
+ * Reactive: a view re-renders when the shard lands, fails or is retried.
+ */
+export type JustificationStatus =
+	{ status: 'loading' } | { status: 'loaded' } | { status: 'error'; error: Error };
+
+export function justificationStatusOf(
+	datasetId: DatasetId,
+	articleId: string | number
+): JustificationStatus {
+	const shard = justificationShard(articleId);
+	if (justificationsLoaded.has(datasetId) || loadedJustificationShards.get(datasetId)?.has(shard)) {
+		return { status: 'loaded' };
+	}
+	const error = failedJustificationShards.get(shardKey(datasetId, shard));
+	return error ? { status: 'error', error } : { status: 'loading' };
+}
 
 export interface Justifications {
 	polarity: string | null;

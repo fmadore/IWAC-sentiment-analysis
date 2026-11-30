@@ -4,7 +4,7 @@
  * Covers the raw-record mapping (fallback precedence — the spread-order bug
  * class) and the data-format branching of loadDatasetArticles.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import {
 	mapArticleProperties,
 	loadDatasetArticles,
@@ -392,5 +392,122 @@ describe('justificationsOf', () => {
 			subjectivity: null,
 			centrality: null
 		});
+	});
+});
+
+/**
+ * Issue #249: a failed justification shard is reported per model and never
+ * marked loaded, and the Retry re-requests exactly that shard.
+ */
+describe('justification load state', () => {
+	const baseRecords = [{ 'o:id': 1, 'o:title': 'T', Newspaper: 'J' }];
+	const sentimentFile = {
+		schema_version: '1.0.0',
+		analysis_version: 'v1',
+		model: 'chatgpt',
+		sentiments: {
+			'1': { polarite: 'Neutre', subjectivite_score: 3, centralite_islam_musulmans: 'Central' }
+		}
+	};
+	// Article 1 lives in shard 1 of 32.
+	const shardFile = {
+		schema_version: '1.0.0',
+		analysis_version: 'v1',
+		model: 'chatgpt',
+		shard: 1,
+		shard_count: 32,
+		justifications: {
+			'1': {
+				polarite_justification: 'because',
+				subjectivite_justification: null,
+				centralite_justification: null
+			}
+		}
+	};
+
+	function flakyFetch() {
+		const control = { failShard: true, failModel: false };
+		const ok = (body: unknown) => ({
+			ok: true,
+			status: 200,
+			statusText: 'OK',
+			json: async () => body
+		});
+		const fail = { ok: false, status: 503, statusText: '', json: async () => null };
+		const spy = vi.fn(async (input: RequestInfo | URL) => {
+			const url = String(input);
+			if (url.includes('iwac_articles_base')) return ok(baseRecords);
+			if (url.includes('iwac_sentiment_chatgpt'))
+				return control.failModel ? fail : ok(sentimentFile);
+			if (url.includes('iwac_justifications_chatgpt_01')) {
+				return control.failShard ? fail : ok(shardFile);
+			}
+			return fail;
+		});
+		const shardCalls = () =>
+			spy.mock.calls.filter(([input]) => String(input).includes('iwac_justifications_chatgpt_01'))
+				.length;
+		return { control, fetch: spy as unknown as typeof fetch, shardCalls };
+	}
+
+	beforeEach(() => {
+		vi.resetModules();
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+	});
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it('reports a failed shard as an error, then loads it on retry', async () => {
+		const store = await import('./articles.svelte');
+		const { fetch, control, shardCalls } = flakyFetch();
+
+		expect(store.justificationStatusOf('chatgpt', 1)).toEqual({ status: 'loading' });
+		await expect(store.loadJustifications('chatgpt', fetch, [1])).rejects.toThrow('503');
+
+		const failed = store.justificationStatusOf('chatgpt', 1);
+		expect(failed.status).toBe('error');
+		expect(failed.status === 'error' && failed.error.message).toMatch(/503/);
+		expect(shardCalls()).toBe(1);
+		const article = store.articleState.datasets.chatgpt[0];
+		expect(store.justificationsOf(article.sentiment_analysis).polarity).toBeNull();
+
+		control.failShard = false;
+		const retry = store.retryJustifications('chatgpt', [1], fetch);
+		// The failure is cleared as the retry starts, so the view shows loading.
+		expect(store.justificationStatusOf('chatgpt', 1)).toEqual({ status: 'loading' });
+		await retry;
+
+		expect(shardCalls()).toBe(2);
+		expect(store.justificationStatusOf('chatgpt', 1)).toEqual({ status: 'loaded' });
+		expect(store.justificationsOf(article.sentiment_analysis).polarity).toBe('because');
+		expect(store.articleState.justificationErrors.chatgpt).toBeUndefined();
+
+		// Loaded now: neither path fetches the shard again.
+		await store.loadJustifications('chatgpt', fetch, [1]);
+		await store.retryJustifications('chatgpt', [1], fetch);
+		expect(shardCalls()).toBe(2);
+	});
+
+	it('reports the shards of a model whose articles failed, and the retry forces that load', async () => {
+		const store = await import('./articles.svelte');
+		const { fetch, control, shardCalls } = flakyFetch();
+		control.failModel = true;
+		control.failShard = false;
+
+		await expect(store.loadJustifications('chatgpt', fetch, [1])).rejects.toThrow('503');
+		expect(store.justificationStatusOf('chatgpt', 1).status).toBe('error');
+		expect(shardCalls()).toBe(0);
+
+		control.failModel = false;
+		// An implicit request does not re-fetch the failed articles...
+		await expect(store.loadJustifications('chatgpt', fetch, [1])).rejects.toThrow('503');
+		expect(store.justificationStatusOf('chatgpt', 1).status).toBe('error');
+
+		// ...the Retry does, and then fetches the shard.
+		await store.retryJustifications('chatgpt', [1], fetch);
+		expect(store.articleState.loadStates.chatgpt?.status).toBe('ready');
+		expect(store.justificationStatusOf('chatgpt', 1)).toEqual({ status: 'loaded' });
+		expect(shardCalls()).toBe(1);
 	});
 });
