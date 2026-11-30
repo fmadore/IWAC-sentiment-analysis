@@ -85,10 +85,16 @@ export function denormalizeExtremeAnalysis(
 	const analysis = {} as ExtremeAnalysisData['analysis'];
 	for (const key of Object.keys(raw.analysis) as ExtremeCategory[]) {
 		const { article_ids, ...rest } = raw.analysis[key];
-		analysis[key] = {
-			...rest,
-			articles: (article_ids ?? []).map((id) => index[id]).filter(Boolean)
-		};
+		const articles = (article_ids ?? []).map((id) => index[id]).filter(Boolean);
+		// The file's `subject` / `spatial` maps keep only each category's top 50
+		// keywords, so a keyword outside one pole's top 50 read as zero
+		// occurrences there and its distinctiveness was inflated (Luna,
+		// Intégrisme: 154 high-subjectivity articles against 97 low, scored as
+		// 154 against 0). Every article record carries its full keyword lists,
+		// so the full counts are recovered here, for both generations, without
+		// touching the frozen files. They equal the exporter's counts
+		// (`Counter.update` over each article's list) wherever both exist.
+		analysis[key] = { ...rest, ...countKeywords(articles), articles };
 	}
 	return { model: raw.model, analysis, statistics: raw.statistics, facets: raw.facets };
 }
@@ -282,9 +288,81 @@ export function filterExtremeAnalysisData(
 	});
 
 	// Update global statistics based on filtered data
-	filteredData.statistics = calculateFilteredStatistics(filteredData.analysis);
+	filteredData.statistics = calculateFilteredStatistics(
+		filteredData.analysis,
+		filteredCorpusSize(data, countryFilters, journalFilters)
+	);
 
 	return filteredData;
+}
+
+/** Subject and spatial keyword occurrence counts over a set of articles. */
+export function countKeywords(articles: readonly ExtremeArticle[]): {
+	subject: Record<string, number>;
+	spatial: Record<string, number>;
+} {
+	const subject: Record<string, number> = {};
+	const spatial: Record<string, number> = {};
+	for (const article of articles) {
+		for (const keyword of article.subject_keywords ?? []) {
+			subject[keyword] = (subject[keyword] ?? 0) + 1;
+		}
+		for (const keyword of article.spatial_keywords ?? []) {
+			spatial[keyword] = (spatial[keyword] ?? 0) + 1;
+		}
+	}
+	return { subject, spatial };
+}
+
+/**
+ * Size of the corpus a filter selects: the denominator of every category
+ * share, so a share means "category size over the selected corpus" with and
+ * without a filter. The payload indexes only articles that fall in at least
+ * one category, so counting distinct indexed articles gives a different,
+ * smaller denominator; the per-country and per-newspaper totals in `facets`
+ * are counted over the whole corpus.
+ *
+ * - No filter: the whole corpus (`statistics.total_articles`).
+ * - Countries only: the sum of those countries' corpus totals.
+ * - Newspapers only: the sum of those newspapers' corpus totals.
+ * - Both: the facets do not cross the two, so each newspaper is assigned to
+ *   its country from the indexed article records and only newspapers
+ *   published in a selected country are summed. Every shipped newspaper
+ *   appears under exactly one country, so this is exact. A selected
+ *   newspaper with no indexed article (country unknown) is left out: it
+ *   contributes nothing to any category either. A newspaper seen under
+ *   several countries cannot be split, so its whole total counts when any of
+ *   them is selected, which can only understate the shares.
+ */
+export function filteredCorpusSize(
+	data: ExtremeAnalysisData,
+	countryFilters: readonly string[],
+	journalFilters: readonly string[]
+): number {
+	const sumOf = (facet: Record<string, number>, keys: readonly string[]) =>
+		[...new Set(keys)].reduce((total, key) => total + (facet[key] ?? 0), 0);
+	if (countryFilters.length === 0 && journalFilters.length === 0) {
+		return data.statistics.total_articles;
+	}
+	if (journalFilters.length === 0) return sumOf(data.facets.countries, countryFilters);
+	if (countryFilters.length === 0) return sumOf(data.facets.newspapers, journalFilters);
+
+	const countriesOf = new Map<string, Set<string>>();
+	for (const categoryData of Object.values(data.analysis)) {
+		for (const article of categoryData.articles) {
+			let countries = countriesOf.get(article.newspaper);
+			if (!countries) {
+				countries = new Set();
+				countriesOf.set(article.newspaper, countries);
+			}
+			countries.add(article.country);
+		}
+	}
+	const selectedCountries = new Set(countryFilters);
+	const inSelectedCountry = journalFilters.filter((newspaper) =>
+		[...(countriesOf.get(newspaper) ?? [])].some((country) => selectedCountries.has(country))
+	);
+	return sumOf(data.facets.newspapers, inSelectedCountry);
 }
 
 /**
@@ -311,20 +389,7 @@ function filterCategoryAnalysis(
 	});
 
 	// Recalculate keyword frequencies based on filtered articles
-	const subjectKeywords: Record<string, number> = {};
-	const spatialKeywords: Record<string, number> = {};
-
-	filteredArticles.forEach((article: ExtremeArticle) => {
-		// Count subject keywords
-		article.subject_keywords.forEach((keyword: string) => {
-			subjectKeywords[keyword] = (subjectKeywords[keyword] || 0) + 1;
-		});
-
-		// Count spatial keywords
-		article.spatial_keywords.forEach((keyword: string) => {
-			spatialKeywords[keyword] = (spatialKeywords[keyword] || 0) + 1;
-		});
-	});
+	const { subject: subjectKeywords, spatial: spatialKeywords } = countKeywords(filteredArticles);
 
 	// Recalculate facet distributions
 	const byCountry: Record<string, number> = {};
@@ -389,21 +454,21 @@ function filterCategoryAnalysis(
 }
 
 /**
- * Calculate statistics for filtered data
+ * Calculate statistics for filtered data. `total_articles` is the filtered
+ * corpus from `filteredCorpusSize`, never below the distinct articles actually
+ * in the filtered categories, so a payload whose facets missed an article
+ * cannot push a share over 100%.
  */
 function calculateFilteredStatistics(
-	analysis: Record<ExtremeCategory, ExtremeCategoryAnalysis>
+	analysis: Record<ExtremeCategory, ExtremeCategoryAnalysis>,
+	corpusSize: number
 ): ExtremeStatistics {
-	// Distinct articles, not the sum of category sizes: an article sits in up
-	// to three categories (one per scale), so the sum overstated the filtered
-	// corpus about threefold. Still a lower bound — articles in no category
-	// are not in the payload at all.
 	const distinct = new Set<string>();
 	for (const categoryData of Object.values(analysis)) {
 		for (const article of categoryData.articles) distinct.add(String(article.id));
 	}
 	return {
-		total_articles: distinct.size,
+		total_articles: Math.max(corpusSize, distinct.size),
 		subjectivity_high_count: analysis.subjectivity_extreme_high?.articles.length || 0,
 		subjectivity_low_count: analysis.subjectivity_extreme_low?.articles.length || 0,
 		polarity_very_negative_count: analysis.polarity_very_negative?.articles.length || 0,

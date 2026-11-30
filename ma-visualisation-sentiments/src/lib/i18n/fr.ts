@@ -749,6 +749,9 @@ export const fr: Translations = {
 		linkToFullArticle: "Lien vers l'article complet",
 		consultOriginalArticle: "Consulter l'article original →",
 		noAnalysisData: 'Aucune note n’est disponible pour cet article.',
+		justificationEmpty: 'Aucune raison n’a été donnée pour cette note.',
+		justificationLoading: 'Chargement de la raison…',
+		justificationLoadError: 'Les raisons données par {model} n’ont pas pu être chargées.',
 		noArticleSelected: 'Aucun article sélectionné',
 		selectArticlePrompt: 'Sélectionnez un article dans le tableau pour voir ses notes.',
 		justification: 'Raison donnée'
@@ -980,6 +983,8 @@ export const fr: Translations = {
 		subjectivity: 'Subjectivité',
 		centrality: 'Centralité',
 		totalDiscrepancy: 'Écart total',
+		selectionDiscrepancy: 'Écart sur les dimensions retenues',
+		selectionDiscrepancyValue: 'Sur la sélection : {count}',
 		totalDiscrepancies: 'Articles qui diffèrent',
 		articlesWithDifferences: 'Sur au moins une dimension',
 		averageDiscrepancy: 'Écart moyen',
@@ -1299,7 +1304,9 @@ export const fr: Translations = {
 		countNote:
 			'Effectifs bruts : nombre d’articles de cette catégorie portant chaque mot-clé. Les sujets les plus courants du corpus arrivent en tête dans toutes les catégories ; pour comparer les catégories, choisissez le classement par spécificité.',
 		distinctiveNote:
-			'Classement par rapport de cotes logarithmique avec a priori de Dirichlet informatif (Monroe, Colaresi et Quinn 2008), qui oppose cette catégorie au pôle opposé, « {opposite} ». Un score élevé signale un mot-clé surreprésenté ici par rapport à l’autre pôle ; seuls les mots-clés portés par au moins cinq articles de la catégorie sont classés. Les parts se rapportent à l’ensemble du corpus ou, sous filtre de pays ou de journal, aux articles correspondants qui relèvent d’au moins une catégorie.',
+			'Classement par rapport de cotes logarithmique avec a priori de Dirichlet informatif (Monroe, Colaresi et Quinn 2008), qui oppose cette catégorie au pôle opposé, « {opposite} ». Un score élevé signale un mot-clé surreprésenté ici par rapport à l’autre pôle ; seuls les mots-clés portés par au moins cinq articles de la catégorie sont classés.',
+		shareNote:
+			'Les parts se rapportent à tous les articles de la sélection, qu’ils relèvent ou non d’une catégorie : l’ensemble du corpus ou, sous filtre de pays ou de journal, tous les articles des pays ou des journaux retenus (les deux à la fois : les journaux retenus publiés dans les pays retenus).',
 		categories: {
 			subjectivityHigh: 'Subjectivité élevée (4–5)',
 			subjectivityLow: 'Subjectivité faible (1–2)',

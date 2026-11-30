@@ -2,7 +2,8 @@
   ComparisonTable
 
   The articles of a model pair with both models' three ratings and the total
-  discrepancy. The table has eight columns, which only fit once the layout has
+  discrepancy, always the measured one; a dimension subset in the filter adds
+  its selection total under it, which is what the discrepancy sort reads. The table has eight columns, which only fit once the layout has
   the width of the 1024px breakpoint; below it the table option is disabled and
   the rows render as cards, whatever `comparisonLayout` says (the parameter is
   kept, so a shared link opens as its author saw it on a wide screen).
@@ -19,6 +20,7 @@
 	import { getJournalName } from '#lib/utils/format.js';
 	import { discrepancyAttributes, formatDiff } from '#lib/utils/discrepancy.js';
 	import { getPairModelNames, type ComparisonData } from '#lib/types/data.js';
+	import { selectionDiff } from '#lib/stores/derivations.js';
 	import { compareBy, dateKey, nextSort, titleKey, type SortOrder } from '#lib/utils/sorting.js';
 	import { isBelowLarge } from '#lib/utils/viewport.svelte.js';
 	import SortableHeader from '#lib/components/common/SortableHeader.svelte';
@@ -64,6 +66,25 @@
 		}
 	];
 
+	/**
+	 * A one- or two-dimension filter selects and sorts rows by the gap over those
+	 * dimensions; the measured total stays the headline figure, with the
+	 * selection total beside it so the order can be read.
+	 */
+	const subset = $derived(comparisonState.dimensionSubset);
+
+	function selectionTotal(comparison: ComparisonData): number {
+		return selectionDiff(comparison.discrepancies, subset);
+	}
+
+	const selectionTitle = $derived(
+		subset
+			? `${$t.comparison.selectionDiscrepancy} (${subset
+					.map((dimension) => dimensionLabel(dimension))
+					.join(' + ')})`
+			: ''
+	);
+
 	const sortedComparisons = $derived.by(() => {
 		const order = viewOptionsState.comparisonOrder;
 		switch (viewOptionsState.comparisonSort) {
@@ -80,9 +101,7 @@
 				);
 			case 'discrepancy':
 			default:
-				return [...comparisonState.filtered].sort(
-					compareBy((comparison: ComparisonData) => comparison.discrepancies.totalDiff, order)
-				);
+				return [...comparisonState.filtered].sort(compareBy(selectionTotal, order));
 		}
 	});
 
@@ -132,6 +151,17 @@
 		}
 	}
 </script>
+
+{#snippet selectionLine(comparison: ComparisonData)}
+	{#if subset}
+		<span class="selection-total" title={selectionTitle}>
+			{$t.comparison.selectionDiscrepancyValue.replace(
+				'{count}',
+				String(selectionTotal(comparison))
+			)}
+		</span>
+	{/if}
+{/snippet}
 
 {#snippet dimensionBlock(comparison: ComparisonData, dimension: (typeof DIMENSIONS)[number])}
 	<div class="comparison-row">
@@ -254,12 +284,15 @@
 								</td>
 							{/each}
 							<td class="text-center">
-								<span
-									class="diff-badge diff-badge-lg"
-									{...discrepancyAttributes(comparison.discrepancies.totalDiff)}
-								>
-									{comparison.discrepancies.totalDiff}
-								</span>
+								<div class="total-cell">
+									<span
+										class="diff-badge diff-badge-lg"
+										{...discrepancyAttributes(comparison.discrepancies.totalDiff)}
+									>
+										{comparison.discrepancies.totalDiff}
+									</span>
+									{@render selectionLine(comparison)}
+								</div>
 							</td>
 						</tr>
 					{/each}
@@ -285,12 +318,15 @@
 					</div>
 					<div class="card-total">
 						<span class="card-total-label">{$t.comparison.totalDiscrepancy}</span>
-						<span
-							class="diff-badge diff-badge-lg"
-							{...discrepancyAttributes(comparison.discrepancies.totalDiff)}
-						>
-							{comparison.discrepancies.totalDiff}
-						</span>
+						<div class="total-cell">
+							<span
+								class="diff-badge diff-badge-lg"
+								{...discrepancyAttributes(comparison.discrepancies.totalDiff)}
+							>
+								{comparison.discrepancies.totalDiff}
+							</span>
+							{@render selectionLine(comparison)}
+						</div>
 					</div>
 				</ArticleCard>
 			{/each}
@@ -437,6 +473,19 @@
 		justify-content: space-between;
 		padding-top: var(--space-3);
 		border-top: 1px solid var(--border-subtle);
+	}
+
+	.total-cell {
+		display: inline-flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--space-1);
+	}
+
+	.selection-total {
+		font-size: var(--font-size-xs);
+		color: var(--text-muted);
+		white-space: nowrap;
 	}
 
 	.card-total-label {

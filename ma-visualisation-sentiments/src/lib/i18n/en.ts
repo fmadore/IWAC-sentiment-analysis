@@ -737,6 +737,9 @@ export const en = {
 		linkToFullArticle: 'Link to full article',
 		consultOriginalArticle: 'View original article →',
 		noAnalysisData: 'No sentiment ratings are available for this article.',
+		justificationEmpty: 'No reason was given for this rating.',
+		justificationLoading: 'Loading the reason…',
+		justificationLoadError: 'The reasons {model} gave could not be loaded.',
 		noArticleSelected: 'No article selected',
 		selectArticlePrompt: 'Select an article from the table to see its ratings.',
 		justification: 'Reason given'
@@ -982,6 +985,8 @@ export const en = {
 		subjectivity: 'Subjectivity',
 		centrality: 'Centrality',
 		totalDiscrepancy: 'Total difference',
+		selectionDiscrepancy: 'Difference on the selected dimensions',
+		selectionDiscrepancyValue: 'On selection: {count}',
 		totalDiscrepancies: 'Articles that differ',
 		articlesWithDifferences: 'On at least one dimension',
 		averageDiscrepancy: 'Average difference',
@@ -1300,7 +1305,9 @@ export const en = {
 		countNote:
 			'Raw counts: how many articles in this category carry each keyword. The commonest subjects of the whole corpus rank first in every category, so compare categories with the Distinctive ranking.',
 		distinctiveNote:
-			'Ranked by a log-odds ratio with an informative Dirichlet prior (Monroe, Colaresi & Quinn 2008), contrasting this category with its opposite pole, “{opposite}”. A high score means the keyword is over-represented here relative to the other pole; only keywords carried by at least five articles in this category are ranked. Shares are of the whole corpus, or under country/newspaper filters of the matching articles that fall in at least one category.',
+			'Ranked by a log-odds ratio with an informative Dirichlet prior (Monroe, Colaresi & Quinn 2008), contrasting this category with its opposite pole, “{opposite}”. A high score means the keyword is over-represented here relative to the other pole; only keywords carried by at least five articles in this category are ranked.',
+		shareNote:
+			'Shares are of every article in the selection, whether or not it falls in a category: the whole corpus, or under a country or newspaper filter every article from the selected countries or newspapers (both together: the selected newspapers published in the selected countries).',
 		categories: {
 			subjectivityHigh: 'High subjectivity (4–5)',
 			subjectivityLow: 'Low subjectivity (1–2)',

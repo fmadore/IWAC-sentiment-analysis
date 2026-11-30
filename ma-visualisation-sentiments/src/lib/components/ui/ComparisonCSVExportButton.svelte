@@ -4,7 +4,12 @@
 	import { t, currentLanguage, type Language } from '#lib/i18n/index.js';
 	import type { Translations } from '#lib/i18n/types.js';
 	import { translateSentimentValue, translateSubjectivityScore } from '#lib/i18n/utils.js';
-	import { getModelsFromPair, type ComparisonData } from '#lib/types/data.js';
+	import {
+		getModelsFromPair,
+		type ComparisonData,
+		type DiscrepancyDimension
+	} from '#lib/types/data.js';
+	import { selectionDiff } from '#lib/stores/derivations.js';
 	import {
 		captureExportProvenance,
 		toResearchCSV,
@@ -18,7 +23,8 @@
 		comparisons: ComparisonData[],
 		labels: Translations,
 		language: Language,
-		provenance: ExportProvenance
+		provenance: ExportProvenance,
+		subset: DiscrepancyDimension[] | null
 	): string {
 		if (comparisons.length === 0) return '';
 
@@ -48,7 +54,10 @@
 			labels.comparison.subjectivity + ' ' + labels.comparison.pointsDifference,
 			labels.comparison.centrality + ' ' + labels.comparison.pointsDifference,
 			labels.comparison.totalDiscrepancy,
-			labels.export.articleId
+			labels.export.articleId,
+			// The gap columns above are always the full measured gaps. A dimension
+			// subset adds its own, labelled total last, so no column moves.
+			...(subset ? [selectionHeader(labels, subset)] : [])
 		];
 
 		const modelColumns = (analysis: ComparisonData['modelA']) => [
@@ -72,10 +81,23 @@
 			comparison.discrepancies.subjectivityDiff,
 			comparison.discrepancies.centralityDiff,
 			comparison.discrepancies.totalDiff,
-			comparison.article['o:id']
+			comparison.article['o:id'],
+			...(subset ? [selectionDiff(comparison.discrepancies, subset)] : [])
 		]);
 
 		return toResearchCSV(headers, rows, provenance);
+	}
+
+	/** Read statically, so the i18n key check sees every label. */
+	const DIMENSION_LABEL: Record<DiscrepancyDimension, (labels: Translations) => string> = {
+		polarity: (labels) => labels.comparison.polarity,
+		subjectivity: (labels) => labels.comparison.subjectivity,
+		centrality: (labels) => labels.comparison.centrality
+	};
+
+	function selectionHeader(labels: Translations, subset: DiscrepancyDimension[]): string {
+		const names = subset.map((dimension) => DIMENSION_LABEL[dimension](labels)).join(' + ');
+		return `${labels.comparison.selectionDiscrepancy} (${names})`;
 	}
 
 	const comparisonCount = $derived(comparisonState.filtered.length);
@@ -83,6 +105,7 @@
 	function createExport(): CSVExportJob {
 		const models = getModelsFromPair(datasetState.pair);
 		const comparisons = [...comparisonState.filtered];
+		const subset = comparisonState.dimensionSubset;
 		const ids = comparisons.map((comparison) => comparison.article['o:id']);
 		const language = $currentLanguage;
 		const labels = $t;
@@ -91,7 +114,7 @@
 			prepare: async () => {
 				await Promise.all(models.map((id) => loadJustifications(id, fetch, ids)));
 			},
-			buildCsv: () => convertToCSV(comparisons, labels, language, provenance)
+			buildCsv: () => convertToCSV(comparisons, labels, language, provenance, subset)
 		};
 	}
 </script>

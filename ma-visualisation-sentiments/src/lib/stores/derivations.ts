@@ -14,6 +14,7 @@
 import type {
 	Article,
 	ComparisonData,
+	DiscrepancyDimension,
 	DiscrepancyInfo,
 	DiscrepancyFilter,
 	ModelPair,
@@ -378,7 +379,50 @@ export function buildComparisonData(
 	}));
 }
 
-/** Apply discrepancy/country/journal filters to comparison rows. */
+const DISCREPANCY_DIMENSIONS: readonly DiscrepancyDimension[] = [
+	'polarity',
+	'subjectivity',
+	'centrality'
+];
+
+/**
+ * The dimension subset a filter selects, or `null` when the selection total is
+ * simply `totalDiff` — no dimension selected (no dimension filter) or all three.
+ * Ordered as the dimensions are everywhere else, whatever order the filter holds.
+ */
+export function dimensionSubset(
+	dimensions: readonly DiscrepancyDimension[]
+): DiscrepancyDimension[] | null {
+	const selected = new Set(dimensions);
+	const subset = DISCREPANCY_DIMENSIONS.filter((dimension) => selected.has(dimension));
+	return subset.length === 0 || subset.length === DISCREPANCY_DIMENSIONS.length ? null : subset;
+}
+
+/**
+ * The selection total: the measured gaps summed over the selected dimensions,
+ * or `totalDiff` when the selection is empty or complete. It is what the
+ * difference range, the "differs on a selected dimension" rule and the
+ * discrepancy sort read; the measured gaps themselves are never rewritten.
+ */
+export function selectionDiff(
+	discrepancies: DiscrepancyInfo,
+	dimensions: readonly DiscrepancyDimension[] | null
+): number {
+	if (!dimensions || dimensions.length === 0) return discrepancies.totalDiff;
+	let total = 0;
+	if (dimensions.includes('polarity')) total += discrepancies.polarityDiff;
+	if (dimensions.includes('subjectivity')) total += discrepancies.subjectivityDiff;
+	if (dimensions.includes('centrality')) total += discrepancies.centralityDiff;
+	return total;
+}
+
+/**
+ * Apply discrepancy/country/journal filters to comparison rows.
+ *
+ * Rows are returned as they are — the very objects of `comparisons` — so the
+ * gaps a reader sees in the filtered table are the ones a restored link finds
+ * in the unfiltered set.
+ */
 export function filterComparisons(
 	comparisons: ComparisonData[],
 	filters: DiscrepancyFilter,
@@ -387,57 +431,30 @@ export function filterComparisons(
 ): ComparisonData[] {
 	const countrySet = criterion(countries);
 	const journalSet = criterion(journals);
-	const dimensions = new Set(filters.dimensions);
-	// No dimension selected means "no dimension filter": rows pass unchanged,
-	// agreeing ones included. Any selection — all three included — keeps only
-	// rows that differ on a selected dimension.
-	const allDimensions = dimensions.size === 0;
-	// With every dimension selected the masked discrepancy equals the stored one
-	// (`calculateDiscrepancies` applies the same conflict rule), so it is reused
-	// rather than rebuilt for every row.
-	const everyDimension =
-		dimensions.has('polarity') && dimensions.has('subjectivity') && dimensions.has('centrality');
+	// No dimension selected means "no dimension filter": rows pass, agreeing
+	// ones included. Any selection — all three included — keeps only rows that
+	// differ on a selected dimension.
+	const noDimensionFilter = filters.dimensions.length === 0;
+	// With every dimension selected (or none) the selection total is the stored
+	// `totalDiff`, read directly rather than summed again for every row.
+	const subset = dimensionSubset(filters.dimensions);
 
 	const result: ComparisonData[] = [];
 	for (const comparison of comparisons) {
-		// Cheap corpus facets first, so rejected rows never allocate.
+		// Cheap corpus facets first.
 		if (countrySet && !countrySet.has(comparison.article.Country || '')) continue;
 		if (journalSet && !journalSet.has(getJournalName(comparison.article))) continue;
 
-		const masked =
-			allDimensions || everyDimension ? comparison : maskDimensions(comparison, dimensions);
-		const disc = masked.discrepancies;
-
+		const disc = comparison.discrepancies;
 		if (filters.excludeNonApplicable && !disc.isComparable) continue;
-		if (disc.totalDiff < filters.minDifference || disc.totalDiff > filters.maxDifference) continue;
-		if (!allDimensions && disc.totalDiff <= 0) continue;
 
-		result.push(masked);
+		const total = subset ? selectionDiff(disc, subset) : disc.totalDiff;
+		if (total < filters.minDifference || total > filters.maxDifference) continue;
+		if (!noDimensionFilter && total <= 0) continue;
+
+		result.push(comparison);
 	}
 	return result;
-}
-
-/** The comparison with unselected dimensions zeroed and the totals recomputed. */
-function maskDimensions(
-	comparison: ComparisonData,
-	dimensions: ReadonlySet<string>
-): ComparisonData {
-	const originalDisc = comparison.discrepancies;
-	const polarityDiff = dimensions.has('polarity') ? originalDisc.polarityDiff : 0;
-	const subjectivityDiff = dimensions.has('subjectivity') ? originalDisc.subjectivityDiff : 0;
-	const centralityDiff = dimensions.has('centrality') ? originalDisc.centralityDiff : 0;
-	const filteredDiscrepancy: DiscrepancyInfo = {
-		polarityDiff,
-		subjectivityDiff,
-		centralityDiff,
-		totalDiff: polarityDiff + subjectivityDiff + centralityDiff,
-		hasConflict:
-			polarityDiff >= SIGNIFICANT_CONFLICT_THRESHOLD ||
-			subjectivityDiff >= SIGNIFICANT_CONFLICT_THRESHOLD ||
-			centralityDiff >= SIGNIFICANT_CONFLICT_THRESHOLD,
-		isComparable: originalDisc.isComparable
-	};
-	return { ...comparison, discrepancies: filteredDiscrepancy };
 }
 
 export interface ComparisonStatistics {

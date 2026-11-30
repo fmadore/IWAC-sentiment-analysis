@@ -95,8 +95,11 @@ export {
 	loadSpecificDataset,
 	loadCurrentDataset,
 	loadJustifications,
+	retryJustifications,
 	justificationsOf,
-	type Justifications
+	justificationStatusOf,
+	type Justifications,
+	type JustificationStatus
 } from './articles.svelte';
 
 export { loadComparisonDatasets } from './comparison.svelte';
