@@ -268,10 +268,14 @@
 {/if}
 
 <style>
+	/* Every control in this row is one height (--size-control-lg, the pair
+	   picker's selects) and the row aligns to the bottom edge, so the tabs and
+	   the scope toggle line up with the selects rather than floating against
+	   the eyebrow labels above them. */
 	.agreement-controls {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: center;
+		align-items: flex-end;
 		gap: var(--space-2);
 		margin-bottom: var(--space-5);
 		padding-bottom: var(--space-4);
@@ -284,6 +288,10 @@
 	}
 
 	.dimension-tab {
+		display: inline-flex;
+		align-items: center;
+		min-height: var(--size-control-lg);
+		border-radius: var(--radius-panel);
 		font-family: var(--font-mono);
 		font-size: var(--font-size-xs);
 		font-weight: 500;
@@ -315,10 +323,15 @@
 	.scope-controls {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: center;
+		align-items: flex-end;
 		gap: var(--space-3);
 		margin-left: 0;
 		width: 100%;
+	}
+
+	/* The toggle is shared; only here does it need to match the selects. */
+	.scope-controls :global(.chart-type-toggle) {
+		min-height: var(--size-control-lg);
 	}
 
 	@media (min-width: 640px) {
