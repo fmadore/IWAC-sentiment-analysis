@@ -329,13 +329,13 @@ Each release is archived on Zenodo. Machine-readable metadata lives in [`CITATIO
 
 Cite the concept DOI — `10.5281/zenodo.21806223` — unless you need to pin a specific version; it always resolves to the most recent release.
 
-> Madore, F. (2026). _IWAC Sentiment Analysis Visualization_ (Version 6.0.0) [Computer software]. University of Bayreuth. https://doi.org/10.5281/zenodo.21806223
+> Madore, F. (2026). _IWAC Sentiment Analysis Visualization_ (Version 6.1.0) [Computer software]. University of Bayreuth. https://doi.org/10.5281/zenodo.21806223
 
 ```bibtex
 @software{madore_iwac_sentiment_analysis,
   author    = {Madore, Frédérick},
   title     = {IWAC Sentiment Analysis Visualization},
-  version   = {6.0.0},
+  version   = {6.1.0},
   year      = {2026},
   publisher = {Zenodo},
   doi       = {10.5281/zenodo.21806223},
