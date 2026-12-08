@@ -96,7 +96,7 @@ the rows the table lists, title search included; its selection scope then reads
 not change that snapshot if controls change while the download is being prepared.
 Seven appended columns record the export time, analysis URL, data release,
 generation, model IDs, selection scope and language. Existing column
-order is preserved. These identify the exported state; the citation limits above
+order is preserved. These columns identify the exported state; the citation limits above
 still apply.
 
 ## Maintaining the contract

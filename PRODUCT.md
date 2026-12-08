@@ -24,15 +24,15 @@ Its purpose is interpretive comparison, not automated truth assignment. Disagree
 
 ## Operating Context
 
-- Researchers work in a browser, in French or English, moving between corpus-level visualizations and article-level evidence.
+- Researchers work in a browser, in French or English, moving between corpus-level visualisations and article-level evidence.
 - They select an analysis generation and model or model pair, then scope the corpus by country, newspaper, sentiment dimensions, or discrepancy where methodologically valid.
 - Thirteen views cover distributions, trends, cross-tabulation, publication volume, Hijri seasonality, centrality, newspaper rankings, mapped place mentions, article tables, model comparison, agreement, extreme cases, and arbiter verdicts.
 - Filter and view state round-trips through the URL so a particular analytical state can be shared and revisited. Tables can be exported for further analysis.
-- Source records remain connected to the Islam West Africa Collection archive; repository metadata and the Zenodo DOI support citation.
+- Source records remain linked to the Islam West Africa Collection; repository metadata and the Zenodo DOI support citation.
 
 ## Capabilities and Constraints
 
-- The analytical corpus is the Islam West Africa Collection's historical press collection from Benin, Burkina Faso, Côte d'Ivoire, Niger, and Togo.
+- The analytical corpus consists of historical press articles from the Islam West Africa Collection covering Benin, Burkina Faso, Côte d'Ivoire, Niger, and Togo.
 - Models annotate polarity, subjectivity, and the centrality of Islam and Muslims to each article.
 - Two prompt/model generations are published side by side but never mixed in a statistic. Generation 2 is current; generation 1 remains available so published figures and URLs continue to resolve.
 - The application is a static, public SvelteKit web app with no account or server-side session requirement. Its analytical payloads are versioned static JSON generated from checked-in contracts and preprocessing code.
@@ -53,10 +53,10 @@ Its purpose is interpretive comparison, not automated truth assignment. Disagree
 
 ## Evidence on Hand
 
-- The authoritative source archive is the Omeka S site at `https://islam.zmo.de`; public, shareable dataset material is projected through `fmadore/islam-west-africa-collection` on Hugging Face.
+- The authoritative source is the Omeka S site at `https://islam.zmo.de`; public, shareable dataset material is projected through `fmadore/islam-west-africa-collection` on Hugging Face.
 - Shipped analytical payloads live under `ma-visualisation-sentiments/static/data/`, with per-generation manifests recording contract versions, immutable source revisions, file sizes, and SHA-256 hashes.
 - Annotation scales, model membership, pair membership, prompt generations, and data-file expectations are defined in `ma-visualisation-sentiments/src/lib/data/sentiment-v1.json` and `ma-visualisation-sentiments/src/lib/data/sentiment-v2.json`.
-- `data-preprocess/` contains the reproducible extraction, normalization, validation, extreme-analysis, place-export, and arbiter workflows used to create the frontend payloads.
+- `data-preprocess/` contains the reproducible extraction, normalisation, validation, extreme-analysis, place-export, and arbiter workflows used to create the frontend payloads.
 - `README.md`, `CLAUDE.md`, and the in-product methodology explain the analytical contract and its interpretation limits.
 - `CITATION.cff` and the Zenodo DOI provide the citation record. The repository does not contain testimonials, customer claims, or impact benchmarks; future work must not fabricate them.
 
@@ -70,7 +70,7 @@ Its purpose is interpretive comparison, not automated truth assignment. Disagree
 
 ## Accessibility & Inclusion
 
-- Core navigation, filters, tables, dialogs, and model-selection controls must remain operable by keyboard and expose meaningful accessible names and state.
+- Core navigation, filters, tables, dialogs, and model-selection controls must remain operable by keyboard and expose descriptive accessible names and state.
 - The document language and interface copy must follow the active French or English locale.
 - Sentiment, discrepancy, and selection state must never be communicated by hue alone.
-- Automated accessibility checks cover WCAG A/AA serious and critical violations, but semantic structure, focus behavior, touch targets, readable data alternatives, and responsive operation remain part of the product definition of done.
+- Automated accessibility checks cover WCAG A/AA serious and critical violations, but semantic structure, focus behaviour, touch targets, readable data alternatives, and responsive operation remain part of the product definition of done.
