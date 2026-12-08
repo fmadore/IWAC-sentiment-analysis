@@ -748,6 +748,7 @@ export const fr: Translations = {
 		publicationDate: 'Date de publication',
 		linkToFullArticle: "Lien vers l'article complet",
 		consultOriginalArticle: "Consulter l'article original →",
+		viewerLoadError: 'Les images de la page n’ont pas pu être chargées.',
 		noAnalysisData: 'Aucune note n’est disponible pour cet article.',
 		justificationEmpty: 'Aucune raison n’a été donnée pour cette note.',
 		justificationLoading: 'Chargement de la raison…',

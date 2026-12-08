@@ -13,6 +13,7 @@
 	import ZoomOutIcon from '@lucide/svelte/icons/zoom-out';
 	import RotateCcwIcon from '@lucide/svelte/icons/rotate-ccw';
 	import Spinner from '#lib/components/common/Spinner.svelte';
+	import { timeoutSignal } from '#lib/data/fetchData.js';
 
 	interface IIIFViewerProps {
 		manifestUrl: string;
@@ -27,7 +28,7 @@
 	let currentPage = $state(0);
 	let totalPages = $state(0);
 	let loading = $state(true);
-	let error = $state<string | null>(null);
+	let error = $state(false);
 	let fallback = $state(false);
 	let expanded = $state(false);
 	let resizeFrame: number | undefined;
@@ -49,7 +50,7 @@
 		totalPages = 0;
 		currentPage = 0;
 		loading = true;
-		error = null;
+		error = false;
 		fallback = false;
 		expanded = false;
 
@@ -96,7 +97,9 @@
 				viewer = activeViewer;
 			} catch (e) {
 				if (controller.signal.aborted) return;
-				error = e instanceof Error ? e.message : 'Failed to load manifest';
+				// The cause goes to the console; the reader gets a translated message.
+				console.warn('IIIF viewer failed to load', url, e);
+				error = true;
 				loading = false;
 			}
 		}
@@ -112,7 +115,7 @@
 	});
 
 	async function loadManifest(url: string, signal: AbortSignal) {
-		const res = await fetch(url, { signal });
+		const res = await fetch(url, { signal: timeoutSignal(undefined, signal) });
 		if (!res.ok) throw new Error(`HTTP ${res.status}`);
 		const manifest = await res.json();
 		const sources: (string | { type: string; url: string })[] = [];
@@ -208,7 +211,7 @@
 			</div>
 		{:else if error}
 			<div class="viewer-placeholder">
-				<p class="viewer-note">{error}</p>
+				<p class="viewer-note" role="alert">{$t.article.viewerLoadError}</p>
 				{#if articleUrl}
 					<a
 						href={articleUrl}

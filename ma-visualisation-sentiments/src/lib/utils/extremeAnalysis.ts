@@ -1,4 +1,4 @@
-import { dataUrl } from '#lib/data/release.js';
+import { fetchDataFile } from '#lib/data/fetchData.js';
 /**
  * Utility functions for extreme analysis data management
  */
@@ -107,8 +107,7 @@ export async function loadExtremeAnalysisData(
 	fetchFunction: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
 ): Promise<ExtremeAnalysisData> {
 	const filePath = `/data/iwac_extreme_analysis_${model}.json`;
-	const resolvedPath = dataUrl(filePath);
-	const response = await fetchFunction(resolvedPath);
+	const response = await fetchDataFile(filePath, fetchFunction);
 	if (!response.ok) {
 		throw new Error(`Failed to load extreme analysis data for ${model}: ${response.statusText}`);
 	}

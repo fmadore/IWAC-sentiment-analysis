@@ -221,6 +221,8 @@ export interface DissentOutcome {
  * others share one — with three raters that is the familiar 2-1 split, with
  * six it is 5-1. Anything else is `split`, which keeps the "who breaks ranks"
  * reading honest instead of naming a dissenter that a 3-2 split does not have.
+ * Two raters that differ are a 1-1 tie, not a majority: neither is the
+ * dissenter, so `majority` needs at least three.
  *
  * That makes `split` mean different things at different panel sizes, and the UI
  * copy has to follow: with three raters it is exactly "all three differ", while
@@ -236,7 +238,7 @@ export function classifyDissent(values: number[]): DissentOutcome {
 	const counts = new Map<number, number>();
 	for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
 
-	if (counts.size === 2) {
+	if (counts.size === 2 && values.length > 2) {
 		const entries = [...counts.entries()];
 		const lone = entries.find(([, count]) => count === 1);
 		const majority = entries.find(([, count]) => count === values.length - 1);

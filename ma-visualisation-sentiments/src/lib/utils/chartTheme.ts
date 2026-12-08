@@ -2,7 +2,8 @@
  * ECharts Theme Configuration
  *
  * Centralized theme configuration for all ECharts components.
- * Uses CSS custom properties from app.postcss for consistent styling.
+ * ECharts cannot read CSS custom properties, so the colours here are hex/rgba
+ * copies of tokens.css values, each annotated with the oklch() it came from.
  *
  * This module provides:
  * - Semantic color mappings for sentiment analysis data

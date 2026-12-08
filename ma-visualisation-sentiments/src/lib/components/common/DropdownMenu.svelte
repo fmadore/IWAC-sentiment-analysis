@@ -53,8 +53,8 @@
 		menuMinWidth?: string;
 		/** Minimum width of the trigger button */
 		buttonMinWidth?: string;
-		/** Z-index for the dropdown */
-		zIndex?: number;
+		/** Stacking level, as a CSS value on the `--z-*` scale */
+		zIndex?: string;
 		/** What the control chooses ("Change language"); read before the value */
 		ariaLabel?: string;
 		/** Additional class for the trigger button */
@@ -70,7 +70,7 @@
 		sectionLabel,
 		menuMinWidth = '180px',
 		buttonMinWidth = '120px',
-		zIndex = 1000,
+		zIndex = 'var(--z-menu)',
 		ariaLabel,
 		class: className = ''
 	}: Props = $props();

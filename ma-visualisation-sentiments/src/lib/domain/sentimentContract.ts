@@ -374,6 +374,18 @@ if (ARBITER_PANEL_IDS.length < 2) {
 	throw new Error('The v2 arbiter needs at least two unrecused models');
 }
 
+// The contracts name the comparison rules that `derivations.ts` implements; a
+// contract that names another rule would otherwise be silently ignored.
+for (const contract of Object.values(SENTIMENT_CONTRACTS)) {
+	const { missingSubjectivity, nonComparableAnalysis } = contract.discrepancy;
+	if (missingSubjectivity !== 'skip-dimension' || nonComparableAnalysis !== 'exclude-row') {
+		throw new Error(
+			`Unimplemented discrepancy rule in the ${contract.analysisVersion} contract: ` +
+				`${missingSubjectivity} / ${nonComparableAnalysis}`
+		);
+	}
+}
+
 assertCoversDatasetIds('MODEL_SHORT_NAMES', Object.keys(MODEL_SHORT_NAMES));
 
 // Ids must not collide, because the generation is derived from them.

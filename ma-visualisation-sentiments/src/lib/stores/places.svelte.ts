@@ -1,4 +1,4 @@
-import { dataUrl } from '#lib/data/release.js';
+import { fetchDataFile } from '#lib/data/fetchData.js';
 /**
  * Places State Module
  *
@@ -29,7 +29,7 @@ import { articleState } from './articles.svelte';
 export type { PlaceAggregate };
 
 async function fetchMapJSON(path: string, fetchFunction: typeof fetch): Promise<unknown> {
-	const response = await fetchFunction(dataUrl(path));
+	const response = await fetchDataFile(path, fetchFunction);
 	if (!response.ok) {
 		throw new Error(`Failed to fetch ${path}: ${response.status} ${response.statusText}`);
 	}

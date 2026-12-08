@@ -736,6 +736,7 @@ export const en = {
 		publicationDate: 'Publication date',
 		linkToFullArticle: 'Link to full article',
 		consultOriginalArticle: 'View original article →',
+		viewerLoadError: 'The page images could not be loaded.',
 		noAnalysisData: 'No sentiment ratings are available for this article.',
 		justificationEmpty: 'No reason was given for this rating.',
 		justificationLoading: 'Loading the reason…',
