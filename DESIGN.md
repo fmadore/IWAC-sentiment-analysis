@@ -123,7 +123,7 @@ the interface itself speaks in one warm amber, sparingly.
 - Opaque matte surfaces, square corners, hairline borders — no glassmorphism
 - Serif display / sans body / mono eyebrow three-voice typography
 - Tabular numerals everywhere data appears
-- Sentiment carried by perceptually-uniform OKLCH ramps, never by hue alone
+- Sentiment carried by perceptually uniform OKLCH ramps, never by hue alone
 - Methodology visible, uncertainty named in words
 
 Component authors: the binding, lint-enforced authoring rules live in
@@ -175,7 +175,7 @@ ramps — the real palette — for the data.
 
 ### Data palettes
 
-The heart of the system, built as perceptually-uniform OKLCH ramps in
+The heart of the system, built as perceptually uniform OKLCH ramps in
 `src/lib/styles/tokens.css` (the construction reasoning lives there, next to the values):
 
 - **Polarity** (diverging): red ↔ green through a low-chroma blue neutral,
@@ -367,7 +367,7 @@ engaged. There is no global `.btn` — every control declares its own box
 
 - Badges: hairline radius, 12px medium, tinted `-bg`/`-border` fills from the
   value's ramp. Their text reads `--sentiment-text`, the value's colour mixed
-  toward `--text-primary` (`--sentiment-text-weight`, 60%): the dark ramp steps
+  towards `--text-primary` (`--sentiment-text-weight`, 60%): the dark ramp steps
   are illegible as type on their own tint, and the ramps themselves stay
   pinned for the charts. The arbiter's confidence level is always
   `ConfidenceBadge`.
@@ -525,7 +525,7 @@ Tailwind's scale is redefined to match, so the two dialects cannot disagree.
 
 A component inside the 320px filter rail must never branch on viewport width: it
 sees the window, not the column it lives in. Use
-`@container filter-rail (max-width: …)`. This shipped as a bug twice while it was
+`@container filter-rail (max-width: …)`. Branching on viewport width shipped as a bug twice while it was
 only a convention.
 
 The same applies to JavaScript: use `MediaQuery` from `svelte/reactivity`, not a

@@ -152,7 +152,7 @@ export const fr: Translations = {
 		legacyMethod: 'Méthode ordinale historique v1',
 		ordinalMethod: 'Méthode ordinale applicable v2',
 		weightedLegacyNote:
-			'Méthode : ordinal-v1 (archives). La polarité pondérée et l’accord à un échelon près conservent « Non applicable » au bas de l’échelle pour reproduire les calculs publiés.',
+			'Méthode : ordinal-v1 (archive). La polarité pondérée et l’accord à un échelon près conservent « Non applicable » au bas de l’échelle pour reproduire les calculs publiés.',
 		weightedApplicableNote:
 			'Méthode : applicable-ordinal-v2. L’accord pondéré en polarité et l’accord à un échelon près excluent les paires où une note est « Non applicable ». La matrice complète et l’accord non pondéré conservent cette catégorie ; leurs effectifs peuvent différer.',
 		weightedAllNote:
@@ -252,7 +252,7 @@ export const fr: Translations = {
 	// App header and branding
 	appTitle: 'Analyse de sentiments CIAO',
 	skipToContent: 'Aller au contenu',
-	appSubtitle: "Collection Islam Afrique de l'Ouest – visualisation et exploration des données",
+	appSubtitle: 'Collection Islam Afrique de l’Ouest – visualisation et exploration des données',
 	enterFullscreen: 'Passer en plein écran',
 	exitFullscreen: 'Quitter le mode plein écran',
 	/* Intitulé du sélecteur de langue au bas du tiroir mobile. */
@@ -409,7 +409,7 @@ export const fr: Translations = {
 		mixedScore: 'Mixte',
 		ratherSubjectiveScore: 'Plutôt subjectif',
 		verySubjectiveScore: 'Très subjectif',
-		numberOfArticles: "Nombre d'articles",
+		numberOfArticles: 'Nombre d’articles',
 		reset: 'Réinitialiser'
 	},
 
@@ -485,7 +485,7 @@ export const fr: Translations = {
 		keyboardNote:
 			'Survolez une bulle pour la nommer, cliquez pour le détail. Les bulles ne sont pas accessibles au clavier : le tableau de données ci-dessous recense chaque lieu avec les mêmes chiffres.',
 		caveat:
-			'Une bulle compte les articles qui mentionnent un lieu, et non ceux qui portent sur lui. Chaque article nomme environ quatre lieux, si bien que ces totaux dépassent le nombre d’articles. La couleur correspond à la note attribuée à l’article entier sur une échelle de 1 à 5, moyennée sur les articles que le modèle a effectivement évalués pour cette dimension. Pour la polarité, « Non applicable » signifie qu’aucune position n’est exprimée : la valeur sort de la moyenne mais compte toujours dans la taille de la bulle. Pour la centralité, « Non abordé » constitue un véritable bas d’échelle et reste inclus. Les lieux dépourvus de coordonnées dans le référentiel IWAC n’apparaissent pas.',
+			'Une bulle compte les articles qui mentionnent un lieu, et non ceux qui portent sur lui. Chaque article nomme environ quatre lieux, si bien que ces totaux dépassent le nombre d’articles. La couleur correspond à la note attribuée à l’article entier sur une échelle de 1 à 5, moyennée sur les articles que le modèle a effectivement évalués pour cette dimension. Pour la polarité, « Non applicable » signifie qu’aucune position n’est exprimée : la valeur sort de la moyenne mais compte toujours dans la taille de la bulle. Pour la centralité, « Non abordé » constitue un véritable bas d’échelle et reste inclus. Les lieux dépourvus de coordonnées dans le référentiel de la CIAO n’apparaissent pas.',
 		noPlacesTitle: 'Aucun lieu cartographié',
 		noPlacesLede:
 			'Aucun article de la sélection actuelle ne nomme un lieu dont les coordonnées sont connues.',
@@ -503,7 +503,7 @@ export const fr: Translations = {
 		cycleLayout: 'Cycle',
 		coverageIndex: 'Indice de couverture',
 		calendarNote:
-			'Les dates enregistrées selon le calendrier Umm al-Qura constituent la chronologie de l’IWAC. La conversion tabulaire civile intervient uniquement en l’absence de champs hégiriens enregistrés. Aucun de ces calendriers n’établit la date d’une observance religieuse locale.',
+			'Les dates enregistrées selon le calendrier Umm al-Qura constituent la chronologie de la CIAO. La conversion tabulaire civile intervient uniquement en l’absence de champs hégiriens enregistrés. Aucun de ces calendriers n’établit la date d’une observance religieuse locale.',
 		undatedNote: '{count} articles écartés : date de publication incomplète.',
 		ordinalNote:
 			'La centralité moyenne est une moyenne de rangs ordinaux (1 à 5), non une unité mesurée ; n est le nombre d’articles évalués dans chaque mois. Les points creux reposent sur moins de {min} articles évalués.',
@@ -576,7 +576,7 @@ export const fr: Translations = {
 		declinedNote:
 			'{count} articles sont écartés parce qu’au moins un modèle a répondu « Non applicable ». Ce verdict se situe sous le bas de l’échelle : le compter comme une notation fait passer un modèle qui n’a trouvé aucune prise de position pour un modèle en désaccord. L’effet se concentre sur les journaux dont les articles ne portent que marginalement sur l’islam.',
 		declinedIncludedNote:
-			'Les réponses « Non applicable » sont comptées au bas de l’échelle. Les journaux qui en comptent beaucoup apparaîtront comme très discutés, mais le désaccord porte alors sur le fait même que l’article concerne l’islam, plutôt que sur le caractère favorable de sa couverture.',
+			'Les réponses « Non applicable » sont comptées au bas de l’échelle. Les journaux qui en comptent beaucoup afficheront un fort désaccord, mais le désaccord porte alors sur le fait même que l’article concerne l’islam, plutôt que sur le caractère favorable de sa couverture.',
 
 		disagreementTitle: 'Journaux classés par désaccord entre modèles',
 		disagreementSubtitle:
@@ -589,7 +589,7 @@ export const fr: Translations = {
 		declinedShare: 'Part « Non applicable »',
 		medianYear: 'Année médiane',
 		disagreementExcluded:
-			'{count} journaux écartés : moins de {min} articles évalués. Les petits journaux paraissent plus discutés, si bien que les classer ici induirait en erreur.',
+			'{count} journaux écartés : moins de {min} articles évalués. Les petits journaux affichent un plus fort désaccord, si bien que les classer ici induirait en erreur.',
 		disagreementEmpty: 'Aucun journal n’atteint {min} articles évalués avec les filtres actuels.',
 
 		dissentTitle: 'Qui se démarque',
@@ -607,7 +607,7 @@ export const fr: Translations = {
 		directionAbove: 'Note plus haut',
 		directionBelow: 'Note plus bas',
 		directionNote:
-			'C’est l’énoncé le plus net que ces données produisent sur la façon dont ces modèles diffèrent. Un modèle dont les barres se rangent presque entièrement d’un côté applique l’échelle autrement que ses pairs, de manière constante et dans un seul sens.',
+			'C’est le constat le plus net que livrent ces données sur la façon dont les modèles diffèrent. Un modèle dont les barres se rangent presque entièrement d’un côté applique l’échelle autrement que ses pairs, de manière constante et dans un seul sens.',
 
 		flowTitle: 'Circulation des étiquettes dans le panel',
 		flowNote:
@@ -620,7 +620,7 @@ export const fr: Translations = {
 		scatterX: 'Moyenne du consensus (les modèles moyennés)',
 		scatterY: 'Écart moyen sur le panel',
 		scatterNote:
-			'Corrélation entre les deux axes : r = {r}. Une valeur proche de zéro signifierait que le désaccord ne dépend pas du caractère favorable de la couverture d’un journal. Une valeur forte, dans un sens ou dans l’autre, signifie que les modèles se disputent surtout un bout de l’échelle, et le classement ci-dessus doit alors se lire en conséquence. La valeur diffère selon la génération d’analyse et selon la dimension.'
+			'Corrélation entre les deux axes : r = {r}. Une valeur proche de zéro signifierait que le désaccord ne dépend pas du caractère favorable de la couverture d’un journal. Une valeur forte, dans un sens ou dans l’autre, signifie que les modèles divergent surtout à une extrémité de l’échelle, et le classement ci-dessus doit alors se lire en conséquence. La valeur diffère selon la génération d’analyse et selon la dimension.'
 	},
 
 	// Données sous-jacentes des graphiques
@@ -656,7 +656,7 @@ export const fr: Translations = {
 		centralityDistribution: 'Distribution de la centralité',
 		sentimentTrends: 'Tendances des sentiments',
 		subjectivityTrends: 'Tendances de la subjectivité',
-		volumeByCountry: "Volume d'articles par pays",
+		volumeByCountry: 'Volume d’articles par pays',
 		centralityHeatmap: 'Carte de chaleur de la centralité',
 		articlesAnalyzed: 'articles analysés',
 		byYear: 'par année',
@@ -746,8 +746,8 @@ export const fr: Translations = {
 	article: {
 		titleNotAvailable: 'Titre non disponible',
 		publicationDate: 'Date de publication',
-		linkToFullArticle: "Lien vers l'article complet",
-		consultOriginalArticle: "Consulter l'article original →",
+		linkToFullArticle: 'Lien vers l’article complet',
+		consultOriginalArticle: 'Consulter l’article original →',
 		viewerLoadError: 'Les images de la page n’ont pas pu être chargées.',
 		noAnalysisData: 'Aucune note n’est disponible pour cet article.',
 		justificationEmpty: 'Aucune raison n’a été donnée pour cette note.',
@@ -762,14 +762,14 @@ export const fr: Translations = {
 	// carte ; tout ce qu'une génération peut contredire vit dans analysisV1 /
 	// analysisV2.
 	analysis: {
-		title: "Méthodologie d'analyse",
+		title: 'Méthodologie d’analyse',
 		methodologyIntro:
-			'Ce tableau de bord demande ce que les grands modèles de langage savent faire, et ne savent pas faire, lorsqu’on les charge de lire un corpus de recherche. La numérisation a produit des collections bien plus vastes qu’un chercheur ne peut en parcourir article par article. Franco Moretti a nommé « lecture distante » (',
+			'Ce tableau de bord examine ce que les grands modèles de langage savent faire, et ne savent pas faire, lorsqu’on les charge de lire un corpus de recherche. La numérisation a produit des collections bien plus vastes qu’un chercheur ne peut en parcourir article par article. Franco Moretti a nommé « lecture distante » (',
 		methodologyIntroCitation: 'Moretti 2000',
 		methodologyIntroEnd:
 			') la démarche inverse : analyser des milliers de textes à la fois pour dégager des motifs qu’une lecture pièce à pièce a peu de chances de faire apparaître.',
 		methodologyCorpus:
-			'Il s’agit ici de la façon dont la presse ouest-africaine dépeint l’islam et les musulmans. Coder des milliers d’articles à la main prend du temps et se maintient mal dans la cohérence : l’ensemble du corpus de',
+			'Il s’agit ici de la façon dont la presse ouest-africaine dépeint l’islam et les musulmans. Coder des milliers d’articles à la main est long et difficile à maintenir cohérent : l’ensemble du corpus de',
 		methodologyCorpusArticles: 'articles issus de la',
 		methodologyCorpusDeveloper:
 			', une base de données numérique collaborative et en libre accès construite par',
@@ -778,7 +778,7 @@ export const fr: Translations = {
 		methodologyAiModel: 'Méthode et modèles',
 		modelUsed: 'Modèles',
 		technicalConfiguration: 'Configuration de la campagne',
-		analysisPrompt: "Prompt d'analyse",
+		analysisPrompt: 'Prompt d’analyse',
 		promptDescription: 'Le modèle reçoit un jeu d’instructions écrites qui :',
 		viewFullPrompt: 'Voir le prompt complet',
 		limitationsTitle: 'Limites',
@@ -786,54 +786,54 @@ export const fr: Translations = {
 			'Ces notes constituent une aide à la recherche, non un résultat achevé. Les articles ambigus ou complexes appellent toujours un lecteur humain, et les modèles se contredisent assez souvent pour qu’aucune note isolée ne puisse être tenue pour acquise. Chaque note s’accompagne de la raison que le modèle en a donnée, ce qui permet d’en juger la solidité.',
 		polaritySection: 'Polarité du sentiment',
 		subjectivitySection: 'Subjectivité',
-		centralitySection: "Centralité de l'islam et des musulmans"
+		centralitySection: 'Centralité de l’islam et des musulmans'
 	},
 
 	analysisV1: {
 		config: [
-			'Analyse du corpus : janvier-février 2026',
+			'Analyse du corpus : janvier–février 2026',
 			'Effort de raisonnement : non défini — les modèles ont tourné sans, et le paramètre thinking_level est postérieur à cette campagne',
-			"Température : 0,2 pour Gemini 3 Flash preview et Ministral 14B ; GPT-5 mini a tourné à la valeur par défaut de l'API",
-			'Ministral 14B seul plafonnait sa sortie à 512 tokens : ses raisons les plus longues ont pu être tronquées',
+			'Température : 0,2 pour Gemini 3 Flash preview et Ministral 14B ; GPT-5 mini a tourné à la valeur par défaut de l’API',
+			'Ministral 14B seul plafonnait sa sortie à 512 jetons : ses raisons les plus longues ont pu être tronquées',
 			'Format de sortie : JSON structuré validé par un schéma Pydantic',
 			'Un cache, pour ne pas refaire une analyse déjà produite',
 			'Reprise automatique en cas d’échec d’un appel'
 		],
 		promptFeatures: [
-			"Attribue au modèle le rôle d'expert en analyse de sentiments pour l'Afrique de l'Ouest francophone",
+			'Attribue au modèle le rôle d’expert en analyse de sentiments pour l’Afrique de l’Ouest francophone',
 			'Précise ce qu’il faut observer sur chaque dimension (polarité, subjectivité, centralité)',
 			'Demande au modèle de commencer par une checklist de 3 à 7 étapes conceptuelles',
 			'Demande une raison en français pour chaque note',
 			'Impose une sortie JSON structurée, pour que chaque réponse ait la même forme'
 		],
 		polarityDescription:
-			"Le sentiment général que l'article exprime envers l'islam et les musulmans, ou envers la façon dont ils sont représentés.",
+			'Le sentiment général que l’article exprime envers l’islam et les musulmans, ou envers la façon dont ils sont représentés.',
 		polarityVeryPositive: 'Un portrait extrêmement favorable, enthousiaste, élogieux',
 		polarityPositive: 'Un portrait favorable, optimiste',
 		polarityNeutral:
-			"Aucun sentiment net envers l'islam ou les musulmans, ou équilibre entre aspects favorables et défavorables ; ton factuel, sans charge émotionnelle marquée",
+			'Aucun sentiment net envers l’islam ou les musulmans, ou équilibre entre aspects favorables et défavorables ; ton factuel, sans charge émotionnelle marquée',
 		polarityNegative: 'Un portrait défavorable, critique, pessimiste',
 		polarityVeryNegative: 'Un portrait extrêmement défavorable, alarmiste, très critique',
-		polarityNotApplicable: "L'article ne traite pas de l'islam ou des musulmans",
+		polarityNotApplicable: 'L’article ne traite pas de l’islam ou des musulmans',
 		subjectivityDescription:
-			"Le degré d'objectivité ou de subjectivité de l'article dans sa manière de représenter l'islam et les musulmans, sur une échelle de 1 (très objectif) à 5 (très subjectif).",
+			'Le degré d’objectivité ou de subjectivité de l’article dans sa manière de représenter l’islam et les musulmans, sur une échelle de 1 (très objectif) à 5 (très subjectif).',
 		subjectivity1:
-			"Rapporte des faits vérifiables sur l'islam et les musulmans sans exprimer d'opinion ni de sentiment personnel à leur sujet ; style purement informatif sur ce thème",
+			'Rapporte des faits vérifiables sur l’islam et les musulmans sans exprimer d’opinion ni de sentiment personnel à leur sujet ; style purement informatif sur ce thème',
 		subjectivity2:
 			'Principalement factuel, mais peut porter des traces subtiles d’opinion, ou des choix de mots qui trahissent une perspective particulière sur ce thème',
 		subjectivity3:
 			'Un mélange équilibré de faits et d’opinions personnelles, ou plusieurs points de vue rapportés sur ce thème',
 		subjectivity4:
-			"Exprime clairement des opinions, des sentiments ou des jugements sur l'islam et les musulmans, même lorsque des faits viennent les étayer",
+			'Exprime clairement des opinions, des sentiments ou des jugements sur l’islam et les musulmans, même lorsque des faits viennent les étayer',
 		subjectivity5:
-			"Fortement biaisé dans sa représentation de l'islam et des musulmans, avec des opinions et des émotions intenses et peu ou pas de matière factuelle ; éditorial ou billet d'humeur sur ce thème",
+			'Fortement biaisé dans sa représentation de l’islam et des musulmans, avec des opinions et des émotions intenses et peu ou pas de matière factuelle ; éditorial ou billet d’humeur sur ce thème',
 		centralityDescription:
-			"Le poids que l'article accorde aux thèmes liés à l'islam et aux musulmans.",
-		centralityVeryCentral: "L'islam ou les musulmans constituent le sujet principal de l'article",
-		centralityCentral: "Un thème important, mais partagé avec d'autres sujets",
+			'Le poids que l’article accorde aux thèmes liés à l’islam et aux musulmans.',
+		centralityVeryCentral: 'L’islam ou les musulmans constituent le sujet principal de l’article',
+		centralityCentral: 'Un thème important, mais partagé avec d’autres sujets',
 		centralitySecondary: 'Mentionné de manière significative, mais sans être le sujet principal',
 		centralityMarginal: 'Évoqué brièvement ou en passant',
-		centralityNotAddressed: "Aucune mention de l'islam ou des musulmans"
+		centralityNotAddressed: 'Aucune mention de l’islam ou des musulmans'
 	},
 
 	// Reprend la formulation exacte du prompt de génération 2 :
@@ -841,7 +841,7 @@ export const fr: Translations = {
 	analysisV2: {
 		config: [
 			'Analyse du corpus : 3–5 août 2026 pour GPT-5.6 Luna, Mistral Small 4 et DeepSeek v4 Flash ; 14–15 août pour Gemma 4 31B ; 17–24 août pour Qwen3.8 27B ; 23 octobre pour Claude Haiku 5.5',
-			"Effort de raisonnement : moyen pour GPT-5.6 Luna, Qwen3.8 27B et Claude Haiku 5.5, les trois dont le réglage a pu être vérifié comme un véritable échelon intermédiaire ; élevé pour Mistral Small 4 et DeepSeek v4 Flash, dont les API n'offrent aucun niveau intermédiaire ; nominalement moyen pour Gemma 4 31B, dont la route OpenRouter rend le moyen et l'élevé indiscernables",
+			'Effort de raisonnement : moyen pour GPT-5.6 Luna, Qwen3.8 27B et Claude Haiku 5.5, les trois dont le réglage a pu être vérifié comme un véritable échelon intermédiaire ; élevé pour Mistral Small 4 et DeepSeek v4 Flash, dont les API n’offrent aucun niveau intermédiaire ; nominalement moyen pour Gemma 4 31B, dont la route OpenRouter rend le moyen et l’élevé indiscernables',
 			'Où chaque modèle a tourné : chez son concepteur — OpenAI, Mistral ou Anthropic —, sauf Gemma 4 31B et DeepSeek v4 Flash, servis via OpenRouter, et Qwen3.8 27B, auto-hébergé avec vLLM sur le cluster Festus de l’université de Bayreuth',
 			'Claude Haiku 5.5 a rejoint le panel le 22 octobre 2026 sans pilote, sur décision du responsable de la collection : aucun chiffre de pilote n’existe donc pour son accord avec les autres modèles ni pour sa constance avec lui-même',
 			'Température : non définie par le pipeline — chaque modèle tourne à la valeur par défaut de son hôte',
@@ -853,29 +853,29 @@ export const fr: Translations = {
 			'Qwen3.8 27B s’arrête 200 articles plus tôt : il les a refusés au fil d’un passage complet et de trois séries de reprises. Ce manque est définitif, et il n’est pas aléatoire — il frappe surtout les articles où l’islam est périphérique, si bien que tout chiffre calculé sur les seuls articles évalués par tous penche vers une matière où l’islam est central'
 		],
 		promptFeatures: [
-			"Attribue au modèle le rôle d'analyste expert des représentations de l'islam et des musulmans dans la presse ouest-africaine francophone",
+			'Attribue au modèle le rôle d’analyste expert des représentations de l’islam et des musulmans dans la presse ouest-africaine francophone',
 			'Définit chaque échelon des échelles et précise que les échelons intermédiaires sont des réponses à part entière, non des solutions de repli',
 			'Ajoute des règles de démarcation pour les cas ambigus récurrents : une figure musulmane dans un sujet séculier, la coopération avec les pays arabes, les groupes armés, les propos rapportés',
 			'Exige une raison en français, en une ou deux phrases, citant un élément concret du texte',
-			"Demande la subjectivité sous forme d'étiquette plutôt que de nombre, et impose une sortie JSON structurée",
-			'Ne comporte aucun exemple travaillé : un test A/B d’août 2026 a montré qu’ils tiraient les réponses des modèles vers ce que les exemples eux-mêmes employaient'
+			'Demande la subjectivité sous forme d’étiquette plutôt que de nombre, et impose une sortie JSON structurée',
+			'Ne comporte aucun exemple d’annotation : un test A/B d’août 2026 a montré qu’ils tiraient les réponses des modèles vers ce que les exemples eux-mêmes employaient'
 		],
 		polarityDescription:
-			"Le sentiment que l'article lui-même exprime envers l'islam ou les musulmans, jugé à sa mise en cadre, à son lexique et à son traitement des sources plutôt qu'aux opinions des personnes qu'il cite.",
+			'Le sentiment que l’article lui-même exprime envers l’islam ou les musulmans, jugé à sa mise en cadre, à son lexique et à son traitement des sources plutôt qu’aux opinions des personnes qu’il cite.',
 		polarityVeryPositive: 'Un portrait extrêmement favorable, élogieux, enthousiaste',
 		polarityPositive: 'Un portrait favorable, bienveillant, optimiste',
 		polarityNeutral:
 			'Aucun sentiment marqué, ou équilibre entre aspects favorables et défavorables ; ton factuel',
 		polarityNegative: 'Un portrait défavorable, critique, pessimiste',
 		polarityVeryNegative: 'Un portrait extrêmement défavorable, alarmiste, hostile',
-		polarityNotApplicable: "L'article ne traite pas de l'islam ou des musulmans",
+		polarityNotApplicable: 'L’article ne traite pas de l’islam ou des musulmans',
 		polarityNotes: [
-			"Le compte rendu neutre est le cas ordinaire de la presse d'information : un article qui rapporte des faits sans les commenter est neutre, même quand ces faits sont favorables ou défavorables en eux-mêmes.",
+			'Le compte rendu neutre est le cas ordinaire de la presse d’information : un article qui rapporte des faits sans les commenter est neutre, même quand ces faits sont favorables ou défavorables en eux-mêmes.',
 			'Propos rapportés : un article qui rapporte des déclarations hostiles avec attribution, distance et contrepoint reste neutre. Il devient négatif lorsqu’il reprend ce cadrage à son compte.',
-			"Des faits négatifs ne font pas une polarité négative : le compte rendu factuel d'un attentat reste neutre, sauf si l'article étend la responsabilité aux musulmans en général."
+			'Des faits négatifs ne font pas une polarité négative : le compte rendu factuel d’un attentat reste neutre, sauf si l’article étend la responsabilité aux musulmans en général.'
 		],
 		subjectivityDescription:
-			"Jusqu'où l'article s'engage sur le thème de l'islam et des musulmans, indépendamment du caractère favorable de son traitement. Cette génération demandait l'étiquette ; le rang de 1 à 5 est conservé pour les statistiques, qui exigent une échelle ordonnée.",
+			'Jusqu’où l’article s’engage sur le thème de l’islam et des musulmans, indépendamment du caractère favorable de son traitement. Cette génération demandait l’étiquette ; le rang de 1 à 5 est conservé pour les statistiques, qui exigent une échelle ordonnée.',
 		subjectivity1:
 			'Des faits vérifiables, aucune opinion ni marque d’appréciation sur ce thème ; style informatif',
 		subjectivity2:
@@ -885,31 +885,31 @@ export const fr: Translations = {
 		subjectivity4:
 			'Des opinions, sentiments ou jugements explicites sur ce thème, même lorsque des faits viennent les étayer',
 		subjectivity5:
-			"Parti pris marqué, émotions ou jugements intenses, peu de matière factuelle ; éditorial, tribune ou billet d'humeur",
+			'Parti pris marqué, émotions ou jugements intenses, peu de matière factuelle ; éditorial, tribune ou billet d’humeur',
 		subjectivityNotes: [
-			"Les opinions citées et attribuées à un tiers ne rendent pas l'article subjectif, car les rapporter relève du travail d'information. Ce qui le rend subjectif, c'est qu'il les prenne à son compte.",
+			'Les opinions citées et attribuées à un tiers ne rendent pas l’article subjectif, car les rapporter relève du travail d’information. Ce qui le rend subjectif, c’est qu’il les prenne à son compte.',
 			'Un article violemment hostile mais rédigé sur un ton factuel reste peu subjectif.'
 		],
-		centralityDescription: "Le poids que l'article accorde à l'islam et aux musulmans.",
-		centralityVeryCentral: "L'islam ou les musulmans constituent le sujet principal",
-		centralityCentral: "Un thème important, partagé avec d'autres sujets",
+		centralityDescription: 'Le poids que l’article accorde à l’islam et aux musulmans.',
+		centralityVeryCentral: 'L’islam ou les musulmans constituent le sujet principal',
+		centralityCentral: 'Un thème important, partagé avec d’autres sujets',
 		centralitySecondary: 'Mentionné de manière significative, mais subordonné à un autre sujet',
 		centralityMarginal: 'Évoqué brièvement, de façon anecdotique ou incidente',
-		centralityNotAddressed: "Aucune mention de l'islam ou des musulmans",
+		centralityNotAddressed: 'Aucune mention de l’islam ou des musulmans',
 		centralityNotes: [
-			"L'appartenance religieuse d'une personne ne rend pas un article religieux : un ministre musulman qui présente un budget relève de « Non abordé », sauf si l'article exploite sa confession.",
+			'L’appartenance religieuse d’une personne ne rend pas un article religieux : un ministre musulman qui présente un budget relève de « Non abordé », sauf si l’article exploite sa confession.',
 			'Les institutions et les pratiques comptent — mosquée, imam, medersa, association islamique, ramadan, hadj, tabaski, prêche — même lorsque le mot « islam » n’apparaît jamais.',
 			'La coopération avec les pays arabes ou les organisations islamiques (Libye, Arabie saoudite, Koweït, Iran, OCI, ISESCO, Banque islamique de développement) est au moins marginale, même quand le sujet apparent est un prêt ou un hôpital.',
-			"Un groupe armé qui se réclame de l'islam relève de « Central », voire de « Très central » quand l'article porte sur le groupe lui-même. Une centralité élevée ne présume rien de la polarité."
+			'Un groupe armé qui se réclame de l’islam relève de « Central », voire de « Très central » quand l’article porte sur le groupe lui-même. Une centralité élevée ne présume rien de la polarité.'
 		]
 	},
 
 	// Loading and messages
 	messages: {
 		loading: 'Chargement…',
-		loadingData: 'Chargement du corpus IWAC…',
+		loadingData: 'Chargement du corpus de la CIAO…',
 		noData: 'Aucune donnée disponible',
-		error: "Une erreur s'est produite",
+		error: 'Une erreur s’est produite',
 		dataLoadError:
 			'Les données du corpus n’ont pas pu être chargées ou ne correspondent pas au format attendu.',
 		retry: 'Réessayer'
@@ -921,7 +921,7 @@ export const fr: Translations = {
 		downloadCSV: 'Télécharger les données au format CSV',
 		exporting: 'Export en cours',
 		noDataToExport: 'Aucune donnée à exporter',
-		exportError: "Erreur lors de l'export des données",
+		exportError: 'Erreur lors de l’export des données',
 		polarityJustification: 'Raison de la note de polarité',
 		subjectivityJustification: 'Raison de la note de subjectivité',
 		centralityJustification: 'Raison de la note de centralité',
@@ -955,13 +955,13 @@ export const fr: Translations = {
 	// Générations d'analyse (panel v2 actuel vs panel v1 archivé)
 	generations: {
 		archivedLabel: 'Analyse archivée',
-		archivedTitle: "Vous consultez l'analyse archivée de 2026 (v1).",
+		archivedTitle: 'Vous consultez l’analyse archivée de 2026 (v1).',
 		archivedDescription:
 			'GPT-5 mini, Gemini 3 Flash preview et Ministral 14B, évalués avec le premier prompt. Conservée en ligne pour que les résultats publiés et les citations restent reproductibles.',
 		archivedConfound:
 			'Le prompt a été réécrit entre les deux analyses : un écart entre elles mêle donc le changement de modèles au changement de prompt.',
-		backToCurrent: "Revenir à l'analyse actuelle",
-		archiveLinkLabel: "Consulter l'analyse archivée v1",
+		backToCurrent: 'Revenir à l’analyse actuelle',
+		archiveLinkLabel: 'Consulter l’analyse archivée v1',
 		archiveLinkDescription:
 			'La première campagne (GPT-5 mini, Gemini 3 Flash preview, Ministral 14B) reste disponible, y compris son arbitre par paires.'
 	},
@@ -1025,7 +1025,7 @@ export const fr: Translations = {
 		coverageCorpus: 'dans le corpus',
 		samplingFrameNote:
 			'L’arbitre n’a pas examiné tout le corpus. Il a examiné des articles retenus parce que les deux modèles y divergeaient le plus fortement : chaque pourcentage ci-dessous ne vaut donc que là où un désaccord existe déjà. Aucun ne mesure quel modèle est meilleur sur l’ensemble du corpus.',
-		title: "Verdict de l'arbitre",
+		title: 'Verdict de l’arbitre',
 		subtitle: 'Examen à l’aveugle par un troisième modèle, à qui l’on ne dit pas qui a écrit quoi',
 		modelName: 'Gemini 3 Pro',
 		verdict: 'Verdict',
@@ -1040,7 +1040,7 @@ export const fr: Translations = {
 		prefersBoth: 'Les deux sont aussi proches',
 		prefersNeither: 'Aucun n’est proche',
 		arbiterScore: 'Note propre de l’arbitre',
-		arbiterJustification: "Raisonnement de l'arbitre",
+		arbiterJustification: 'Raisonnement de l’arbitre',
 		verdictExplanation: 'Pourquoi ce verdict',
 		noArbiterData: 'Non examiné par l’arbitre',
 		noArbiterDataDescription:
@@ -1048,10 +1048,10 @@ export const fr: Translations = {
 		polarityVerdict: 'Verdict de polarité',
 		subjectivityVerdict: 'Verdict de subjectivité',
 		centralityVerdict: 'Verdict de centralité',
-		loadingArbiter: "Chargement des données de l'arbitre…",
+		loadingArbiter: 'Chargement des données de l’arbitre…',
 		runArbiterScript: 'Aucun verdict n’a été publié pour cet article.',
 		// Summary statistics
-		summaryTitle: "Résumé de l'arbitre",
+		summaryTitle: 'Résumé de l’arbitre',
 		articlesEvaluated: 'articles examinés',
 		bothEqual: 'Aussi proches',
 		neitherAccurate: 'Aucun proche',
@@ -1061,7 +1061,7 @@ export const fr: Translations = {
 		// Arbiter View page
 		viewTitle: 'Arbitre',
 		viewSubtitle:
-			'Un troisième modèle lit les articles sur lesquels les deux annotateurs divergeaient le plus, et dit lequel s’en est approché',
+			'Un troisième modèle lit les articles sur lesquels les deux annotateurs divergeaient le plus, et indique lequel s’approche le plus du texte',
 		verdictDistribution: 'Distribution des verdicts',
 		verdictsByDimension: 'Verdicts par dimension',
 		confidenceDistribution: 'Distribution de la confiance',
@@ -1070,7 +1070,7 @@ export const fr: Translations = {
 		subjectivity: 'Subjectivité',
 		centrality: 'Centralité',
 		allDimensions: 'Toutes les dimensions',
-		noDataForPair: "Pas de données d'arbitrage disponibles pour cette paire de modèles",
+		noDataForPair: 'Pas de données d’arbitrage disponibles pour cette paire de modèles',
 		runScript: 'Aucun verdict n’a été publié pour cette paire.',
 		filterByDimension: 'Filtrer par dimension',
 		// Methodology section
@@ -1082,10 +1082,10 @@ export const fr: Translations = {
 			'On ne dit pas à l’arbitre quel modèle a produit quelle analyse. Il ne voit que « Modèle A » et « Modèle B ».',
 		highReasoning: 'Effort de raisonnement élevé',
 		highReasoningDesc:
-			'Gemini 3 Pro a tourné avec la réflexion étendue, de sorte qu’il travaille l’article avant de répondre.',
+			'Gemini 3 Pro a tourné avec la réflexion étendue, de sorte qu’il examine l’article avant de répondre.',
 		independentVerdict: 'Verdict indépendant',
 		independentVerdictDesc:
-			"L'arbitre note lui-même l'article avant de regarder les deux analyses.",
+			'L’arbitre note lui-même l’article avant de regarder les deux analyses.',
 		howItWorks: 'Fonctionnement',
 		selectionProcess: 'Comment les articles ont été retenus',
 		selectionProcessDesc:
@@ -1094,20 +1094,20 @@ export const fr: Translations = {
 		blindAssignmentDesc:
 			'Pour chaque paire, un modèle reçoit au hasard le nom « Modèle A » et l’autre « Modèle B ». L’attribution vaut pour tous les articles de la paire, si bien que l’ordre ne peut favoriser ni l’un ni l’autre.',
 		evaluationProcess: 'Ce que fait l’arbitre',
-		step1: "Il lit le texte intégral de l'article",
+		step1: 'Il lit le texte intégral de l’article',
 		step2: 'Il note lui-même la polarité, la subjectivité et la centralité',
 		step3: 'Il compare les deux analyses à sa propre note',
 		step4: 'Il dit quel modèle s’en est le plus approché, et donne ses raisons',
 		arbiterModel: 'Modèle arbitre',
 		arbiterRole: 'Juge tiers',
 		geminiArbiterDesc:
-			'Gemini 3 Pro tient le rôle d’arbitre, avec son niveau de raisonnement réglé sur élevé pour qu’il travaille l’article avant de comparer les deux analyses.',
+			'Gemini 3 Pro tient le rôle d’arbitre, avec son niveau de raisonnement réglé sur élevé pour qu’il examine l’article avant de comparer les deux analyses.',
 		evaluationScales: 'Échelles de notation',
 		viewPrompt: 'Voir le prompt',
 		promptExplanation:
 			'L’instruction système et le prompt utilisateur envoyés à l’arbitre. Ils sont les mêmes pour chaque article.',
 		viewFullPrompt: 'Voir le prompt complet',
-		arbiterPrompt: "Prompt de l'arbitre",
+		arbiterPrompt: 'Prompt de l’arbitre',
 		systemInstruction: 'Instruction système',
 		userPromptTemplate: 'Modèle de prompt utilisateur',
 		// Scale descriptions
@@ -1121,11 +1121,11 @@ export const fr: Translations = {
 		subjectivity3: 'Mixte – faits et opinions à parts égales',
 		subjectivity4: 'Plutôt subjectif – opinions nettes',
 		subjectivity5: 'Très subjectif – fortement biaisé',
-		centralityVeryCentral: "Le sujet principal de l'article",
-		centralityCentral: "Important, mais partagé avec d'autres sujets",
+		centralityVeryCentral: 'Le sujet principal de l’article',
+		centralityCentral: 'Important, mais partagé avec d’autres sujets',
 		centralitySecondary: 'Mentionné de manière significative, sans être le sujet principal',
 		centralityMarginal: 'Évoqué brièvement ou en passant',
-		centralityNotAddressed: "Aucune mention de l'islam ou des musulmans",
+		centralityNotAddressed: 'Aucune mention de l’islam ou des musulmans',
 		// Head-to-head comparison
 		headToHead: 'Face à face',
 		excludingTies: '(hors égalités et « aucun proche »)',
@@ -1134,8 +1134,8 @@ export const fr: Translations = {
 		// Evaluated articles table
 		evaluatedArticles: 'Articles examinés',
 		evaluatedArticlesSubtitle: 'Les articles que l’arbitre a lus, et ce qu’il a décidé pour chacun',
-		viewArticleDetails: "Voir les détails de l'article",
-		articleWithArbiter: "Article avec verdict de l'arbitre",
+		viewArticleDetails: 'Voir les détails de l’article',
+		articleWithArbiter: 'Article avec verdict de l’arbitre',
 		noEvaluatedArticles: 'Aucun article examiné à afficher',
 		justification: 'Raison donnée'
 	},
@@ -1192,7 +1192,7 @@ export const fr: Translations = {
 		noEvaluatedArticles: 'Aucun article examiné à afficher',
 		panelLegend: 'Quelle analyse était laquelle',
 		panelLegendNote:
-			'Dans son raisonnement, l’arbitre désigne les analyses par ces lettres. Les lettres ont été attribuées une fois pour toute la campagne ; l’ordre de présentation des analyses a été retiré au sort pour chaque article.',
+			'Dans son raisonnement, l’arbitre désigne les analyses par ces lettres. Les lettres ont été attribuées une fois pour toute la campagne ; l’ordre de présentation des analyses a été tiré au sort pour chaque article.',
 		matchesArbiter: 'Même note que l’arbitre',
 		preferredAnalysis: 'Préférée par l’arbitre',
 		notRated: 'Non notée',
@@ -1206,7 +1206,7 @@ export const fr: Translations = {
 		hideModelsReasoning: 'Masquer le raisonnement des modèles',
 		modelsReasoningLoading: 'Chargement du raisonnement des modèles…',
 		comparisonNote:
-			'L’arbitre du panel a pesé à la fois toutes les analyses qui lui ont été soumises, et non seulement les deux comparées ici.',
+			'L’arbitre du panel a évalué ensemble toutes les analyses qui lui ont été soumises, et non seulement les deux comparées ici.',
 		whyReviewed: 'Pourquoi cet article a été examiné',
 		whyReviewedNote:
 			'Écart entre les notes soumises à l’arbitre sur chaque échelle, en échelons. Un renversement de sens sur la polarité — un modèle lisant la couverture comme favorable, un autre comme hostile — est ce qui a placé l’article devant l’arbitre.',
@@ -1222,7 +1222,7 @@ export const fr: Translations = {
 		noData: 'Pas encore de verdicts de l’arbitre du panel',
 		noDataDescription:
 			'Cette version du tableau de bord n’inclut pas les verdicts de l’arbitre du panel. Ils proviennent d’une campagne payante lancée à la main : cette vue reste vide tant qu’aucune n’a été publiée.',
-		loading: "Chargement des données de l'arbitre…",
+		loading: 'Chargement des données de l’arbitre…',
 		// Méthodologie
 		methodologyTitle: 'Comment fonctionne l’arbitre du panel',
 		methodologySubtitle:
@@ -1236,12 +1236,12 @@ export const fr: Translations = {
 		whyPolarity: 'Pourquoi la polarité, et pas la centralité',
 		whyPolarityDesc:
 			'Le panel s’accorde bien davantage sur la centralité que sur la polarité : les {models} modèles que lit l’arbitre donnent la même note de centralité sur {centrality} des articles qu’ils ont tous notés, contre {polarity} pour la polarité, réponses « Non applicable » mises à part. Payer un juge pour trancher la centralité reviendrait surtout à acheter des verdicts sur des questions que le panel règle déjà seul et de façon constante. C’est aussi la dimension où Mistral Small 4 s’écarte le plus des autres : une sélection menée sur la centralité se remplit d’articles où un seul modèle tient tête au reste du panel. Choisir sur la polarité retient à la fois la dimension sur laquelle porte la question de recherche et celle que le panel trouve la plus difficile.',
-		randomOrder: 'L’ordre est retiré au sort à chaque article',
+		randomOrder: 'L’ordre est tiré au sort à chaque article',
 		randomOrderDesc:
-			'Les analyses sont anonymisées de {firstLabel} à {lastLabel} par un tirage unique, fixé pour toute la campagne, si bien qu’une lettre désigne toujours le même modèle. L’ordre dans lequel les blocs sont présentés est ensuite retiré au sort pour chaque article. Sans ce second tirage, un modèle occuperait la première position sur tous les articles, et la tendance d’un juge à privilégier ce qu’il lit en premier serait impossible à distinguer d’une véritable préférence pour ce modèle. Sur les 231 verdicts désignant un seul modèle, l’analyse retenue n’occupait la première place que 30 fois : χ² = 8,9 à 4 degrés de liberté face à une répartition égale (p = 0,06) ; compte tenu du placement de chaque modèle, χ² = 3,8 (p de permutation = 0,33). Aucun n’est significatif, mais le test a peu de puissance.',
+			'Les analyses sont anonymisées de {firstLabel} à {lastLabel} par un tirage unique, fixé pour toute la campagne, si bien qu’une lettre désigne toujours le même modèle. L’ordre dans lequel les blocs sont présentés est ensuite tiré au sort pour chaque article. Sans ce second tirage, un modèle occuperait la première position sur tous les articles, et la tendance d’un juge à privilégier ce qu’il lit en premier serait impossible à distinguer d’une véritable préférence pour ce modèle. Sur les 231 verdicts désignant un seul modèle, l’analyse retenue n’occupait la première place que 30 fois : χ² = 8,9 à 4 degrés de liberté face à une répartition égale (p = 0,06) ; compte tenu du placement de chaque modèle, χ² = 3,8 (p de permutation = 0,33). Aucun n’est significatif, mais le test a peu de puissance.',
 		frameCaveat: 'Ce que contient surtout l’échantillon',
 		frameCaveatDesc:
-			'Retenir les renversements de sens ne rend pas l’échantillon équilibré entre les modèles. Dans {count} des {total} articles, {dissenter} se tient seul d’un côté de la ligne neutre tandis que les autres se tiennent de l’autre — dans {negative} d’entre eux, c’est lui qui lit la couverture comme négative. Un partage strict d’un seul contre tous, où les {rest} autres portent exactement la même étiquette, est plus rare : {strict} articles. La note de polarité propre de l’arbitre coïncide avec celle de {dissenter} dans {match} articles, contre {othersLow} à {othersHigh} pour chacun des autres. Une bonne part de ce que documentent les verdicts est donc le calibrage d’un seul modèle sur la polarité, et les parts en face-à-face se lisent en gardant cela à l’esprit.',
+			'Retenir les renversements de sens ne rend pas l’échantillon équilibré entre les modèles. Dans {count} des {total} articles, {dissenter} se tient seul d’un côté de la ligne neutre tandis que les autres se tiennent de l’autre — dans {negative} d’entre eux, c’est lui qui lit la couverture comme négative. Un partage strict d’un seul contre tous, où les {rest} autres portent exactement la même étiquette, est plus rare : {strict} articles. La note de polarité propre de l’arbitre coïncide avec celle de {dissenter} dans {match} articles, contre {othersLow} à {othersHigh} pour chacun des autres. Une bonne part de ce que documentent les verdicts est donc la calibration d’un seul modèle sur la polarité, et les parts en face-à-face se lisent en gardant cela à l’esprit.',
 		noiseCaveat: 'Une part du désaccord est du bruit',
 		noiseCaveatDesc:
 			'Ce sont des annotations uniques, et les modèles ne se reproduisent pas complètement eux-mêmes : lors de relances informelles sur les mêmes articles pendant le pilote, un modèle rendait la même polarité 70 à 80 % du temps. Une part de tout désaccord relève donc d’un tirage différent plutôt que d’une lecture différente, et aucun arbitre ne peut distinguer les deux. C’est la raison pour laquelle la sélection porte sur les renversements de sens, qu’un nouveau tirage produira rarement, plutôt que sur les écarts d’un seul rang.',
@@ -1260,22 +1260,22 @@ export const fr: Translations = {
 		reasoningEffortDesc:
 			'Claude Opus 5 raisonne de façon adaptative : la campagne fixe donc un niveau d’effort plutôt qu’un budget de jetons. Ce réglage détermine aussi le coût.',
 		howItWorks: 'Fonctionnement',
-		step1: "Il lit le texte intégral de l'article",
+		step1: 'Il lit le texte intégral de l’article',
 		step2:
 			'Il a pour consigne de noter d’abord lui-même la polarité, la subjectivité et la centralité',
 		step3: 'Il compare à cette note les analyses anonymisées, qu’il voit dans la même requête',
 		step4:
-			"Il désigne l'analyse la plus juste par dimension, ou indique que plusieurs se valent ou qu'aucune n'est juste",
+			'Il désigne l’analyse la plus juste par dimension, ou indique que plusieurs se valent ou qu’aucune n’est juste',
 		arbiterModel: 'Modèle arbitre',
 		arbiterModelDesc:
 			'Claude Opus 5 juge toutes les analyses d’un article en un seul appel : ses verdicts se tiennent donc entre eux, ce que {pairs} campagnes deux à deux ne pourraient pas garantir.',
 		viewPrompt: 'Voir le prompt',
 		promptExplanation:
-			"L'instruction système et le prompt utilisateur exacts envoyés à l'arbitre, mot pour mot.",
+			'L’instruction système et le prompt utilisateur envoyés à l’arbitre, mot pour mot.',
 		promptVersionCaveat:
 			'Les verdicts publiés ont été rendus avec le prompt v2.2.0, qui donnait à l’arbitre une référence des échelles plus courte que le guide d’annotation suivi par les modèles, et une règle différente : il classait en « Marginal » une simple mention par nom propre, alors que le guide précise qu’une religion seulement devinable à partir d’un nom ne compte pas.',
 		viewFullPrompt: 'Voir le prompt complet',
-		arbiterPrompt: "Prompt de l'arbitre du panel",
+		arbiterPrompt: 'Prompt de l’arbitre du panel',
 		systemInstruction: 'Instruction système',
 		userPromptTemplate: 'Modèle de prompt utilisateur'
 	},
@@ -1287,7 +1287,7 @@ export const fr: Translations = {
 			'Quels sujets et quels lieux reviennent dans les articles situés à chaque bout des trois échelles.',
 		analysisControls: 'Réglages',
 		topKeywords: 'Mots-clés les plus fréquents',
-		articleCount: "Nombre d'articles",
+		articleCount: 'Nombre d’articles',
 		selectCategory: 'Catégorie',
 		selectKeywordType: 'Type de mots-clés',
 		numberOfKeywords: 'Nombre de mots-clés',
@@ -1328,28 +1328,29 @@ export const fr: Translations = {
 
 	// Métadonnées SEO (SEOHead.svelte) — titres/descriptions/mots-clés par vue
 	meta: {
-		siteTitle: 'Analyse de sentiments IWAC',
+		siteTitle: 'Analyse de sentiments CIAO',
 		comparisonTitle: 'Comparaison de modèles IA',
 		comparisonDescription:
-			"Comparez la façon dont GPT-5.6 Luna, Mistral Small 4, DeepSeek v4 Flash, Gemma 4 31B, Qwen3.8 27B et Claude Haiku 5.5 ont noté les mêmes articles de la Collection Islam Afrique de l'Ouest, et voyez où leurs lectures de la couverture de presse se séparent.",
+			'Comparez la façon dont GPT-5.6 Luna, Mistral Small 4, DeepSeek v4 Flash, Gemma 4 31B, Qwen3.8 27B et Claude Haiku 5.5 ont noté les mêmes articles de la Collection Islam Afrique de l’Ouest, et voyez où leurs lectures de la couverture de presse se séparent.',
 		comparisonKeywords:
-			'comparaison IA, GPT-5.6 Luna vs Mistral Small 4 vs DeepSeek vs Gemma vs Qwen vs Claude Haiku, comparaison de modèles, analyse de sentiments, IWAC, évaluation IA',
+			'comparaison IA, GPT-5.6 Luna vs Mistral Small 4 vs DeepSeek vs Gemma vs Qwen vs Claude Haiku, comparaison de modèles, analyse de sentiments, CIAO, IWAC, évaluation IA',
 		viewDescriptionPrefix: 'Explorez ',
 		viewDescriptionSuffix:
-			" dans les annotations de sentiment produites par IA sur la Collection Islam Afrique de l'Ouest, un corpus de presse ouest-africaine francophone consacré à l'islam et aux musulmans.",
-		baseKeywords: "analyse de sentiments, IWAC, Islam Afrique de l'Ouest, visualisation de données",
+			' dans les annotations de sentiment produites par IA sur la Collection Islam Afrique de l’Ouest, un corpus de presse ouest-africaine francophone consacré à l’islam et aux musulmans.',
+		baseKeywords:
+			'analyse de sentiments, CIAO, IWAC, Islam Afrique de l’Ouest, visualisation de données',
 		ogImageAlt:
-			'Analyse de sentiments IWAC — distributions de polarité de GPT-5.6 Luna, Mistral Small 4, DeepSeek v4 Flash, Gemma 4 31B, Qwen3.8 27B et Claude Haiku 5.5 sur 12 348 articles de presse ouest-africaine francophone',
+			'Analyse de sentiments CIAO — distributions de polarité de GPT-5.6 Luna, Mistral Small 4, DeepSeek v4 Flash, Gemma 4 31B, Qwen3.8 27B et Claude Haiku 5.5 sur 12 348 articles de presse ouest-africaine francophone',
 		views: {
 			charts: {
 				title: 'Graphiques et distributions',
-				description: "les graphiques de distribution des sentiments et l'analyse de polarité",
+				description: 'les graphiques de distribution des sentiments et l’analyse de polarité',
 				keywords:
 					'graphiques, polarité, distribution des sentiments, graphiques en barres, camemberts'
 			},
 			trends: {
 				title: 'Tendances dans le temps',
-				description: "l'évolution des notes de sentiment année après année",
+				description: 'l’évolution des notes de sentiment année après année',
 				keywords: 'tendances, analyse temporelle, séries chronologiques, évolution'
 			},
 			correlation: {
@@ -1358,19 +1359,19 @@ export const fr: Translations = {
 				keywords: 'corrélation, analyse croisée, distribution, relations'
 			},
 			volume: {
-				title: "Volume d'articles",
-				description: "le volume de publication d'articles et la distribution géographique",
+				title: 'Volume d’articles',
+				description: 'le volume de publication d’articles et la distribution géographique',
 				keywords: 'volume, distribution géographique, tendances de publication'
 			},
 			heatmap: {
 				title: 'Carte de chaleur de la centralité',
-				description: "la centralité de l'islam et des musulmans par pays et par année",
+				description: 'la centralité de l’islam et des musulmans par pays et par année',
 				keywords: 'carte de chaleur, centralité, analyse géographique, visualisation'
 			},
 			table: {
-				title: "Explorateur d'articles",
+				title: 'Explorateur d’articles',
 				description: 'tous les articles notés, avec recherche et filtres',
-				keywords: "tableau, explorateur d'articles, filtrage, recherche"
+				keywords: 'tableau, explorateur d’articles, filtrage, recherche'
 			},
 			seasonality: {
 				title: 'Saisonnalité',
@@ -1386,12 +1387,12 @@ export const fr: Translations = {
 			map: {
 				title: 'Lieux mentionnés',
 				description: 'les lieux que les articles nomment, cartographiés et notés',
-				keywords: "carte, lieux, géographie, Afrique de l'Ouest, distribution spatiale"
+				keywords: 'carte, lieux, géographie, Afrique de l’Ouest, distribution spatiale'
 			},
 			agreement: {
 				title: 'Accord entre modèles',
 				description:
-					'à quel point les modèles IA s’accordent, et comment ils diffèrent lorsqu’ils divergent',
+					'dans quelle mesure les modèles IA s’accordent, et comment ils divergent dans le cas contraire',
 				keywords: 'accord, kappa de Cohen, kappa de Fleiss, fiabilité inter-juges, calibration'
 			},
 			comparison: {
@@ -1405,9 +1406,9 @@ export const fr: Translations = {
 				keywords: 'extrêmes, mots-clés, valeurs aberrantes, catégories de sentiments'
 			},
 			arbiter: {
-				title: "Verdicts de l'arbitre",
+				title: 'Verdicts de l’arbitre',
 				description:
-					"l'arbitrage à l'aveugle des désaccords entre modèles IA par un troisième modèle",
+					'l’arbitrage à l’aveugle des désaccords entre modèles IA par un troisième modèle',
 				keywords: 'arbitre, évaluation en aveugle, désaccord de modèles, verdicts'
 			},
 			default: {

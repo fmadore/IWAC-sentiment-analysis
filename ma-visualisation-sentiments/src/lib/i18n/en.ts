@@ -102,7 +102,7 @@ export const en = {
 		looArticles: 'Articles',
 		applicabilityTitle: 'Is the article about Islam at all?',
 		applicabilityLede:
-			'Each model’s verdict reduced to addressed or not addressed: a “Not applicable” polarity or a “Not addressed” centrality counts as not addressed, any other pair of ratings as addressed. A missing rating is neither and is left out. The flags and the arbiter set aside articles with a not-addressed verdict by a documented rule; this measures what that rule sets aside.',
+			'Each model’s verdict reduced to addressed or not addressed: a “Not applicable” polarity or a “Not addressed” centrality counts as not addressed, any other pair of ratings as addressed. A missing rating is neither and is left out. The flags and the arbiter set aside articles with a not-addressed verdict by a documented rule; this section measures what that rule sets aside.',
 		applicabilityAlpha: 'Panel α',
 		applicabilityAlphaDetail: 'Nominal α · {count} articles with two or more verdicts',
 		applicabilityMixed: 'Split verdicts',
@@ -223,7 +223,7 @@ export const en = {
 		closeNav: 'Close navigation',
 		collapseNav: 'Collapse sidebar',
 		expandNav: 'Expand sidebar',
-		closeModal: 'Close modal',
+		closeModal: 'Close dialog',
 		clearSearch: 'Clear search',
 		changeLanguage: 'Change language',
 		comparisonDetails: 'View comparison details for {title}',
@@ -567,7 +567,7 @@ export const en = {
 		declinedNote:
 			'{count} articles are left out because at least one model answered “Not applicable”. That verdict sits below the bottom of the scale, so counting it as a rating makes a model that found no stance look like a model that disagreed. The effect is strongest on the newspapers whose articles are only marginally about Islam.',
 		declinedIncludedNote:
-			'“Not applicable” answers are counted at the bottom of the scale. Newspapers with many of them will rank as highly disagreed, but the disagreement there is about whether the article concerns Islam at all, rather than about how favourable it is.',
+			'“Not applicable” answers are counted at the bottom of the scale. Newspapers with many of them will rank high on disagreement, but the disagreement there is about whether the article concerns Islam at all, rather than about how favourable it is.',
 
 		disagreementTitle: 'Newspapers ranked by model disagreement',
 		disagreementSubtitle:
@@ -580,7 +580,7 @@ export const en = {
 		declinedShare: '“Not applicable” share',
 		medianYear: 'Median year',
 		disagreementExcluded:
-			'{count} newspapers left out: fewer than {min} rated articles. Small newspapers read as more disagreed, so ranking them here would mislead.',
+			'{count} newspapers left out: fewer than {min} rated articles. Small newspapers show higher apparent disagreement, so ranking them here would mislead.',
 		disagreementEmpty: 'No newspaper has at least {min} rated articles under the current filters.',
 
 		dissentTitle: 'Who breaks ranks',
@@ -799,7 +799,7 @@ export const en = {
 			'Automatic retries when a call failed'
 		],
 		promptFeatures: [
-			'Casts the model as an expert in sentiment analysis for Francophone West Africa',
+			'Casts the model as an expert in sentiment analysis for francophone West Africa',
 			'Sets out what to look for on each dimension (polarity, subjectivity, centrality)',
 			'Asks the model to open with a checklist of 3 to 7 conceptual steps',
 			'Asks for a reason in French for each rating',
@@ -852,11 +852,11 @@ export const en = {
 			'A resumable cache holding one record per article and model; only successful calls are kept',
 			'Error handling: up to three attempts per call, with a growing wait between them and a time limit per model',
 			'Coverage: 12,298 of the 12,348 articles carry annotations from GPT-5.6 Luna, Mistral Small 4, DeepSeek v4 Flash and Gemma 4 31B. The 50 that are not in French or English are skipped by design, because the prompt is French',
-			'Claude Haiku 5.5 stops 47 articles short of that: its October pass found no text for 47 French articles the others had read in August, and skipped them. Unlike the gap below, this one has a mechanical cause',
-			'Qwen3.8 27B stops 200 articles short of that, having declined them across a full pass and three further rounds of retries. That gap is permanent, and it is not missing at random: it falls disproportionately on articles where Islam is peripheral, so any figure computed only on articles every model rated leans towards material where Islam is central'
+			'Claude Haiku 5.5 stops 47 articles short of that total: its October pass found no text for 47 French articles the others had read in August, and skipped them. Unlike the gap below, this one has a mechanical cause',
+			'Qwen3.8 27B stops 200 articles short of that total, having declined them across a full pass and three further rounds of retries. That gap is permanent, and it is not missing at random: it falls disproportionately on articles where Islam is peripheral, so any figure computed only on articles every model rated leans towards material where Islam is central'
 		],
 		promptFeatures: [
-			'Casts the model as an expert on representations of Islam and Muslims in the Francophone West African press',
+			'Casts the model as an expert on representations of Islam and Muslims in the francophone West African press',
 			'Defines every step of each scale, and states that the middle steps are answers in their own right rather than fallbacks',
 			'Adds boundary rules for the ambiguous cases that recur: a Muslim figure in a secular story, cooperation with Arab states, armed groups, and reported speech',
 			'Asks for a reason in French, one or two sentences long, citing something concrete from the text',
@@ -1233,7 +1233,7 @@ export const en = {
 			'The analyses are anonymised as {firstLabel} to {lastLabel} by a single random shuffle, fixed for the whole run.',
 		selectionProcess: 'How articles were chosen',
 		selectionProcessDesc:
-			'An article qualifies when at least one model reads the coverage as positive and another reads it as negative — a disagreement about the direction of the coverage, not its degree. This deliberately reaches further than the dashboard’s own threshold for flagging a disagreement: the commonest reversal of all, one model answering Positif where another answers Négatif, sits only two ranks apart, and no threshold high enough to be meaningful can select it. Articles where any model reports that the task does not apply — or, for Qwen3.8 27B, never returned an answer at all — are left out rather than counted as a maximal disagreement.',
+			'An article qualifies when at least one model reads the coverage as positive and another reads it as negative — a disagreement about the direction of the coverage, not its degree. This rule deliberately reaches further than the dashboard’s own threshold for flagging a disagreement: the commonest reversal of all, one model answering Positif where another answers Négatif, sits only two ranks apart, and no threshold high enough to be meaningful can select it. Articles where any model reports that the task does not apply — or, for Qwen3.8 27B, never returned an answer at all — are left out rather than counted as a maximal disagreement.',
 		whyPolarity: 'Why polarity, and not centrality',
 		whyPolarityDesc:
 			'The panel agrees far more about centrality than about polarity: all {models} models the arbiter reads give the same centrality rating on {centrality} of the articles they all rated, against {polarity} for polarity, leaving aside “Not applicable” answers. Paying a judge to settle centrality would mostly buy verdicts on questions the panel already answers consistently on its own. It is also the dimension where Mistral Small 4 diverges most from the others, so a centrality-led selection fills up with one model standing alone against the rest. Choosing on polarity keeps both the dimension the research question turns on and the one the panel finds hardest.',
