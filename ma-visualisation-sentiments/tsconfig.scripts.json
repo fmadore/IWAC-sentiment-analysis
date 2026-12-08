@@ -1,0 +1,11 @@
+// Type-checks the build scripts in scripts/, including the guards on the
+// deploy artifact. They are untyped JavaScript, so implicit `any` is allowed;
+// everything else (nullability, wrong argument types, unknown properties) is
+// checked. `npm run check` runs it after tsconfig.node.json.
+{
+	"extends": "./tsconfig.node.json",
+	"compilerOptions": {
+		"noImplicitAny": false
+	},
+	"include": ["scripts/**/*.mjs"]
+}

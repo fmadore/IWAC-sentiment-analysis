@@ -205,6 +205,20 @@ describe('buildConsensusRows', () => {
 });
 
 describe('classifyDissent', () => {
+	it('calls a two-rater disagreement a split, naming no dissenter', () => {
+		for (const values of [
+			[3, 5],
+			[5, 3]
+		]) {
+			expect(classifyDissent(values)).toEqual({
+				kind: 'split',
+				dissenter: null,
+				direction: 0,
+				spread: 2
+			});
+		}
+	});
+
 	it('reports unanimity with zero spread', () => {
 		expect(classifyDissent([3, 3, 3])).toEqual({
 			kind: 'unanimous',

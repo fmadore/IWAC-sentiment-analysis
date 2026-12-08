@@ -13,6 +13,7 @@
 -->
 <script module lang="ts">
 	import type { GenerationId } from '#lib/types/data.js';
+	import { timeoutSignal } from '#lib/data/fetchData.js';
 
 	interface ManifestSummary {
 		generated: string | null;
@@ -27,7 +28,7 @@
 	function loadManifest(generation: GenerationId, url: string): Promise<ManifestSummary> {
 		let pending = manifestLoads.get(generation);
 		if (!pending) {
-			pending = fetch(url)
+			pending = fetch(url, { signal: timeoutSignal() })
 				.then((response) => {
 					if (!response.ok) throw new Error(`HTTP ${response.status}`);
 					return response.json() as Promise<{

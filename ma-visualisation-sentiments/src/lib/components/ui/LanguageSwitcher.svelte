@@ -27,7 +27,6 @@
 	onSelect={handleSelect}
 	menuMinWidth="120px"
 	buttonMinWidth="120px"
-	zIndex={1000}
 	ariaLabel={$t.audit.changeLanguage}
 >
 	{#snippet trigger()}

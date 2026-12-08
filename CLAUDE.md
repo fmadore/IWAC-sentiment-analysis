@@ -469,8 +469,9 @@ Only request shards containing the selected row IDs.
   a DOM fails with "document is not defined" until it starts with
   `// @vitest-environment jsdom` or its path joins `DOM_TESTS`
 - `npm run check` is `svelte-check --fail-on-warnings` **and**
-  `tsc -p tsconfig.node.json` (the e2e specs and tool configs svelte-check never
-  sees): a warning fails it
+  `tsc` over `tsconfig.node.json` (the e2e specs and tool configs svelte-check
+  never sees) and `tsconfig.scripts.json` (the build scripts, implicit `any`
+  allowed): a warning fails it
 - `test-setup.ts` stubs `matchMedia`/`ResizeObserver`, which every chart needs via
   `svelte/reactivity/window`
 - **Stub `svelte-echarts` with `src/mocks/echarts-chart-stub.svelte`** — ECharts

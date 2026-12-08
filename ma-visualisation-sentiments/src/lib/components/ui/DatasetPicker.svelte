@@ -35,7 +35,7 @@
 	sectionLabel={$t.datasets.availableModels}
 	menuMinWidth="220px"
 	buttonMinWidth="180px"
-	zIndex={1001}
+	zIndex="calc(var(--z-menu) + 1)"
 	ariaLabel={$t.datasets.selectModel}
 >
 	{#snippet trigger()}

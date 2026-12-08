@@ -44,7 +44,8 @@ npm run build
   computed name belongs in its `DYNAMIC_KEYS` list, not back in the source.
 - **`npm run check`** runs `svelte-check --fail-on-warnings` and then
   `tsc -p tsconfig.node.json`, which type-checks the e2e specs and the tool
-  configs svelte-check never sees. The svelte-check summary must read literally
+  configs svelte-check never sees, then `tsc -p tsconfig.scripts.json` over the
+  build scripts (implicit `any` allowed, everything else checked). The svelte-check summary must read literally
   `0 ERRORS 0 WARNINGS`; with `--fail-on-warnings` a warning now also fails the
   exit code.
 - **`npm run test:run`** must report every file passed. If CI went red straight

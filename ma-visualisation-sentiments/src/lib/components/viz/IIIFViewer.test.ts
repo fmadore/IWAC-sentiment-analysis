@@ -114,12 +114,13 @@ describe('IIIF manifest lifecycle', () => {
 		);
 		const component = render(IIIFViewer, { manifestUrl: manifestA });
 		await waitFor(() => {
-			if (state === 'error') expect(component.getByText('HTTP 503')).toBeTruthy();
+			if (state === 'error')
+				expect(component.getByText('The page images could not be loaded.')).toBeTruthy();
 			else expect(component.container.querySelector('.iiif-viewer-wrapper')).toBeNull();
 		});
 		await component.rerender({ manifestUrl: manifestB });
 		await waitFor(() => expect(openSeadragon).toHaveBeenCalledOnce());
-		expect(component.queryByText('HTTP 503')).toBeNull();
+		expect(component.queryByText('The page images could not be loaded.')).toBeNull();
 		expect(component.container.querySelector('.osd-container')).not.toBeNull();
 	});
 

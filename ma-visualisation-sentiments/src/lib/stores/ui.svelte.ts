@@ -1,8 +1,7 @@
 /**
  * UI State Module
  *
- * Manages UI-related state using Svelte 5 runes.
- * Provides both modern $state-based API and legacy store compatibility.
+ * Manages UI-related state as a Svelte 5 runes accessor object.
  */
 
 import { VIEW_IDS, type ViewId } from '#lib/types/data.js';

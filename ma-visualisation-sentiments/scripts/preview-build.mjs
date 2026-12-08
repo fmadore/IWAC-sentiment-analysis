@@ -35,7 +35,7 @@ createServer(async (request, response) => {
 			response.writeHead(405).end();
 			return;
 		}
-		const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+		const pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname);
 		let path = resolve(root, `.${pathname}`);
 		const rel = relative(root, path);
 		if (rel === '..' || rel.startsWith(`..${sep}`) || rel.includes(':')) {

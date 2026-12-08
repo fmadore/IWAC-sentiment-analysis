@@ -1,4 +1,4 @@
-import { dataUrl } from '#lib/data/release.js';
+import { fetchDataFile } from '#lib/data/fetchData.js';
 import { ABSENT, type Loaded } from '#lib/data/resource.svelte.js';
 import type { Article, DatasetId, SentimentAnalysis } from '#lib/types/data.js';
 import {
@@ -81,8 +81,7 @@ export const fetchJSON = async (
 	filePath: string,
 	fetchFunction: typeof fetch
 ): Promise<unknown> => {
-	const resolvedPath = dataUrl(filePath);
-	const response = await fetchFunction(resolvedPath);
+	const response = await fetchDataFile(filePath, fetchFunction);
 	if (!response.ok) {
 		// The status code is the reliable part: `statusText` is empty over HTTP/2.
 		throw new Error(`Failed to fetch ${filePath}: ${response.status} ${response.statusText}`);
@@ -99,7 +98,7 @@ export const fetchOptionalJSON = async (
 	filePath: string,
 	fetchFunction: typeof fetch
 ): Promise<Loaded<unknown>> => {
-	const response = await fetchFunction(dataUrl(filePath));
+	const response = await fetchDataFile(filePath, fetchFunction);
 	if (response.status === 404) return ABSENT;
 	if (!response.ok) {
 		throw new Error(`Failed to fetch ${filePath}: ${response.status} ${response.statusText}`);

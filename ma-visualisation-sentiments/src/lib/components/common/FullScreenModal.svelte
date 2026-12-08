@@ -463,7 +463,8 @@
 		}
 	}
 
-	/* Animations (defined in app.postcss but included here for completeness) */
+	/* Local on purpose: Svelte scopes keyframe names with the component's hash,
+	   so a shared global keyframe would not match these animations. */
 	@keyframes fadeIn {
 		from {
 			opacity: 0;
