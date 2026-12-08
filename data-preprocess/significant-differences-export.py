@@ -21,6 +21,11 @@ read this script can recompute the assignment: the default is blind only to an
 evaluator who does not. For a genuinely blind test pass ``--seed`` with a value
 kept away from the evaluator. The seed is recorded in the key file, never in
 the CSV.
+
+Article text comes from the private mirror when ``HF_TOKEN`` is set: the public
+projection blanks ``OCR`` on about two fifths of articles, which would leave
+the evaluator nothing to read. Without a token the export falls back to the
+public text and says how many rows went out empty.
 """
 
 from __future__ import annotations
@@ -31,6 +36,7 @@ import random
 from datetime import UTC, datetime
 
 import pandas as pd
+from iwac_preprocess.source import load_iwac_full_text_source, safe_str
 from shared import (
     MODEL_NAMES,
     MODEL_PAIRS,
@@ -53,7 +59,11 @@ DEFAULT_SEED = 42
 
 
 def extract_significant_differences(
-    records: list[dict], model_a_id: str, model_b_id: str, rng: random.Random
+    records: list[dict],
+    model_a_id: str,
+    model_b_id: str,
+    rng: random.Random,
+    texts: dict[str, str] | None = None,
 ) -> tuple[list[dict], bool]:
     """Extract articles where the two models disagree significantly.
 
@@ -65,6 +75,8 @@ def extract_significant_differences(
         model_a_id: First model id of the pair (e.g. 'chatgpt').
         model_b_id: Second model id of the pair (e.g. 'gemini').
         rng: Source of the A/B draw, seeded by the caller.
+        texts: ``o:id -> OCR`` from the private mirror; rows it lacks keep the
+            public projection's text.
 
     Returns:
         Tuple of (list of anonymised article rows for the CSV,
@@ -101,7 +113,8 @@ def extract_significant_differences(
                 "country": item.get("country"),
                 "newspaper": item.get("newspaper"),
                 "pub_date": item.get("pub_date"),
-                "article_text": get_article_text(item),  # Full OCR text
+                "article_text": (texts or {}).get(safe_str(item.get("o:id")) or "")
+                or get_article_text(item),
                 "url": get_item_url(item.get("o:id")),
                 # Discrepancies
                 "polarity_diff": discrepancies["polarity_diff"],
@@ -151,7 +164,13 @@ def write_assignment_key(
         f.write("\nDO NOT REVEAL UNTIL EVALUATION IS COMPLETE!\n")
 
 
-def export_pair(records: list[dict], pair: str, rng: random.Random, seed: int) -> None:
+def export_pair(
+    records: list[dict],
+    pair: str,
+    rng: random.Random,
+    seed: int,
+    texts: dict[str, str] | None = None,
+) -> None:
     """Export the blind-evaluation dataset for one model pair.
 
     Args:
@@ -159,6 +178,7 @@ def export_pair(records: list[dict], pair: str, rng: random.Random, seed: int) -
         pair: Model pair string (e.g. 'chatgpt-gemini').
         rng: Shared seeded generator; each pair draws its own A/B assignment.
         seed: The generator's seed, recorded in the key file.
+        texts: Unmasked article text from the private mirror, if available.
     """
     model_a_id, model_b_id = get_models_from_pair(pair)
     first_model_name = MODEL_NAMES.get(model_a_id, model_a_id)
@@ -169,8 +189,15 @@ def export_pair(records: list[dict], pair: str, rng: random.Random, seed: int) -
     )
 
     significant_articles, first_model_is_model_a = extract_significant_differences(
-        records, model_a_id, model_b_id, rng
+        records, model_a_id, model_b_id, rng, texts
     )
+    empty = sum(1 for row in significant_articles if not row["article_text"])
+    if empty:
+        logger.warning(
+            "%d of %d exported articles have no text (set HF_TOKEN to read the private mirror)",
+            empty,
+            len(significant_articles),
+        )
 
     if not significant_articles:
         logger.warning("No articles with significant differences found for %s!", pair)
@@ -285,8 +312,18 @@ def main(argv: list[str] | None = None) -> int:
         logger.error("Failed to load dataset: %s", e)
         return 2
 
+    texts: dict[str, str] | None = None
+    if os.getenv("HF_TOKEN"):
+        try:
+            texts = load_iwac_full_text_source().texts
+        except (OSError, ValueError, RuntimeError) as e:
+            logger.error("Failed to load the private mirror's text: %s", e)
+            return 2
+    else:
+        logger.warning("HF_TOKEN is not set: article text comes from the public projection")
+
     for pair in pairs:
-        export_pair(records, pair, rng, args.seed)
+        export_pair(records, pair, rng, args.seed, texts)
     return 0
 
 

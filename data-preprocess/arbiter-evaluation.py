@@ -849,13 +849,20 @@ def confirm_api_calls(total_new: int, assume_yes: bool) -> bool:
     return response in ["yes", "y"]
 
 
+# Without it google-genai passes ``timeout=None`` to httpx, which waits forever:
+# a stalled connection would hang an --unfreeze run indefinitely. Same bound as
+# the v2 second judge.
+HTTP_TIMEOUT_MS = 15 * 60 * 1000
+
+
 def create_genai_client(api_key: str):
     """Import the optional paid-API dependency only for an evaluation run."""
     try:
         from google import genai
+        from google.genai import types
     except ImportError as error:
         raise RuntimeError("google-genai is required for arbiter API calls") from error
-    return genai.Client(api_key=api_key)
+    return genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=HTTP_TIMEOUT_MS))
 
 
 def recorded_source_revision(pairs: list[str], webapp_data_dir: str) -> str | None:

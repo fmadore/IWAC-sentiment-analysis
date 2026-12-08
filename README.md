@@ -128,7 +128,7 @@ Everything ships as static JSON under `ma-visualisation-sentiments/static/data/`
 | `iwac_arbiter_evaluations_v2.json`          | v2 panel arbiter verdicts (Claude Opus 5) — **see below**                                     |
 | `iwac_places.json`                          | Geocoded `Lieux` authority records plus an article → place **edge list**                      |
 | `world-110m.geojson`                        | Natural Earth 1:110m basemap (public domain), minified on purpose                             |
-| `iwac_data_manifest.json` / `_v2.json`      | Per-generation contract version, immutable HF revision, byte sizes and SHA-256 for every file |
+| `iwac_data_manifest.json` / `_v2.json`      | Contract version, immutable HF revision, sizes and SHA-256 of the base, score and prose files |
 
 The frontend validates each JSON boundary at runtime, joins base metadata to the selected model's score map by article id, and exposes a retryable error state on failure. Only the selected model's scores load at startup; prose loads when an article detail opens (one shard) or a CSV is exported (all shards, in bounded batches); other models load when comparison mode activates or the panel arbiter view opens; the map, arbiter and extremes data load with their views.
 
@@ -285,7 +285,7 @@ cd ma-visualisation-sentiments && npm install && npm run dev
 | `npm run dev`      | Dev server at `localhost:5173`                                              |
 | `npm run build`    | Production build, then nesting, service-worker stamping and artifact checks |
 | `npm run preview`  | Serve the final Pages artifact (including postbuild releases)               |
-| `npm run check`    | `svelte-check --fail-on-warnings`, then `tsc -p tsconfig.node.json` — 0 errors, 0 warnings |
+| `npm run check`    | `svelte-check --fail-on-warnings`, then `tsc` on both node configs — 0 errors, 0 warnings |
 | `npm run lint`     | Prettier, ESLint, store-cycle detection, design-token validation, strict i18n key check |
 | `npm run test:run` | Vitest 5 unit and integration tests                                         |
 | `npm run test:e2e` | Playwright deep-link, failure-state and axe accessibility smoke tests       |

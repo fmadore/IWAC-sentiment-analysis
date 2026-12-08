@@ -81,6 +81,11 @@ class SentimentContract:
         self.subjectivity_label_scores = dict(subjectivity.get("scores", {}))
 
         discrepancy = contract["discrepancy"]
+        # The contract names the comparison rules `discrepancy.py` implements;
+        # one naming another rule would otherwise be silently ignored.
+        rules = (discrepancy.get("missingSubjectivity"), discrepancy.get("nonComparableAnalysis"))
+        if rules != ("skip-dimension", "exclude-row"):
+            raise ValueError(f"Unimplemented discrepancy rule in the contract: {rules}")
         self.significant_conflict_threshold = int(discrepancy["significantDimensionGap"])
         self.total_discrepancy_maximum = int(discrepancy["maximumTotal"])
         three_way = discrepancy.get("threeWaySpread")

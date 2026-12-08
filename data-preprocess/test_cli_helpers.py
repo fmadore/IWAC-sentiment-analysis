@@ -110,3 +110,38 @@ def test_differences_draw_the_assignment_from_the_seeded_generator(differences):
 
     assert draw(42) == draw(42)
     assert {draw(seed) for seed in range(20)} == {True, False}
+
+
+def test_differences_prefer_the_private_mirrors_text(differences, monkeypatch):
+    """The public projection blanks OCR per row; the mirror's text fills it."""
+    analysis = {
+        key: None
+        for key in (
+            "polarite",
+            "polarite_justification",
+            "subjectivite_score",
+            "subjectivite_justification",
+            "centralite_islam_musulmans",
+            "centralite_justification",
+        )
+    }
+    monkeypatch.setattr(differences, "extract_model_analysis", lambda item, model: analysis)
+    conflict = dict.fromkeys(
+        ("polarity_diff", "subjectivity_diff", "centrality_diff", "total_diff"), 3
+    )
+    monkeypatch.setattr(
+        differences,
+        "calculate_discrepancies",
+        lambda a, b: {**conflict, "has_significant_conflict": True},
+    )
+    records = [{"o:id": 7, "OCR": ""}, {"o:id": 8, "OCR": "public text"}]
+
+    rows, _ = differences.extract_significant_differences(
+        records, "chatgpt", "gemini", random.Random(0), {"7": "private text"}
+    )
+    assert [row["article_text"] for row in rows] == ["private text", "public text"]
+
+    rows, _ = differences.extract_significant_differences(
+        records, "chatgpt", "gemini", random.Random(0)
+    )
+    assert [row["article_text"] for row in rows] == ["", "public text"]
