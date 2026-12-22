@@ -191,12 +191,15 @@ def export_pair(
     significant_articles, first_model_is_model_a = extract_significant_differences(
         records, model_a_id, model_b_id, rng, texts
     )
-    empty = sum(1 for row in significant_articles if not row["article_text"])
+    empty = sum(1 for row in significant_articles if not row["article_text"].strip())
     if empty:
         logger.warning(
-            "%d of %d exported articles have no text (set HF_TOKEN to read the private mirror)",
+            "%d of %d exported articles have no text%s",
             empty,
             len(significant_articles),
+            " (set HF_TOKEN to read the private mirror)"
+            if texts is None
+            else " in the public projection or the private mirror",
         )
 
     if not significant_articles:
