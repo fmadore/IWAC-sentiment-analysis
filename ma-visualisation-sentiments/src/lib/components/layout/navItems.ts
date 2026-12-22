@@ -25,6 +25,7 @@ import GavelIcon from '@lucide/svelte/icons/gavel';
 import ScaleIcon from '@lucide/svelte/icons/scale';
 import MoonStarIcon from '@lucide/svelte/icons/moon-star';
 import NewspaperIcon from '@lucide/svelte/icons/newspaper';
+import TagsIcon from '@lucide/svelte/icons/tags';
 import MapIcon from '@lucide/svelte/icons/map';
 
 /** Translation keys under `$t.nav`. */
@@ -36,6 +37,7 @@ export type NavLabelKey =
 	| 'seasonality'
 	| 'heatmap'
 	| 'ranking'
+	| 'subjects'
 	| 'map'
 	| 'table'
 	| 'comparison'
@@ -65,6 +67,7 @@ export const NAV_ITEMS: NavItem[] = [
 	{ id: 'correlation', icon: BarChart3Icon, labelKey: 'distribution' },
 	{ id: 'heatmap', icon: ActivityIcon, labelKey: 'heatmap' },
 	{ id: 'ranking', icon: NewspaperIcon, labelKey: 'ranking' },
+	{ id: 'subjects', icon: TagsIcon, labelKey: 'subjects' },
 	{ id: 'extremes', icon: FlameIcon, labelKey: 'extremes' },
 	// Between models.
 	{ id: 'agreement', icon: ScaleIcon, labelKey: 'agreement' },

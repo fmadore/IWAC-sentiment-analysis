@@ -477,7 +477,7 @@
 		}
 	}
 
-	@media (prefers-contrast: high) {
+	@media (prefers-contrast: more) {
 		.icon-button {
 			border-width: 2px;
 		}

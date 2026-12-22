@@ -10,8 +10,13 @@ produces:
 3. The top keywords per facet (country/newspaper)
 4. The complete article list for each category
 
+Only the archived v1 generation publishes these files. For v2 the webapp derives
+the same analysis from the scores and ``iwac_keywords.json``, which
+``keywords-export.py`` writes.
+
 The set of extreme categories is driven by ``CATEGORIES`` in
-``iwac_preprocess.extremes``; adding a seventh category is a one-line change.
+``iwac_preprocess.extremes``; the webapp mirrors it in ``CATEGORY_RULES``
+(``extremeAnalysis.ts``), and a frontend test rebuilds the v1 files from it.
 
 Each payload records the Hugging Face revision it was computed from under an
 optional ``source`` block. The staged files are validated against the
@@ -26,7 +31,12 @@ import argparse
 import os
 from pathlib import Path
 
-from iwac_preprocess.extremes import CATEGORIES, TOP_KEYWORDS, build_extremes_payloads
+from iwac_preprocess.extremes import (
+    CATEGORIES,
+    EXTREMES_GENERATIONS,
+    TOP_KEYWORDS,
+    build_extremes_payloads,
+)
 from iwac_preprocess.publication import publish_json_stage, staged_publication
 from iwac_preprocess.serialization import provenance_block
 from shared import (
@@ -62,6 +72,11 @@ def main(argv: list[str] | None = None) -> None:
         "published files.",
     )
     args = parser.parse_args(argv)
+    if args.generation not in EXTREMES_GENERATIONS:
+        parser.error(
+            f"{args.generation} publishes no extremes files: the webapp derives them from the "
+            "scores and iwac_keywords.json. Run keywords-export.py (or refresh-all.py)."
+        )
     contract = get_contract(args.generation)
 
     logger.info("IWAC Extreme Lexical Analysis (%s)", contract.analysis_version)

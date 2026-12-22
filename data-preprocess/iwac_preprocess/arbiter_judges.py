@@ -4,10 +4,12 @@ The published panel arbiter is Claude Opus 5 (contract `arbiter.arbiterModel`).
 A second judge must come from another developer so it can read Claude Haiku
 5.5's analyses, and it recuses its own developer's member in turn
 (`SentimentContract.recused_for`). This module holds what differs between
-judges — model id, developer, provider and published prices — the cost
-estimates, the single usage-accounting type every judge records into, and the
-comparison of a second judge with the published one. Nothing here decides
-*what* a judge is shown.
+judges — model id, developer, provider and published prices — and the cost
+estimates. Nothing here decides *what* a judge is shown.
+
+What a run actually spent is `arbiter_usage`; the comparison of a second judge
+with the published one is `published_comparison`. Both are re-exported here,
+where they used to live.
 
 Prices are notes, not quotes: they were read from the providers' pricing pages
 on the date in `PRICES_CHECKED`, and `--dry-run` prints the rate it used.
@@ -16,17 +18,26 @@ on the date in `PRICES_CHECKED`, and `--dry-run` prints the rate it used.
 from __future__ import annotations
 
 import json
-import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
-from pathlib import Path
 from typing import Any
 
 from .arbiter_prompt import BLIND_LABELS, create_arbiter_prompt, system_instruction
+from .arbiter_usage import (
+    CACHE_READ_MULTIPLIER,
+    CACHE_WRITE_MULTIPLIER,
+    OPUS_5_RATES,
+    PROVIDER_ANTHROPIC,
+    PROVIDER_GOOGLE,
+    PROVIDER_OPENAI,
+    USD_PER_MTOK_INPUT,
+    USD_PER_MTOK_OUTPUT,
+    ArbiterUsage,
+    Rates,
+)
 from .contract import CONTRACT_V2, SentimentContract
-from .judge_comparison import judge_agreement, own_developer_affinity, polarity_verdicts
-from .source import build_model_sentiment
+from .published_comparison import compare_with_published, format_estimate, model_polarities
 
 PRICES_CHECKED = date(2026, 10, 27)
 
@@ -43,9 +54,6 @@ ESTIMATE_CHARS_PER_TOKEN = 2.42
 # `metadata.usage`. `usd_if_output_doubles` brackets the risk.
 ESTIMATE_OUTPUT_TOKENS = {"low": 1100, "medium": 1613, "high": 2400, "xhigh": 3500, "max": 4800}
 
-PROVIDER_ANTHROPIC = "anthropic"
-PROVIDER_GOOGLE = "google"
-PROVIDER_OPENAI = "openai"
 # Providers with a paid-call implementation for a second judge. Any other
 # registered judge is priced by `--dry-run` and refused before a paid run loads
 # anything.
@@ -53,17 +61,6 @@ PAID_PROVIDERS = frozenset({PROVIDER_GOOGLE})
 
 TIER_STANDARD = "standard"
 TIER_FLEX = "flex"
-
-
-@dataclass(frozen=True)
-class Rates:
-    """USD per million tokens. Output includes thinking tokens."""
-
-    input: float
-    output: float
-    cached_input: float
-    # A prompt-cache write, where the provider bills it apart (Anthropic).
-    cache_write: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -196,18 +193,6 @@ def prefix_chars(prompt_version: str, schema: Mapping[str, Any]) -> int:
 # The published judge: Claude Opus 5
 # ============================================================================
 
-# Published Claude Opus 5 rates. Cache reads are 0.1x the input rate, 5-minute
-# writes 1.25x.
-USD_PER_MTOK_INPUT = 5.0
-USD_PER_MTOK_OUTPUT = 25.0
-CACHE_WRITE_MULTIPLIER = 1.25
-CACHE_READ_MULTIPLIER = 0.1
-OPUS_5_RATES = Rates(
-    input=USD_PER_MTOK_INPUT,
-    output=USD_PER_MTOK_OUTPUT,
-    cached_input=USD_PER_MTOK_INPUT * CACHE_READ_MULTIPLIER,
-    cache_write=USD_PER_MTOK_INPUT * CACHE_WRITE_MULTIPLIER,
-)
 # Measured at 3,565 tokens/call over the published run, against 1,463 for the
 # v2.2.0 system instruction alone. The difference is the structured-output
 # schema: the API renders `output_format` ahead of `system`, and a breakpoint
@@ -270,190 +255,7 @@ def estimate_panel_cost(
 
 
 # ============================================================================
-# Usage: one accounting type for every provider
-# ============================================================================
-
-_TOKEN_FIELDS = {
-    PROVIDER_ANTHROPIC: (
-        "input_tokens",
-        "output_tokens",
-        "cache_creation_input_tokens",
-        "cache_read_input_tokens",
-    ),
-    PROVIDER_GOOGLE: (
-        "input_tokens",
-        "cached_input_tokens",
-        "output_tokens",
-        "thought_tokens",
-        "generated_tokens",
-    ),
-    # The Responses API's usage, under the counters `as_metadata` writes for a
-    # non-Anthropic judge: ``input_tokens`` -> input_tokens,
-    # ``input_tokens_details.cached_tokens`` -> cached_input_tokens,
-    # ``output_tokens`` -> output_tokens, and
-    # ``output_tokens_details.reasoning_tokens`` -> thought_tokens. OpenAI's
-    # ``output_tokens`` already includes reasoning and is what is billed at the
-    # output rate, so ``generated_tokens`` equals it.
-    PROVIDER_OPENAI: (
-        "input_tokens",
-        "cached_input_tokens",
-        "output_tokens",
-        "thought_tokens",
-        "generated_tokens",
-    ),
-}
-
-
-def _anthropic_usd(
-    fresh: int, output: int, cache_write: int, cache_read: int, rates: Rates
-) -> float:
-    return (
-        fresh / 1_000_000 * rates.input
-        + cache_write / 1_000_000 * rates.cache_write
-        + cache_read / 1_000_000 * rates.cached_input
-        + output / 1_000_000 * rates.output
-    )
-
-
-@dataclass
-class ArbiterUsage:
-    """What a run actually cost, accumulated across calls, for any provider.
-
-    Without this the dry-run estimate could never be checked against reality:
-    the published verdicts show only the JSON the model returned, and thinking
-    tokens leave no trace in the file. ``cache_read_input_tokens`` is also the
-    only proof that Anthropic's cached prefix is being read rather than
-    silently re-billed. The published shape differs per provider (the Opus file
-    records Anthropic's cache fields, a Gemini file Google's thinking fields),
-    so ``provider`` selects which counters are serialised.
-
-    Gemini's ``generated_tokens`` is what is billed at the output rate. Gemini
-    reports thinking apart from the answer; where it also reports
-    ``total_tokens``, the generated count is everything that is not input, which
-    bills thinking once whether or not the two fields overlap.
-
-    ``unmetered_calls`` counts billed calls whose usage the SDK did not expose;
-    it appears in the metadata only when non-zero, so existing records keep
-    their exact shape.
-    """
-
-    provider: str
-    calls: int = 0
-    input_tokens: int = 0
-    output_tokens: int = 0
-    cache_creation_input_tokens: int = 0
-    cache_read_input_tokens: int = 0
-    cached_input_tokens: int = 0
-    thought_tokens: int = 0
-    generated_tokens: int = 0
-    usd: float = 0.0
-    unmetered_calls: int = 0
-
-    @classmethod
-    def from_metadata(cls, stored: Any, provider: str) -> ArbiterUsage:
-        """Resume the totals a previous run recorded; a run that spends nothing keeps them."""
-        usage = cls(provider=provider)
-        if not isinstance(stored, dict):
-            return usage
-        for name in ("calls", "unmetered_calls", *_TOKEN_FIELDS[provider]):
-            value = stored.get(name, 0)
-            setattr(usage, name, int(value) if isinstance(value, int | float) else 0)
-        usd = stored.get("usd")
-        if isinstance(usd, int | float):
-            usage.usd = float(usd)
-        elif provider == PROVIDER_ANTHROPIC:
-            usage.usd = _anthropic_usd(
-                usage.input_tokens,
-                usage.output_tokens,
-                usage.cache_creation_input_tokens,
-                usage.cache_read_input_tokens,
-                OPUS_5_RATES,
-            )
-        return usage
-
-    def add_anthropic(self, usage: Any, rates: Rates = OPUS_5_RATES) -> None:
-        """Record one Messages API call. ``usage`` is the SDK's object or a dict."""
-        if usage is None:
-            return
-
-        def count(name: str) -> int:
-            value = usage.get(name) if isinstance(usage, dict) else getattr(usage, name, 0)
-            return int(value or 0)
-
-        fresh, output = count("input_tokens"), count("output_tokens")
-        write, read = count("cache_creation_input_tokens"), count("cache_read_input_tokens")
-        self.calls += 1
-        self.input_tokens += fresh
-        self.output_tokens += output
-        self.cache_creation_input_tokens += write
-        self.cache_read_input_tokens += read
-        self.usd += _anthropic_usd(fresh, output, write, read, rates)
-
-    def add_gemini(self, usage: Any, rates: Rates) -> None:
-        """Record one Interactions API call, priced at the rates of the day."""
-        if usage is None:
-            return
-
-        def count(name: str) -> int:
-            return int(getattr(usage, name, 0) or 0)
-
-        total_input = count("total_input_tokens")
-        cached = min(count("total_cached_tokens"), total_input)
-        output = count("total_output_tokens")
-        thought = count("total_thought_tokens")
-        total = count("total_tokens")
-        generated = total - total_input if total > total_input else output + thought
-
-        self.calls += 1
-        self.input_tokens += total_input
-        self.cached_input_tokens += cached
-        self.output_tokens += output
-        self.thought_tokens += thought
-        self.generated_tokens += generated
-        self.usd += (
-            (total_input - cached) / 1_000_000 * rates.input
-            + cached / 1_000_000 * rates.cached_input
-            + generated / 1_000_000 * rates.output
-        )
-
-    def add_unmetered(self) -> None:
-        """A billed call whose token counts the SDK did not expose."""
-        self.unmetered_calls += 1
-
-    def as_metadata(self) -> dict[str, Any]:
-        """Serialisable totals in the provider's published shape, plus per-call averages."""
-        if not self.calls and not self.unmetered_calls:
-            return {}
-        calls = max(self.calls, 1)
-        record: dict[str, Any] = {"calls": self.calls}
-        if self.provider == PROVIDER_ANTHROPIC:
-            record.update(
-                input_tokens=self.input_tokens,
-                output_tokens=self.output_tokens,
-                cache_creation_input_tokens=self.cache_creation_input_tokens,
-                cache_read_input_tokens=self.cache_read_input_tokens,
-                output_tokens_per_call=round(self.output_tokens / calls),
-                input_tokens_per_call=round(self.input_tokens / calls),
-                usd=round(self.usd, 2),
-            )
-        else:
-            record.update(
-                input_tokens=self.input_tokens,
-                cached_input_tokens=self.cached_input_tokens,
-                output_tokens=self.output_tokens,
-                thought_tokens=self.thought_tokens,
-                generated_tokens=self.generated_tokens,
-                usd=round(self.usd, 2),
-                generated_tokens_per_call=round(self.generated_tokens / calls),
-                input_tokens_per_call=round(self.input_tokens / calls),
-            )
-        if self.unmetered_calls:
-            record["unmetered_calls"] = self.unmetered_calls
-        return record
-
-
-# ============================================================================
-# Second judges: panel and comparison with the published arbiter
+# Second judges: the panel each may read
 # ============================================================================
 
 
@@ -471,120 +273,36 @@ def judge_panel(judge: JudgeSpec, contract: SentimentContract = CONTRACT_V2) -> 
     return panel
 
 
-def model_polarities(
-    records: list[dict], article_ids: set[str], contract: SentimentContract = CONTRACT_V2
-) -> dict[str, dict[str, Any]]:
-    """Every generation model's polarity on ``article_ids``, recused or not."""
-    model_ids = list(contract.model_names)
-    ratings: dict[str, dict[str, Any]] = {model_id: {} for model_id in model_ids}
-    for item in records:
-        article_id = str(item.get("o:id"))
-        if article_id not in article_ids:
-            continue
-        for model_id in model_ids:
-            ratings[model_id][article_id] = build_model_sentiment(item, model_id, contract).get(
-                "polarite"
-            )
-    return ratings
-
-
-def format_estimate(
-    value: float | None,
-    interval: Sequence[float] | None,
-    *,
-    percent: bool = False,
-    signed: bool = False,
-) -> str:
-    """A point estimate and its bootstrap interval for the log, ``n/a`` when undefined."""
-    if value is None:
-        return "n/a"
-
-    def show(number: float) -> str:
-        if percent:
-            return f"{100 * number:.1f}%"
-        return f"{number:+.3f}" if signed else f"{number:.3f}"
-
-    if interval is None:
-        return f"{show(value)} [interval n/a]"
-    low, high = interval
-    return f"{show(value)} [{show(low)}, {show(high)}]"
-
-
-def compare_with_published(
-    records: list[dict],
-    evaluations: list[dict],
-    judge: JudgeSpec,
-    published_path: Path,
-    logger: logging.Logger,
-    contract: SentimentContract = CONTRACT_V2,
-) -> dict | None:
-    """Judge agreement and own-developer affinity against the published arbiter.
-
-    Logged, not published: the figures are only as good as the overlap, and the
-    affinity estimate carries the exposure confound `judge_comparison` explains.
-    """
-    if not evaluations or not published_path.exists():
-        return None
-    published = json.loads(published_path.read_text(encoding="utf-8"))
-    first = polarity_verdicts(published.get("evaluations", []))
-    second = polarity_verdicts(evaluations)
-    shared = set(first) & set(second)
-    if not shared:
-        logger.info("No article is judged by both arbiters yet; nothing to compare")
-        return None
-    agreement = judge_agreement(first, second, contract)
-    published_name = contract.arbiter["arbiterModel"]
-    affinity = own_developer_affinity(
-        {
-            published_name: (contract.arbiter_developer, first),
-            judge.model: (judge.developer, second),
-        },
-        model_polarities(records, shared, contract),
-        contract,
-    )
-    intervals = agreement["intervals"]
-    confidence = round(100 * agreement["bootstrap"]["confidence"])
-    logger.info(
-        "Judge agreement on %d shared articles (%d%% article-bootstrap intervals, %d draws):",
-        agreement["articles"],
-        confidence,
-        agreement["bootstrap"]["samples"],
-    )
-    logger.info(
-        "  exact %d of %d: %s",
-        agreement["exact"],
-        agreement["articles"],
-        format_estimate(agreement["exact_rate"], intervals["exact_rate"], percent=True),
-    )
-    logger.info(
-        "  of %d comparable (both on the 1-5 scale): within one step %d, %s; same sign %d, %s",
-        agreement["comparable"],
-        agreement["within_one"],
-        format_estimate(agreement["within_one_rate"], intervals["within_one_rate"], percent=True),
-        agreement["same_sign"],
-        format_estimate(agreement["same_sign_rate"], intervals["same_sign_rate"], percent=True),
-    )
-    logger.info(
-        "  Cohen's kappa %s over all %d; quadratic-weighted kappa %s over the %d comparable",
-        format_estimate(agreement["kappa"], intervals["kappa"]),
-        agreement["articles"],
-        format_estimate(agreement["weighted_kappa"], intervals["weighted_kappa"]),
-        agreement["comparable"],
-    )
-    for name, entry in affinity["affinity"].items():
-        logger.info(
-            "  %s own-developer affinity (%s vs controls %s): %s",
-            name,
-            ", ".join(entry["own_models"]) or "none",
-            ", ".join(affinity["controls"]),
-            format_estimate(
-                entry["difference_in_differences"],
-                entry["intervals"]["difference_in_differences"],
-                signed=True,
-            ),
-        )
-    logger.info(
-        "  Conservative by construction: each judge never read its own developer's "
-        "model, while the other judge did."
-    )
-    return {"agreement": agreement, "affinity": affinity}
+__all__ = [
+    "CACHED_PREFIX_TOKENS",
+    "CACHE_READ_MULTIPLIER",
+    "CACHE_WRITE_MULTIPLIER",
+    "DEFAULT_JUDGE",
+    "ESTIMATE_CHARS_PER_TOKEN",
+    "ESTIMATE_OUTPUT_TOKENS",
+    "GEMINI_4_ARGON",
+    "GPT_6_1_SOL",
+    "GPT_6_ASTRA",
+    "JUDGES",
+    "OPUS_5_RATES",
+    "PAID_PROVIDERS",
+    "PRICES_CHECKED",
+    "PROVIDER_ANTHROPIC",
+    "PROVIDER_GOOGLE",
+    "PROVIDER_OPENAI",
+    "TIER_FLEX",
+    "TIER_STANDARD",
+    "USD_PER_MTOK_INPUT",
+    "USD_PER_MTOK_OUTPUT",
+    "ArbiterUsage",
+    "JudgeSpec",
+    "Rates",
+    "compare_with_published",
+    "estimate_judge_cost",
+    "estimate_opus_cost",
+    "estimate_panel_cost",
+    "format_estimate",
+    "judge_panel",
+    "model_polarities",
+    "prefix_chars",
+]

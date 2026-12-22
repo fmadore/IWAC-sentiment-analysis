@@ -36,29 +36,26 @@
 	import {
 		rankNewspapers,
 		countExcludedNewspapers,
-		isProportionMeasure,
-		MEASURE_SCALES,
-		type RankingMeasure
+		isProportionMeasure
 	} from '#lib/utils/newspaperRanking.js';
 	import DatasetBadge from '../ui/DatasetBadge.svelte';
-	import ChartTypeToggle from './ChartTypeToggle.svelte';
+	import MeasureToggle from './MeasureToggle.svelte';
+	import { fittedScale, measureColor, neutralPoint } from '#lib/utils/measureDisplay.js';
 	import ChartDataTable from '../common/ChartDataTable.svelte';
 	import {
-		polarityColors,
-		subjectivityColors,
-		centralityColors,
 		chartColors,
 		getTooltipConfig,
-		getAxisLineStyle,
 		getAxisLabelStyle,
-		getSplitLineStyle
+		getHorizontalTicks
 	} from '#lib/utils/chartTheme.js';
-	import SmileIcon from '@lucide/svelte/icons/smile';
-	import PenLineIcon from '@lucide/svelte/icons/pen-line';
-	import CrosshairIcon from '@lucide/svelte/icons/crosshair';
-	import PlusIcon from '@lucide/svelte/icons/plus';
-	import MinusIcon from '@lucide/svelte/icons/minus';
-	import ScaleIcon from '@lucide/svelte/icons/scale';
+	import {
+		intervalChartHeight,
+		intervalDotSize,
+		intervalGrid,
+		intervalRowAxis,
+		intervalWhiskers,
+		twinValueAxes
+	} from '#lib/utils/intervalChart.js';
 
 	interface NewspaperRankingChartProps {
 		/** Minimum rated articles for a newspaper to be plotted. */
@@ -71,16 +68,6 @@
 	let containerWidth = $state<number>();
 	let isMobile = $derived(isCompactWidth(containerWidth));
 
-	let measureOptions = $derived([
-		{ value: 'polarity', label: $t.filters.polarity, icon: SmileIcon },
-		{ value: 'subjectivity', label: $t.filters.subjectivity, icon: PenLineIcon },
-		{ value: 'centrality', label: $t.filters.centrality, icon: CrosshairIcon }
-	]);
-	let shareOptions = $derived([
-		{ value: 'positive', label: $t.ranking.positiveShare, icon: PlusIcon },
-		{ value: 'negative', label: $t.ranking.negativeShare, icon: MinusIcon },
-		{ value: 'net', label: $t.ranking.netShare, icon: ScaleIcon }
-	]);
 	let isShare = $derived(isProportionMeasure(viewOptionsState.rankingMeasure));
 	let valueFormat = $derived(
 		isShare ? { format: 'percent' as const, digits: 1 } : { format: 'decimal' as const, digits: 3 }
@@ -98,42 +85,9 @@
 		countExcludedNewspapers(articleState.filtered, viewOptionsState.rankingMeasure, minArticles)
 	);
 
-	/** Colour a point by where its mean sits on the selected measure's own scale. */
-	function pointColor(mean: number): string {
-		const measure = viewOptionsState.rankingMeasure;
-		if (measure === 'positive') return polarityColors['Positif'];
-		if (measure === 'negative') return polarityColors['Négatif'];
-		if (measure === 'net') {
-			if (mean <= -0.5) return polarityColors['Très négatif'];
-			if (mean < -0.1) return polarityColors['Négatif'];
-			if (mean <= 0.1) return polarityColors['Neutre'];
-			if (mean < 0.5) return polarityColors['Positif'];
-			return polarityColors['Très positif'];
-		}
-		if (measure === 'polarity') {
-			if (mean <= -1) return polarityColors['Très négatif'];
-			if (mean < -0.2) return polarityColors['Négatif'];
-			if (mean <= 0.2) return polarityColors['Neutre'];
-			if (mean < 1) return polarityColors['Positif'];
-			return polarityColors['Très positif'];
-		}
-		if (viewOptionsState.rankingMeasure === 'subjectivity') {
-			const step = Math.min(5, Math.max(1, Math.round(mean)));
-			return subjectivityColors[step as 1 | 2 | 3 | 4 | 5];
-		}
-		const step = Math.min(5, Math.max(1, Math.round(mean)));
-		return [
-			centralityColors['Non abordé'],
-			centralityColors['Marginal'],
-			centralityColors['Secondaire'],
-			centralityColors['Central'],
-			centralityColors['Très central']
-		][step - 1];
-	}
-
 	const measureLabel = $derived(
 		{
-			polarity: $t.ranking.netPolarity,
+			polarity: $t.ranking.meanPolarity,
 			subjectivity: $t.ranking.meanSubjectivity,
 			centrality: $t.ranking.meanCentrality,
 			positive: $t.ranking.positiveShare,
@@ -152,12 +106,18 @@
 
 	let options = $derived.by(() => {
 		const currentT = $t;
-		const scale = MEASURE_SCALES[viewOptionsState.rankingMeasure];
-		const names = ranks.map((r) => r.newspaper);
-		const axisLabel = {
-			...getAxisLabelStyle(isMobile),
-			formatter: (value: number) => (isShare ? $pct(value, 0) : String(value))
-		};
+		const scale = fittedScale(
+			viewOptionsState.rankingMeasure,
+			ranks.flatMap((rank) => [rank.low, rank.high])
+		);
+		const rows = ranks.map((rank) => ({
+			label: rank.newspaper,
+			value: rank.mean,
+			low: rank.low,
+			high: rank.high
+		}));
+		const tick = (value: number) => (isShare ? $pct(value, 0) : $num(value));
+		const neutral = neutralPoint(viewOptionsState.rankingMeasure);
 
 		const tooltipConfig = getTooltipConfig(isMobile);
 
@@ -183,116 +143,45 @@
 					);
 				}
 			},
-			grid: {
-				top: isMobile ? 36 : 28,
-				bottom: isMobile ? 40 : 44,
-				left: '2%',
-				right: isMobile ? '8%' : '6%',
-				containLabel: true
-			},
-			// Two identical value axes, top and bottom. The plot runs 30+ rows tall,
-			// so a single bottom axis scrolls out of view exactly when the reader is
-			// looking at the titles they care about.
-			xAxis: [
+			grid: intervalGrid(isMobile),
+			xAxis: twinValueAxes(
 				{
-					type: 'value',
 					min: scale.min,
 					max: scale.max,
-					axisLabel,
-					axisLine: getAxisLineStyle(),
-					splitLine: getSplitLineStyle()
+					...getHorizontalTicks(isMobile),
+					axisLabel: { ...getAxisLabelStyle(isMobile), formatter: tick }
 				},
 				{
-					type: 'value',
-					position: 'top',
-					min: scale.min,
-					max: scale.max,
-					axisLabel,
-					axisLine: getAxisLineStyle(),
-					splitLine: { show: false }
-				}
-			],
-			yAxis: {
-				type: 'category',
-				data: names,
-				axisLabel: {
-					...getAxisLabelStyle(isMobile),
-					interval: 0,
-					fontSize: isMobile ? 8 : 10
-				},
-				axisLine: getAxisLineStyle(),
-				axisTick: { show: false }
-			},
-			series: [
-				{
-					// Whiskers first so the dots sit on top of them.
-					name: currentT.ranking.confidenceInterval,
-					type: 'custom',
-					renderItem: (
-						params: { dataIndex: number },
-						api: {
-							value: (i: number) => number;
-							coord: (p: [number, number]) => [number, number];
-							size: (p: [number, number]) => [number, number];
+					// The word sits over the neutral tick itself: as a label on the
+					// reference line it was printed on top of that number.
+					top: {
+						axisLabel: {
+							...getAxisLabelStyle(isMobile),
+							formatter: (value: number) =>
+								value === neutral ? `${currentT.ranking.neutralLine}\n${tick(value)}` : tick(value)
 						}
-					) => {
-						const rank = ranks[params.dataIndex];
-						if (!rank || rank.high - rank.low === 0) return { type: 'group', children: [] };
-
-						const y = api.coord([0, params.dataIndex])[1];
-						const left = api.coord([rank.low, params.dataIndex])[0];
-						const right = api.coord([rank.high, params.dataIndex])[0];
-						const cap = 4;
-
-						const stroke = { stroke: chartColors.text.faint, lineWidth: 1 };
-						return {
-							type: 'group',
-							children: [
-								{ type: 'line', shape: { x1: left, y1: y, x2: right, y2: y }, style: stroke },
-								{
-									type: 'line',
-									shape: { x1: left, y1: y - cap, x2: left, y2: y + cap },
-									style: stroke
-								},
-								{
-									type: 'line',
-									shape: { x1: right, y1: y - cap, x2: right, y2: y + cap },
-									style: stroke
-								}
-							]
-						};
-					},
-					data: ranks.map((r) => [r.mean, r.newspaper]),
-					silent: true,
-					z: 1
-				},
+					}
+				}
+			),
+			yAxis: intervalRowAxis(rows, isMobile),
+			series: [
+				intervalWhiskers(rows, currentT.ranking.confidenceInterval),
 				{
 					name: measureLabel,
 					type: 'scatter',
-					symbolSize: isMobile ? 8 : 10,
+					symbolSize: intervalDotSize(isMobile),
 					data: ranks.map((r) => ({
 						value: [r.mean, r.newspaper],
-						itemStyle: { color: pointColor(r.mean) }
+						itemStyle: { color: measureColor(viewOptionsState.rankingMeasure, r.mean) }
 					})),
-					// Reference line at the scale's midpoint — the reader needs to know
-					// where "neither favourable nor unfavourable" actually is. A one-sided
-					// share has no such point, so it draws none.
+					// Reference line at the scale's midpoint: the reader needs to know
+					// where "neither favourable nor unfavourable" actually is.
 					markLine: {
 						silent: true,
 						symbol: 'none',
-						lineStyle: { color: chartColors.text.faint, type: 'dashed', width: 1 },
-						label: {
-							show: !isMobile,
-							formatter: currentT.ranking.neutralLine,
-							color: chartColors.text.muted,
-							fontFamily: '"JetBrains Mono", ui-monospace, monospace',
-							fontSize: 10
-						},
-						data:
-							viewOptionsState.rankingMeasure === 'positive' ||
-							viewOptionsState.rankingMeasure === 'negative'
-								? []
-								: [{ xAxis: scale.neutral }]
+						lineStyle: { color: chartColors.text.subtle, type: 'dashed', width: 1 },
+						label: { show: false },
+						data: neutral === null ? [] : [{ xAxis: neutral }]
 					},
 					z: 2
 				}
@@ -300,8 +189,7 @@
 		} as EChartsOption;
 	});
 
-	// Height scales with the number of titles so rows never crush together.
-	let chartHeight = $derived(Math.max(280, ranks.length * (isMobile ? 20 : 24) + 72));
+	let chartHeight = $derived(intervalChartHeight(ranks.length, isMobile));
 </script>
 
 {#if !heading.inCard}
@@ -311,17 +199,10 @@
      still offer the toggle back to one that has some. -->
 <div class="chart-toolbar">
 	<DatasetBadge size="sm" />
-	<ChartTypeToggle
-		options={measureOptions}
+	<MeasureToggle
 		value={viewOptionsState.rankingMeasure}
-		onChange={(value) => (viewOptionsState.rankingMeasure = value as RankingMeasure)}
+		onChange={(value) => (viewOptionsState.rankingMeasure = value)}
 		ariaLabel={$t.ranking.chartTitle}
-	/>
-	<ChartTypeToggle
-		options={shareOptions}
-		value={viewOptionsState.rankingMeasure}
-		onChange={(value) => (viewOptionsState.rankingMeasure = value as RankingMeasure)}
-		ariaLabel={`${$t.ranking.chartTitle} — ${$t.ranking.measureGroup}`}
 	/>
 </div>
 {#if ranks.length > 0}

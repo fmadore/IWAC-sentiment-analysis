@@ -13,6 +13,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
+from dataclasses import asdict
 from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
@@ -38,6 +39,7 @@ from iwac_preprocess.arbiter_judges import (
     format_estimate,
     judge_panel,
 )
+from iwac_preprocess.arbiter_run import panel_fingerprint
 from iwac_preprocess.arbiter_selection import (
     FLIP_NEGATIVE,
     FLIP_POSITIVE,
@@ -264,7 +266,7 @@ def fingerprint_options(model: str) -> dict:
 def test_a_second_judge_fingerprint_never_collides_with_a_published_one():
     (row,) = frame_rows([record(1, PUBLISHED_FLIP)])
     article = {**project_to_panel(row, PANEL, CONTRACT_V2), "OCR": "Texte.", "o:title": "T"}
-    ours = second.build_fingerprint(JUDGE, "rev", "text")(article)
+    ours = panel_fingerprint(CONTRACT_V2, JUDGE.model, "rev", "text")(article)
     assert ours == three_way_cache_fingerprint(article, **fingerprint_options(JUDGE.model))
     assert ours != three_way_cache_fingerprint(article, **fingerprint_options("claude-opus-5"))
 
@@ -274,7 +276,7 @@ def test_the_rows_selected_by_the_frame_do_not_move_the_fingerprint():
     (row,) = frame_rows([record(1, PUBLISHED_FLIP)])
     article = {**project_to_panel(row, PANEL, CONTRACT_V2), "OCR": "Texte."}
     bare = {key: article[key] for key in ("o:id", "o:title", "OCR", "analyses", "spread")}
-    hasher = second.build_fingerprint(JUDGE, "rev", "text")
+    hasher = panel_fingerprint(CONTRACT_V2, JUDGE.model, "rev", "text")
     assert hasher(article) == hasher(bare)
 
 
@@ -405,14 +407,128 @@ def test_a_truncated_interaction_is_a_failure_and_still_billed():
         (interaction(status="failed"), "error"),
         (RuntimeError("network"), "error"),
         (interaction(text="{not json"), "invalid"),
-        (interaction(text=""), "refused"),
+        (interaction(text=""), "invalid"),
+        (interaction(status="requires_continuation", text='{"polarity"'), "truncated"),
     ],
-    ids=["failed", "raised", "invalid-json", "no-text"],
+    ids=["failed", "raised", "invalid-json", "no-text", "cut-off"],
 )
 def test_a_bad_response_is_classified_and_never_retried(response, outcome):
     client = FakeClient(response)
     assert evaluate(client).outcome == outcome
     assert len(client.calls) == 1
+
+
+def blocked(**fields):
+    return SimpleNamespace(**{**vars(interaction(text="")), **fields})
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        blocked(errors=[SimpleNamespace(code="content_blocked", message="Blocked: SAFETY")]),
+        blocked(steps=[SimpleNamespace(error=SimpleNamespace(code=7, message="RECITATION"))]),
+    ],
+    ids=["interaction-error", "step-error"],
+)
+def test_an_empty_answer_is_a_refusal_only_with_a_block_reason(response):
+    assert evaluate(FakeClient(response)).outcome == second.OUTCOME_REFUSED
+    unexplained = blocked(errors=[SimpleNamespace(code="internal", message="try again")])
+    assert evaluate(FakeClient(unexplained)).outcome == second.OUTCOME_INVALID
+
+
+@pytest.mark.parametrize(
+    ("response", "unmetered"),
+    [
+        (SimpleNamespace(status="completed", output_text=valid_json(), usage=None), 1),
+        (SimpleNamespace(status="incomplete", output_text=None, usage=None), 1),
+        (SimpleNamespace(status="completed", output_text="", usage=SimpleNamespace()), 1),
+        (SimpleNamespace(status="failed", output_text=None, usage=None), 0),
+        (RuntimeError("network"), 0),
+    ],
+    ids=["verdict", "truncated", "zero-counts", "failed", "raised"],
+)
+def test_a_billed_answer_without_usage_is_counted_as_unmetered(response, unmetered):
+    spent = ArbiterUsage(PROVIDER_GOOGLE)
+    evaluate(FakeClient(response), usage=spent)
+    assert (spent.calls, spent.unmetered_calls) == (0, unmetered)
+
+
+# -- the real SDK over a mock transport ---------------------------------------
+
+
+def sdk_reply(status: str, text: str | None, **extra) -> dict:
+    content = [{"type": "text", "text": text}] if text else []
+    return {
+        "id": "interaction-1",
+        "object": "interaction",
+        "model": "gemini-4-argon",
+        "status": status,
+        "steps": [{"type": "model_output", "content": content}],
+        "usage": {
+            "total_input_tokens": 7000,
+            "total_output_tokens": 900,
+            "total_thought_tokens": 700,
+            "total_tokens": 8600,
+        },
+        **extra,
+    }
+
+
+def sdk_client(replies: list[dict], sent: list[dict]):
+    """google-genai itself, answering from ``replies`` without a socket."""
+    import httpx2
+    from google import genai
+    from google.genai import types
+
+    answers = iter(replies)
+
+    def handler(request):
+        sent.append(json.loads(request.content))
+        return httpx2.Response(200, json=next(answers))
+
+    transport = httpx2.Client(transport=httpx2.MockTransport(handler))
+    return genai.Client(api_key="k", http_options=types.HttpOptions(httpx_client=transport))
+
+
+@pytest.mark.filterwarnings("ignore")  # the SDK warns once about the cut-off answer
+def test_the_real_sdk_sends_one_request_for_a_cut_off_answer():
+    """By default the SDK would resume it: more paid requests behind one call."""
+    sent: list[dict] = []
+    replies = [
+        sdk_reply("requires_continuation", '{"polarity"', continuation_token="t1"),
+        sdk_reply("completed", valid_json()),
+    ]
+    spent = ArbiterUsage(PROVIDER_GOOGLE)
+    result = evaluate(sdk_client(replies, sent), usage=spent)
+    assert result.outcome == second.OUTCOME_TRUNCATED
+    assert len(sent) == 1
+    assert (spent.calls, spent.input_tokens, spent.generated_tokens) == (1, 7000, 1600)
+
+
+def test_the_real_sdk_returns_a_verdict_and_keeps_the_client_flag_off_the_wire():
+    sent: list[dict] = []
+    spent = ArbiterUsage(PROVIDER_GOOGLE)
+    client = sdk_client([sdk_reply("completed", valid_json())], sent)
+    assert evaluate(client, usage=spent).outcome == second.OUTCOME_OK
+    (body,) = sent
+    assert body["store"] is False
+    assert "automatic_continuation" not in json.dumps(body)
+    assert spent.calls == 1
+
+
+def test_the_real_sdk_reports_an_empty_completed_answer_as_invalid():
+    client = sdk_client([sdk_reply("completed", None)], [])
+    assert evaluate(client).outcome == second.OUTCOME_INVALID
+
+
+def test_an_interrupted_continuation_still_records_what_it_cost():
+    from google.genai.errors import ContinuationInterruptedError
+
+    error = ContinuationInterruptedError.__new__(ContinuationInterruptedError)
+    error.partial_interaction = interaction(status="requires_continuation")
+    spent = ArbiterUsage(PROVIDER_GOOGLE)
+    assert evaluate(FakeClient(error), usage=spent).outcome == second.OUTCOME_ERROR
+    assert spent.calls == 1 and spent.usd > 0
 
 
 def test_an_article_without_text_is_never_sent():
@@ -712,6 +828,14 @@ def test_systematic_truncation_trips_the_failure_breaker(stub_pipeline, monkeypa
     assert output_of(stub_pipeline)["metadata"]["usage"]["calls"] == 2
 
 
+def test_systematically_empty_answers_trip_the_failure_breaker(stub_pipeline, monkeypatch):
+    """They used to count as refusals: every article billed, and an exit of 0."""
+    client = FakeClient(interaction(text=""))
+    monkeypatch.setitem(second.CLIENT_FACTORIES, "google", lambda api_key: client)
+    assert second.main(["--frame", "full", "--yes", "--max-consecutive-failures", "2"]) == 1
+    assert len(client.calls) == 2
+
+
 def test_a_rerun_after_failures_alone_resumes_their_revisions(stub_pipeline, monkeypatch, caplog):
     """The second judge plans revisions through the shared helper (#248): a
     durable cache holding only billed truncations keeps its revisions after
@@ -815,6 +939,11 @@ def test_the_comparison_runs_against_the_published_arbiter(stub_pipeline, monkey
 # ---------------------------------------------------------------------------
 
 
+def published_verdict(article_id: str) -> dict:
+    response = arbiter_schema.ArbiterResponseV2.model_validate_json(valid_json())
+    return asdict(arbiter_schema.convert_response(response, article_id))
+
+
 def envelope(**metadata_overrides) -> dict:
     metadata = {
         "arbiter_developer": "google",
@@ -828,7 +957,13 @@ def envelope(**metadata_overrides) -> dict:
     }
     return {
         "metadata": {**metadata, **metadata_overrides},
-        "evaluations": [{"article_id": "2", "cache_fingerprint": "f"}],
+        "evaluations": [
+            {
+                "article_id": "2",
+                "cache_fingerprint": "f" * 64,
+                "arbiter": published_verdict("2"),
+            }
+        ],
     }
 
 
@@ -860,6 +995,13 @@ def test_the_validator_accepts_a_well_formed_second_judge():
 def test_the_validator_rejects_a_judge_that_could_have_read_its_own_model(overrides, message):
     with pytest.raises(ContractError, match=message):
         validate_second_judge_envelope(CONTRACT_V2, envelope(**overrides))
+
+
+def test_the_validator_holds_a_second_judge_to_the_published_verdict_shape():
+    payload = envelope()
+    payload["evaluations"][0]["arbiter"]["polarity"]["score"] = "Positive"
+    with pytest.raises(ContractError, match="off the contract's scale"):
+        validate_second_judge_envelope(CONTRACT_V2, payload)
 
 
 def stub_sentiments() -> tuple[dict, set[str]]:
@@ -902,7 +1044,11 @@ def test_the_validator_recomputes_the_frame_over_the_whole_generation(stub_pipel
     payload = judged_file(stub_pipeline, monkeypatch)
     sentiments, base_ids = stub_sentiments()
     assert "1" in {row["article_id"] for row in payload["evaluations"]}
-    payload["evaluations"].append({**payload["evaluations"][0], "article_id": "4"})
+    row = payload["evaluations"][0]
+    verdict = {**row["arbiter"], "article_id": "4"}
+    payload["evaluations"].append(
+        {**row, "article_id": "4", "arbiter": verdict, "cache_fingerprint": "4" * 64}
+    )
     payload["metadata"]["successful_evaluations"] += 1
     rewrite(stub_pipeline, payload)
     with pytest.raises(ContractError, match="stale/non-eligible"):
@@ -1003,3 +1149,45 @@ def test_a_recused_frame_may_not_publish_a_flip_the_published_panel_sees(
     rewrite(stub_pipeline, payload)
     with pytest.raises(ContractError, match="'recused' frame"):
         validate_second_judges(CONTRACT_V2, base_ids, sentiments, stub_pipeline)
+
+
+# --- The frame a run resumes -----------------------------------------------
+
+
+def frame_args(*flags: str):
+    return second.parse_args(["--yes", *flags])
+
+
+def recorded_file(path, frame):
+    path.write_text(
+        json.dumps(
+            {
+                "metadata": {"selection": {"frame": frame}},
+                "evaluations": [{"article_id": "1", "cache_fingerprint": "f"}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_the_frame_is_resumed_from_the_published_file(tmp_path):
+    published = recorded_file(tmp_path / "published.json", "recused")
+    cache = tmp_path / "cache.json"
+    assert second.plan_frame(frame_args(), published, cache) == "recused"
+    assert second.plan_frame(frame_args("--frame", "recused"), published, cache) == "recused"
+
+
+def test_without_a_file_to_resume_the_frame_is_the_flag_or_the_default(tmp_path):
+    missing = (tmp_path / "published.json", tmp_path / "cache.json")
+    assert second.plan_frame(frame_args(), *missing) == second.DEFAULT_FRAME
+    assert second.plan_frame(frame_args("--frame", "recused"), *missing) == "recused"
+
+
+def test_another_frame_is_refused_unless_it_is_asked_for(tmp_path):
+    published = recorded_file(tmp_path / "published.json", "recused")
+    cache = tmp_path / "cache.json"
+    with pytest.raises(second.ArbiterRunError, match="--allow-selection-change"):
+        second.plan_frame(frame_args("--frame", "full"), published, cache)
+    for extra in ("--dry-run", "--allow-selection-change"):
+        assert second.plan_frame(frame_args("--frame", "full", extra), published, cache) == "full"

@@ -3,8 +3,9 @@
 
   An accessible boolean switch (role="switch" + aria-checked) with a visible
   :focus-visible ring. The active track color is themable via the
-  --toggle-active-bg / --toggle-active-bg-hover CSS custom properties,
-  defaulting to the comparison palette.
+  --toggle-active-bg / --toggle-active-bg-hover CSS custom properties, set on
+  the component or any ancestor; they default to the comparison palette
+  (styles/tokens.css).
 
   Usage:
   <ToggleSwitch
@@ -51,10 +52,6 @@
 
 <style>
 	.toggle-switch {
-		/* Component API — override on any ancestor to retint the active track. */
-		--toggle-active-bg: var(--sentiment-comparison);
-		--toggle-active-bg-hover: var(--sentiment-comparison-light);
-
 		position: relative;
 		width: var(--size-control-lg);
 		height: 22px;

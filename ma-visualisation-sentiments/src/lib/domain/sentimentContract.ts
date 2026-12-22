@@ -310,20 +310,6 @@ export const ARBITER_DEVELOPER = contractV2.arbiter.developer as DeveloperId;
 export const ARBITER_RECUSED_IDS = Object.freeze([...recusedFor(ARBITER_DEVELOPER)]);
 export const ARBITER_PANEL_IDS = Object.freeze([...arbiterPanelFor(ARBITER_DEVELOPER)]);
 
-/** Whether the panel arbiter never saw this model's analyses. */
-export function isArbiterRecused(id: DatasetId): boolean {
-	return (ARBITER_RECUSED_IDS as readonly DatasetId[]).includes(id);
-}
-
-/** The exact model that produced an analysis, for methodology and citations. */
-export function analysisModelName(id: DatasetId): string {
-	const models = SENTIMENT_CONTRACTS[generationOf(id)].models as Record<
-		string,
-		{ analysisModel: string }
-	>;
-	return models[id]?.analysisModel ?? id;
-}
-
 // --- Import-time invariants --------------------------------------------------
 // The hand-authored literal tuples give TypeScript exhaustive unions; the JSON
 // gives Python and runtime code one shared source. These checks fail the build

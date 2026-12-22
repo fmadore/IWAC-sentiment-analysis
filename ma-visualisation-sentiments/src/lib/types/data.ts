@@ -68,6 +68,7 @@ export const VIEW_IDS = [
 	'seasonality',
 	'heatmap',
 	'ranking',
+	'subjects',
 	'map',
 	'table',
 	'comparison',
@@ -114,6 +115,7 @@ export const VIEW_META: Record<ViewId, ViewMeta> = {
 	seasonality: { hasFilterRail: true, group: 'corpus' },
 	heatmap: { hasFilterRail: true, group: 'model' },
 	ranking: { hasFilterRail: true, group: 'model' },
+	subjects: { hasFilterRail: true, group: 'model' },
 	map: { hasFilterRail: true, group: 'corpus' },
 	table: { hasFilterRail: true, group: 'corpus' },
 	comparison: { hasFilterRail: false, group: 'panel' },
@@ -161,6 +163,17 @@ export interface PlacesPayload {
 	places: Place[];
 	/** Article `o:id` (as string) → ids of the places it tags. */
 	articles: Record<string, number[]>;
+}
+
+/**
+ * The keyword payload: two vocabularies, most frequent term first, and per
+ * article the indexes of its subjects and of its places. An article with
+ * neither has no entry. See `data-preprocess/keywords-export.py`.
+ */
+export interface KeywordsPayload {
+	subjects: string[];
+	spatial: string[];
+	articles: Record<string, [subjects: number[], spatial: number[]]>;
 }
 
 // New types for multi-dataset support

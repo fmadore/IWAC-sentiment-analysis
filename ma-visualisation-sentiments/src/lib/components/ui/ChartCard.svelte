@@ -19,6 +19,8 @@
 		header?: Snippet;
 		/** Additional CSS classes */
 		class?: string;
+		/** Makes the card a target `SectionJumps` can move to. */
+		id?: string;
 	}
 
 	let {
@@ -27,7 +29,8 @@
 		variant = 'default',
 		children,
 		header,
-		class: className = ''
+		class: className = '',
+		id
 	}: ChartCardProps = $props();
 
 	// A chart inside the card can claim its header (see chartCardHeading.svelte.ts):
@@ -37,7 +40,7 @@
 	const headingSubtitle = $derived(title ? subtitle : headingSlot.content?.subtitle);
 </script>
 
-<div class="chart-card {className}" data-variant={variant}>
+<div class="chart-card {className}" data-variant={variant} {id}>
 	{#if headingTitle || header}
 		<div class="chart-card-header">
 			{#if header}
@@ -74,6 +77,10 @@
 		box-shadow: var(--elevation-card);
 		overflow: hidden;
 		transition: border-color var(--timing-fast) var(--easing-default);
+	}
+
+	.chart-card[id] {
+		scroll-margin-top: var(--section-jump-offset);
 	}
 
 	.chart-card:hover {

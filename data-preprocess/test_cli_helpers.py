@@ -9,7 +9,9 @@ import random
 import sys
 from pathlib import Path
 
+import pandas as pd
 import pytest
+from iwac_preprocess import CONTRACT_V1, get_article_text
 from validate_generated_data import ContractError
 
 
@@ -145,3 +147,39 @@ def test_differences_prefer_the_private_mirrors_text(differences, monkeypatch):
         records, "chatgpt", "gemini", random.Random(0)
     )
     assert [row["article_text"] for row in rows] == ["", "public text"]
+
+
+def test_differences_count_a_null_ocr_as_empty(differences, monkeypatch, tmp_path, caplog):
+    """pandas reads a masked OCR cell as a truthy nan: it was exported and never counted."""
+    contract = CONTRACT_V1
+    columns: dict[str, list] = {
+        "o:id": [1, 2],
+        "title": ["Un", "Deux"],
+        "country": ["Togo", "Togo"],
+        "newspaper": ["Journal", "Journal"],
+        "pub_date": ["2000-01-01", "2000-01-01"],
+        "OCR": [None, "Texte public."],
+    }
+    for model_id, polarity in (("chatgpt", "Très positif"), ("gemini", "Négatif")):
+        for suffix in contract.field_suffixes:
+            columns[contract.sentiment_column(model_id, suffix)] = ["Une justification."] * 2
+        columns[contract.sentiment_column(model_id, "polarite")] = [polarity] * 2
+        columns[contract.sentiment_column(model_id, "subjectivite_score")] = [3, 3]
+        columns[contract.sentiment_column(model_id, "centralite_islam_musulmans")] = ["Central"] * 2
+    pd.DataFrame(columns).to_parquet(tmp_path / "articles.parquet")
+    records = pd.read_parquet(tmp_path / "articles.parquet").to_dict("records")
+    assert [get_article_text(record) for record in records] == ["", "Texte public."]
+
+    rows, _ = differences.extract_significant_differences(
+        records, "chatgpt", "gemini", random.Random(0)
+    )
+    assert [row["article_text"] for row in rows] == ["", "Texte public."]
+
+    # The export directory is resolved from the script's own path.
+    monkeypatch.setattr(differences, "__file__", str(tmp_path / "scripts" / "export.py"))
+    monkeypatch.setattr(differences.logger, "propagate", True)
+    with caplog.at_level("WARNING"):
+        differences.export_pair(records, "chatgpt-gemini", random.Random(0), 0)
+        differences.export_pair(records, "chatgpt-gemini", random.Random(0), 0, {})
+    assert "1 of 2 exported articles have no text (set HF_TOKEN" in caplog.text
+    assert "1 of 2 exported articles have no text in the public projection or the" in caplog.text

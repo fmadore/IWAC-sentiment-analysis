@@ -14,11 +14,12 @@ complete snapshots, including removed filters and closed details.
 | Single-model views                               | `dataset`, `countries`, `journals`, `polarities`, `subjectivities`, `centralities`                                                                                                                      |
 | Distributions                                    | `polarityChart`, `subjectivityChart`, `centralityChart` (bar/pie); `polarityGrouping`, `subjectivityGrouping`, `centralityGrouping` (global/journal)                                                    |
 | Trends                                           | `polarityTrend`, `subjectivityTrend` (count/share); `historyMeasure`, `historyPeriod`, `historyFacet`, `historyCohort`, `historyMinCount`, `historyPage`, `historyPanel` (none/majority/any)            |
-| Correlation                                      | Model and shared facets; no additional view controls                                                                                                                                                    |
+| Correlation                                      | `correlationChart` (bar/heatmap), model and shared facets                                                                                                                                               |
 | Centrality heatmap                               | Model and shared facets; `heatmapMinCount` (minimum rated articles per cell)                                                                                                                            |
 | Volume                                           | `volumeChart` (area/line); `newspaperPeriod`, `newspaperOrder`, `newspaperPage`                                                                                                                         |
-| Hijri seasonality                                | `seasonalityChart` (polar/bar)                                                                                                                                                                          |
+| Hijri seasonality                                | `seasonalityChart` (polar/bar); `seasonalityMeasure` (centrality/polarity, the mean the bar layout draws)                                                                                               |
 | Newspaper ranking                                | `rankingMeasure`: means (`polarity`, `subjectivity`, `centrality`) or shares (`positive`, `negative`, `net`)                                                                                            |
+| Sentiment by subject                             | `subjectMeasure` (the ranking measures), `subjectOrder` (mean/spread/count), `subjectRows` (30/all), `subjectMinCount` (minimum rated articles) and shared facets                                       |
 | Map                                              | `mapDimension`, `placeId`, `mapCamera` (longitude,latitude,zoom) and shared facets                                                                                                                      |
 | Article table                                    | `tableSort`, `tableOrder`, `tablePage`, `tableSize`, `tableSearch` (title search, at most 200 characters), `articleId`                                                                                  |
 | Comparison                                       | `pair`, `compare=true`, country/newspaper facets, `dimensions`, `excludeNA`, `diffMin`, `diffMax`, `breakdown`, `arbiterSummary`                                                                        |
@@ -34,8 +35,8 @@ complete snapshots, including removed filters and closed details.
 
 Only applicable controls and non-default view options are emitted. Country and
 newspaper facets scope agreement/comparison; sentiment-label facets do not.
-The cross-model historical charts and newspaper timeline also use only country
-and newspaper facets, while their neighbouring single-model charts retain the
+The cross-model historical charts, the newspaper timeline and the matrix of
+newspaper ranks by model also use only country and newspaper facets, while their neighbouring single-model charts retain the
 sentiment filters. Neither arbiter view uses the ordinary corpus facets. The panel arbiter has no
 arbitrary model pair. A single-model picker is shown only for single-model views.
 

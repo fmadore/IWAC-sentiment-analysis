@@ -23,16 +23,30 @@ ignore = ["E501"] # Prompt text and URLs are intentionally kept intact.
 [tool.ruff.format]
 quote-style = "double"
 
-# Basic, non-strict type checking of the importable core: `python -m mypy` from
-# the repository root. mypy rather than pyright because it is a pure pip
-# dependency and the hyphenated CLI scripts (not importable modules) are left
-# out either way; their logic lives in the package.
+# Basic, non-strict type checking: `python -m mypy` from the repository root.
+# mypy rather than pyright because it is a pure pip dependency. The hyphenated
+# CLI scripts are not importable modules but are checked as files; list a new
+# one here. The one omission is `arbiter-evaluation.py`, the frozen v1 arbiter:
+# it has two known errors and is not edited.
 [tool.mypy]
 python_version = "3.12"
 files = [
     "data-preprocess/iwac_preprocess",
     "data-preprocess/validate_generated_data.py",
     "data-preprocess/shared.py",
+    "data-preprocess/arbiter-evaluation-v2.py",
+    "data-preprocess/arbiter-evaluation-v2-second-judge.py",
+    "data-preprocess/arbiter-position-check.py",
+    "data-preprocess/arbiter-verify-fingerprints.py",
+    "data-preprocess/basemap-export.py",
+    "data-preprocess/data-fetch.py",
+    "data-preprocess/extreme-analysis.py",
+    "data-preprocess/keywords-export.py",
+    "data-preprocess/places-export.py",
+    "data-preprocess/refresh-all.py",
+    "data-preprocess/significant-differences-export.py",
+    "scripts/oklch-to-hex.py",
+    "scripts/social-preview.py",
 ]
 mypy_path = "data-preprocess"
 ignore_missing_imports = true

@@ -84,10 +84,10 @@
 		"@lucide/svelte": "^1.82.0",
 		"echarts": "^6.1.0",
 		"esm-env": "^1.2.2",
-		"maplibre-gl": "^6.20.0",
+		"maplibre-gl": "^6.23.1",
 		"openseadragon": "^6.1.1",
 		"svelte-echarts": "^1.0.0",
-		"svelte-maplibre-gl": "^2.2.1"
+		"svelte-maplibre-gl": "^2.4.1"
 	},
 	"imports": {
 		"#lib/*": "./src/lib/*"

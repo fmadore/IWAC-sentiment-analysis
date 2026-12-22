@@ -14,7 +14,6 @@ from types import SimpleNamespace
 
 import pytest
 from iwac_preprocess import CONTRACT_V2, arbiter_run, source
-from iwac_preprocess.arbiter_judges import PROVIDER_ANTHROPIC, ArbiterUsage
 from iwac_preprocess.arbiter_lifecycle import CACHE_FILENAME, CacheUnreadableError
 from iwac_preprocess.arbiter_prompt import BLIND_LABELS, display_order
 from iwac_preprocess.arbiter_run import (
@@ -27,20 +26,33 @@ from iwac_preprocess.arbiter_run import (
     EvaluationResult,
     PanelRun,
     RevisionError,
+    panel_metadata,
     plan_revisions,
+    plan_selection,
     recorded_revisions,
     require_revision,
 )
 from iwac_preprocess.arbiter_schema import convert_response
 from iwac_preprocess.arbiter_selection import (
+    DEFAULT_RULE,
+    DIMENSIONS,
     TextJoinError,
     ThresholdError,
     check_text_coverage,
     resolve_threshold,
 )
+from iwac_preprocess.arbiter_usage import PROVIDER_ANTHROPIC, ArbiterUsage
+from test_arbiter_evaluation_v2 import arbiter as opus
 from test_arbiter_evaluation_v2 import valid_response
 
 PANEL = list(CONTRACT_V2.arbiter_model_ids)
+PUBLISHED = (
+    Path(__file__).resolve().parents[1]
+    / "ma-visualisation-sentiments"
+    / "static"
+    / "data"
+    / "iwac_arbiter_evaluations_v2.json"
+)
 
 # ---------------------------------------------------------------------------
 # Revisions
@@ -115,17 +127,92 @@ def test_a_paid_run_refuses_an_unknown_revision(value):
 
 
 def test_the_published_file_records_revisions_a_resume_can_read():
-    published = (
-        Path(__file__).resolve().parents[1]
-        / "ma-visualisation-sentiments"
-        / "static"
-        / "data"
-        / "iwac_arbiter_evaluations_v2.json"
-    )
-    (scores, text), where = recorded_revisions(published)
-    assert where == published
+    (scores, text), where = recorded_revisions(PUBLISHED)
+    assert where == PUBLISHED
     assert scores == "943f303b91ba9eb0adbf52126432e6316ddc0ef9"
     assert text == "5d67ae620b2368fb010f397ad9ac492cf484d8e0"
+
+
+def test_the_shared_envelope_rebuilds_the_published_metadata_byte_for_byte():
+    """Key order included: a reordered envelope would rewrite the published file."""
+    published = json.loads(PUBLISHED.read_text(encoding="utf-8"))["metadata"]
+    source_revision = published["source"]["scores"]["revision"]
+    text_revision = published["source"]["text"]["revision"]
+    rebuilt = panel_metadata(
+        CONTRACT_V2,
+        arbiter_model=published["arbiter_model"],
+        panel=PANEL,
+        permutation=published["blind_permutation"],
+        note=opus.NOTE,
+        selection=published["selection"],
+        counts={
+            "total": published["total_articles"],
+            "successful": published["successful_evaluations"],
+            "failed": published["failed_evaluations"],
+            "refused": published["refused_evaluations"],
+            "missing_text": published["articles_without_text"],
+        },
+        source_revision=source_revision,
+        text_revision=text_revision,
+        effort=published["effort"],
+        prompt_version=published["prompt_version"],
+        usage=ArbiterUsage.from_metadata(published["usage"], PROVIDER_ANTHROPIC),
+    )
+    rebuilt = {"generated": published["generated"], **rebuilt}
+    if "sdk_versions" in published:
+        rebuilt["sdk_versions"] = published["sdk_versions"]
+    assert json.dumps(rebuilt, ensure_ascii=False) == json.dumps(published, ensure_ascii=False)
+
+
+# ---------------------------------------------------------------------------
+# Selection planning
+# ---------------------------------------------------------------------------
+
+
+def selection_file(path: Path, **selection) -> Path:
+    path.write_text(
+        json.dumps(
+            {
+                "metadata": {"selection": selection},
+                "evaluations": [{"article_id": "1", "cache_fingerprint": "f"}],
+            }
+        )
+    )
+    return path
+
+
+def plan(published: Path, tmp_path: Path, **flags):
+    options = {"rule": None, "dimensions": None, "threshold": None, **flags}
+    return plan_selection(
+        published=published, cache=tmp_path / "cache.json", contract=CONTRACT_V2, **options
+    )
+
+
+def test_with_nothing_published_the_documented_default_holds(tmp_path):
+    chosen = plan(tmp_path / "absent.json", tmp_path)
+    assert (chosen.rule, chosen.dimensions) == (DEFAULT_RULE, DIMENSIONS)
+    assert chosen.threshold == CONTRACT_V2.significant_spread_threshold
+
+
+def test_the_published_run_resumes_as_the_valence_run(tmp_path):
+    chosen = plan(PUBLISHED, tmp_path)
+    assert (chosen.rule, chosen.dimensions, chosen.threshold) == ("valence", DIMENSIONS, 3)
+
+
+def test_changing_the_rule_drops_the_settings_that_narrowed_the_old_one(tmp_path):
+    path = selection_file(
+        tmp_path / "out.json", arbiter_rule="spread", dimensions=["polarity"], threshold=4
+    )
+    resumed = plan(path, tmp_path)
+    assert (resumed.rule, resumed.dimensions, resumed.threshold) == ("spread", ("polarity",), 4)
+    changed = plan(path, tmp_path, rule=DEFAULT_RULE, dry_run=True)
+    assert (changed.rule, changed.dimensions, changed.threshold) == (DEFAULT_RULE, DIMENSIONS, 3)
+
+
+def test_an_unknown_recorded_rule_is_an_error_and_an_absent_one_the_default(tmp_path):
+    with pytest.raises(arbiter_run.ArbiterRunError, match="cannot be resumed"):
+        plan(selection_file(tmp_path / "odd.json", arbiter_rule="coin-flip"), tmp_path)
+    assert plan(selection_file(tmp_path / "old.json"), tmp_path).rule == DEFAULT_RULE
 
 
 # ---------------------------------------------------------------------------
@@ -146,7 +233,6 @@ def open_run(tmp_path: Path, selected: list[dict], **overrides) -> tuple[PanelRu
             json.dumps({"metadata": metadata, "evaluations": rows}), encoding="utf-8"
         )
 
-    holder: dict = {}
     options = {
         "cache_path": tmp_path / "staging" / CACHE_FILENAME,
         "output_path": tmp_path / "out.json",
@@ -157,9 +243,9 @@ def open_run(tmp_path: Path, selected: list[dict], **overrides) -> tuple[PanelRu
         "prompt_version": "v2.3.0",
         "source": {"scores": "s", "text": "t"},
         "save_results": save,
-        "build_metadata": lambda counts, usage: {
+        "build_metadata": lambda permutation, counts, usage: {
             "effort": "medium",
-            "blind_permutation": holder["run"].permutation,
+            "blind_permutation": permutation,
             "prompt_version": "v2.3.0",
             "source": {"scores": {"revision": "s"}, "text": {"revision": "t"}},
             "successful_evaluations": counts["successful"],
@@ -171,9 +257,7 @@ def open_run(tmp_path: Path, selected: list[dict], **overrides) -> tuple[PanelRu
         "logger": arbiter_run.logging.getLogger("test-runner"),
         **overrides,
     }
-    run = PanelRun.open(**options)
-    holder["run"] = run
-    return run, saved
+    return PanelRun.open(**options), saved
 
 
 def row(article, analysis, key):
@@ -395,6 +479,44 @@ def test_the_failure_flag_is_threaded_through_finish(tmp_path):
     )
     assert code == arbiter_run.EXIT_INCOMPLETE
     assert sent == [1]
+
+
+def test_the_spend_cap_stops_before_the_next_call(tmp_path, caplog):
+    run, _ = open_run(tmp_path, articles(1, 2, 3, 4))
+    run.usage.usd = 500.0  # what earlier runs spent does not count
+
+    def evaluate(article):
+        run.usage.usd += 0.4
+        return ok(article)
+
+    code = run.evaluate_remaining(evaluate, row, desc="t", max_usd=0.8)
+    assert code == arbiter_run.EXIT_INCOMPLETE
+    assert len(run.evaluations) == 2
+    assert "2 article(s) not evaluated" in caplog.text
+    assert len(json.loads((tmp_path / "staging" / CACHE_FILENAME).read_text())["evaluations"]) == 2
+
+
+def test_reaching_the_cap_on_the_last_article_is_a_complete_run(tmp_path):
+    run, _ = open_run(tmp_path, articles(1, 2))
+
+    def evaluate(article):
+        run.usage.usd += 0.4
+        return ok(article)
+
+    assert run.evaluate_remaining(evaluate, row, desc="t", max_usd=0.8) == 0
+
+
+def test_unmetered_calls_count_towards_the_cap_at_the_estimate(tmp_path, caplog):
+    run, _ = open_run(tmp_path, articles(1, 2, 3))
+
+    def evaluate(article):
+        run.usage.add_unmetered()
+        return ok(article)
+
+    code = run.evaluate_remaining(evaluate, row, desc="t", max_usd=1.0, estimated_call_usd=0.5)
+    assert code == 1
+    assert len(run.evaluations) == 2
+    assert "2 unmetered call(s) counted at the estimate" in caplog.text
 
 
 def test_a_refusal_is_remembered_and_counted_apart(tmp_path):
@@ -697,14 +819,7 @@ def test_two_presentation_orders_are_pinned_literally():
 
 
 def test_the_explicit_shuffle_is_the_one_cpython_performed():
-    published = (
-        Path(__file__).resolve().parents[1]
-        / "ma-visualisation-sentiments"
-        / "static"
-        / "data"
-        / "iwac_arbiter_evaluations_v2.json"
-    )
-    ids = [row["article_id"] for row in json.loads(published.read_text("utf-8"))["evaluations"]]
+    ids = [row["article_id"] for row in json.loads(PUBLISHED.read_text("utf-8"))["evaluations"]]
     for article_id in ids:
         expected = list(BLIND_LABELS)
         random.Random(str(article_id)).shuffle(expected)

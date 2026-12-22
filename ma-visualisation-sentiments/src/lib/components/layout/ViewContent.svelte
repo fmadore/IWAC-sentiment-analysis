@@ -2,7 +2,7 @@
   ViewContent Component
   
   Encapsulates the main content area that switches between different views
-  (charts, trends, correlation, volume, heatmap, table, comparison, extremes).
+  (the list is `VIEWS` in types/data.ts).
   
   This component receives the active view and renders the appropriate content,
   keeping the main page cleaner and more focused on orchestration.
@@ -19,7 +19,7 @@
 <script lang="ts">
 	import ViewLoadError from '../common/ViewLoadError.svelte';
 	import type { Article, ViewId } from '#lib/types/data.js';
-	import { num } from '#lib/i18n/utils.js';
+	import { articleCount, num } from '#lib/i18n/utils.js';
 	import type { ExtremeCategory, KeywordType } from '#lib/types/extremeAnalysis.js';
 	import { t, currentLanguage } from '#lib/i18n/index.js';
 	import { datasetState, articleState } from '#lib/stores/index.js';
@@ -34,7 +34,7 @@
 	/**
 	 * The map is the one view with a heavyweight dependency: MapLibre GL is
 	 * ~250 kB gzipped, more than the entire rest of the vendor bundle put
-	 * together. Importing it statically would make all twelve other views pay
+	 * together. Importing it statically would make every other view pay
 	 * for it, so it is pulled in on first visit to `?view=map` and the promise
 	 * memoized so switching away and back doesn't re-suspend.
 	 */
@@ -167,10 +167,10 @@
 		const parts: string[] = [];
 		parts.push(`${$t.viewMeta.model} · ${modelLabel}`);
 		if (filteredCount === totalCount) {
-			parts.push(`${$t.viewMeta.sample} · ${formatNum(totalCount)} ${$t.common.articles}`);
+			parts.push(`${$t.viewMeta.sample} · ${$articleCount(totalCount)}`);
 		} else {
 			parts.push(
-				`${$t.viewMeta.sample} · ${formatNum(filteredCount)} ${$t.common.of} ${formatNum(totalCount)} ${$t.common.articles}`
+				`${$t.viewMeta.sample} · ${formatNum(filteredCount)} ${$t.common.of} ${$articleCount(totalCount)}`
 			);
 		}
 		if (ratedCount < filteredCount) {
@@ -223,6 +223,10 @@
 		ranking: {
 			title: $t.ranking.title,
 			lede: $t.ranking.subtitle
+		},
+		subjects: {
+			title: $t.subjects.title,
+			lede: $t.subjects.subtitle
 		},
 		map: {
 			title: $t.map.title,
@@ -317,6 +321,13 @@
 		{@render header('ranking')}
 		{#await chartViews()}<LoadingState />{:then module}
 			{@const ChartViews = module.default}<ChartViews view="ranking" />
+		{:catch}<ViewLoadError />{/await}
+	</div>
+{:else if activeView === 'subjects'}
+	<div class="view mb-6">
+		{@render header('subjects')}
+		{#await chartViews()}<LoadingState />{:then module}
+			{@const ChartViews = module.default}<ChartViews view="subjects" />
 		{:catch}<ViewLoadError />{/await}
 	</div>
 {:else if activeView === 'map'}

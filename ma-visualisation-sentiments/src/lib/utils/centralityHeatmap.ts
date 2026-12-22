@@ -1,6 +1,7 @@
 import { CENTRALITY_ORDER, type CentralityValue } from '#lib/domain/sentimentContract.js';
 import type { Article } from '#lib/types/data.js';
 import { extractYear } from './chartAggregators';
+import { yearRange } from './periods';
 
 /** The numeric centrality scale excludes the explicit non-applicable verdict. */
 export const HEATMAP_CENTRALITY_VALUES = Object.entries(CENTRALITY_ORDER)
@@ -49,7 +50,8 @@ export function aggregateCentralityHeatmap(articles: Article[], minimumCount = 0
 	}
 
 	const countries = [...groups.keys()].sort();
-	const years = [...new Set([...groups.values()].flatMap((group) => [...group.keys()]))].sort();
+	// Empty years keep their column: a gap in the grid is a year without articles.
+	const years = yearRange([...groups.values()].flatMap((group) => [...group.keys()]));
 	const cells: CentralityHeatmapCell[] = [];
 	const heatmapData: [number, number, number, number][] = [];
 	let hiddenCellCount = 0;

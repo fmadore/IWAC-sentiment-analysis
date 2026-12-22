@@ -1,10 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-	gregorianToHijri,
-	publicationDateToHijri,
-	HIJRI_MONTH_KEYS,
-	OBSERVANCE_MONTHS
-} from './hijri';
+import { gregorianToHijri, publicationDateToHijri, HIJRI_MONTH_KEYS } from './hijri';
 
 describe('gregorianToHijri', () => {
 	it('places the Islamic epoch on 1 Muharram 1 AH', () => {
@@ -125,11 +120,5 @@ describe('month metadata', () => {
 		expect(HIJRI_MONTH_KEYS[0]).toBe('muharram');
 		expect(HIJRI_MONTH_KEYS[8]).toBe('ramadan');
 		expect(HIJRI_MONTH_KEYS[11]).toBe('dhuAlHijjah');
-	});
-
-	it('maps each observance onto a real month key', () => {
-		Object.values(OBSERVANCE_MONTHS)
-			.flat()
-			.forEach((key) => expect(HIJRI_MONTH_KEYS).toContain(key));
 	});
 });

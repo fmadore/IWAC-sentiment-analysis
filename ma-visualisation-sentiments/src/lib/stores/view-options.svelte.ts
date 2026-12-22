@@ -54,6 +54,10 @@ export const VIEW_OPTIONS = {
 	subjectivityTrend: choice(['trends'], 'count', ['count', 'share']),
 	volumeChart: choice(['volume'], 'area', ['area', 'line']),
 	seasonalityChart: choice(['seasonality'], 'polar', ['polar', 'bar']),
+	// Which mean the bar layout draws under the volume; centrality was the only one.
+	seasonalityMeasure: choice(['seasonality'], 'centrality', ['centrality', 'polarity']),
+	// Added later: `bar` is the original grouped counts.
+	correlationChart: choice(['correlation'], 'bar', ['bar', 'heatmap']),
 	// The share measures were added after the mean ones; `polarity` stays the default.
 	rankingMeasure: choice(['ranking'], 'polarity', [
 		'polarity',
@@ -63,6 +67,17 @@ export const VIEW_OPTIONS = {
 		'negative',
 		'net'
 	]),
+	subjectMeasure: choice(['subjects'], 'polarity', [
+		'polarity',
+		'subjectivity',
+		'centrality',
+		'positive',
+		'negative',
+		'net'
+	]),
+	subjectOrder: choice(['subjects'], 'mean', ['mean', 'spread', 'count']),
+	subjectRows: choice(['subjects'], '30', ['30', 'all']),
+	subjectMinCount: integer(['subjects'], 150, 30, 5000),
 	mapDimension: choice(['map'], 'polarity', ['polarity', 'subjectivity', 'centrality']),
 	placeId: integer(['map'], 0, 0, Number.MAX_SAFE_INTEGER),
 	breakdown: choice(['comparison'], 'decade', ['decade', 'country']),

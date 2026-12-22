@@ -30,6 +30,9 @@ it('captures legend and zoom actions and restores the rendered chart after a sha
 	const chart = render(CitableChart, props);
 	await fireEvent.click(chart.getByText('Hide first series'));
 	await fireEvent.click(chart.getByText('Zoom'));
+	await vi.waitFor(() =>
+		expect(chartInteractionsState.trends?.['polarity-trend']?.zoom).toBeDefined()
+	);
 	const url = buildURLSearchParams(getCurrentState());
 	expect(parseURLState(url).chartState).toEqual({
 		'polarity-trend': { hidden: [0], zoom: [12.346, 89.765] }
@@ -68,4 +71,49 @@ it('restores implicit pie legends by position across translated names', () => {
 	});
 	const options = JSON.parse(chart.getByTestId('chart-options').getAttribute('data-options')!);
 	expect(options.legend[0].selected).toEqual({ Élevée: true, Moyenne: false });
+});
+
+it('writes one zoom per gesture, not one per frame', async () => {
+	vi.useFakeTimers();
+	try {
+		uiState.activeView = 'trends';
+		const chart = render(CitableChart, {
+			chartId: 'polarity-trend',
+			init: vi.fn() as unknown as typeof init,
+			options: { dataZoom: [{ type: 'slider' as const }], series: [] }
+		});
+		for (let frame = 0; frame < 5; frame++) {
+			await fireEvent.click(chart.getByText('Zoom'));
+			vi.advanceTimersByTime(100);
+			expect(chartInteractionsState.trends?.['polarity-trend']).toBeUndefined();
+		}
+		vi.advanceTimersByTime(250);
+		expect(chartInteractionsState.trends?.['polarity-trend']?.zoom).toEqual([12.346, 89.765]);
+		// A view restored while a zoom settles must not be overwritten by it.
+		await fireEvent.click(chart.getByText('Zoom'));
+		chartInteractionsState.trends = {};
+		await tick();
+		vi.advanceTimersByTime(500);
+		expect(chartInteractionsState.trends).toEqual({});
+	} finally {
+		vi.useRealTimers();
+	}
+});
+
+it('stores hidden series by their place in the full legend', async () => {
+	uiState.activeView = 'volume';
+	chartInteractionsState.volume = { 'volume-chart': { hidden: [3] } };
+	// Filters leave First and Second, which sit at 1 and 2 in the corpus order.
+	const chart = render(CitableChart, {
+		chartId: 'volume-chart',
+		legendOrder: ['Absent', 'First', 'Second', 'Filtered out'],
+		init: vi.fn() as unknown as typeof init,
+		options: { legend: { data: ['First', 'Second'] }, series: [] }
+	});
+	const options = () =>
+		JSON.parse(chart.getByTestId('chart-options').getAttribute('data-options')!);
+	expect(options().legend[0].selected).toEqual({ First: true, Second: true });
+	await fireEvent.click(chart.getByText('Hide first series'));
+	expect(chartInteractionsState.volume['volume-chart']!.hidden).toEqual([1, 3]);
+	expect(options().legend[0].selected).toEqual({ First: false, Second: true });
 });

@@ -13,6 +13,7 @@
 	import Chart from './CitableChart.svelte';
 	import { num, pct } from '#lib/i18n/utils.js';
 	import { init } from '#lib/utils/echartsSetup.js';
+	import { heatmapCell, labelledCells } from '#lib/utils/heatmapChart.js';
 	import type { EChartsOption } from 'echarts';
 	import { isCompactWidth } from '#lib/utils/viewport.svelte.js';
 	import { useChartCardHeading } from '#lib/components/ui/chartCardHeading.svelte.js';
@@ -24,7 +25,8 @@
 	import type { AgreementDimension } from '#lib/stores/index.js';
 	import ChartDataTable from '../common/ChartDataTable.svelte';
 	import {
-		centralityColors,
+		CHART_FONT_FLOOR,
+		sequentialShareRamp,
 		getTooltipConfig,
 		getAxisLineStyle,
 		getAxisLabelStyle,
@@ -79,11 +81,9 @@
 		// ECharts heatmap wants [x, y, value]; y is inverted so the first
 		// category sits at the TOP-left, matching how the table above reads.
 		const k = matrix.categories.length;
-		const data = matrix.cells.map((cell) => [
-			cell.columnIndex,
-			k - 1 - cell.rowIndex,
-			cell.rowPercent
-		]);
+		const data = matrix.cells.map((cell) =>
+			heatmapCell([cell.columnIndex, k - 1 - cell.rowIndex, cell.rowPercent], cell.rowPercent / 100)
+		);
 
 		const countByKey = new Map(
 			matrix.cells.map((cell) => [`${cell.columnIndex}:${k - 1 - cell.rowIndex}`, cell.count])
@@ -97,10 +97,10 @@
 				...tooltipConfig,
 				position: 'top',
 				formatter: (params: unknown) => {
-					const p = params as { data?: [number, number, number] };
-					if (!p.data) return '';
+					const { value } = params as { value?: [number, number, number] };
+					if (!value) return '';
 
-					const [x, y, percent] = p.data;
+					const [x, y, percent] = value;
 					const count = countByKey.get(`${x}:${y}`) ?? 0;
 					const rowLabel = labels[k - 1 - y];
 					const columnLabel = labels[x];
@@ -120,7 +120,7 @@
 			},
 			grid: {
 				top: isMobile ? '6%' : '4%',
-				bottom: isMobile ? '22%' : '16%',
+				bottom: isMobile ? '25%' : '16%',
 				left: isMobile ? 46 : 64,
 				right: isMobile ? '6%' : '4%',
 				containLabel: true
@@ -129,10 +129,10 @@
 				type: 'category',
 				name: modelBName,
 				nameLocation: 'middle',
-				nameGap: isMobile ? 58 : 42,
+				nameGap: isMobile ? 72 : 42,
 				nameTextStyle: {
 					color: chartColors.text.secondary,
-					fontSize: isMobile ? 10 : 12,
+					fontSize: isMobile ? CHART_FONT_FLOOR : 12,
 					fontFamily: '"JetBrains Mono", ui-monospace, monospace'
 				},
 				data: labels,
@@ -154,7 +154,7 @@
 				nameGap: isMobile ? 86 : 108,
 				nameTextStyle: {
 					color: chartColors.text.secondary,
-					fontSize: isMobile ? 10 : 12,
+					fontSize: isMobile ? CHART_FONT_FLOOR : 12,
 					fontFamily: '"JetBrains Mono", ui-monospace, monospace'
 				},
 				// Reversed so category 0 is the top row.
@@ -178,57 +178,34 @@
 				text: ['100%', '0%'],
 				textStyle: {
 					color: chartColors.text.secondary,
-					fontSize: isMobile ? 9 : 11,
+					fontSize: CHART_FONT_FLOOR,
 					fontFamily: '"JetBrains Mono", ui-monospace, monospace'
 				},
 				inRange: {
-					// Sequential ramp on the editorial amber; reuses the centrality
-					// scale tokens so "more" reads the same way across the app.
-					color: [
-						chartColors.background.stripe,
-						centralityColors['Non abordé'],
-						centralityColors['Marginal'],
-						centralityColors['Secondaire'],
-						centralityColors['Central'],
-						centralityColors['Très central']
-					]
+					// Opaque and strictly lighter with the value: see the ramp's own note.
+					color: [...sequentialShareRamp]
 				}
 			},
 			series: [
 				{
 					name: currentT.agreement.matrixTitle,
-					type: 'heatmap',
-					data,
-					label: {
-						show: !isMobile,
-						formatter: (params: { data: [number, number, number] }) => {
-							const percent = params.data[2];
-							// Sub-1% cells would be visual noise at this density.
-							return percent >= 1 ? `${Math.round(percent)}%` : '';
-						},
-						fontFamily: '"JetBrains Mono", ui-monospace, monospace',
-						fontSize: 10,
-						color: chartColors.text.primary,
-						textBorderColor: 'rgba(0,0,0,0.55)',
-						textBorderWidth: 2
-					},
-					itemStyle: {
-						borderColor: chartColors.background.dark,
-						borderWidth: 1
-					},
-					emphasis: {
-						itemStyle: {
-							borderColor: chartColors.border.strong,
-							borderWidth: 2
-						}
-					}
+					// Sub-1% cells would be visual noise at this density.
+					...labelledCells(([, , percent]) => (percent >= 1 ? `${Math.round(percent)}%` : ''), {
+						show: !isMobile
+					}),
+					data
 				},
 				{
 					// Diagonal reference: a second, transparent series drawing only the
 					// perfect-agreement cells with a visible outline. Cheaper and more
 					// robust than markLine on a category heatmap.
 					type: 'heatmap',
-					data: matrix.categories.map((_, i) => [i, k - 1 - i, 0]),
+					// Opted out of the visualMap, which would otherwise fill each outline
+					// with the 0% colour, over the share it is there to frame.
+					data: matrix.categories.map((_, i) => ({
+						value: [i, k - 1 - i, 0],
+						visualMap: false
+					})),
 					silent: true,
 					label: { show: false },
 					itemStyle: {

@@ -140,6 +140,10 @@ it now reads the sizes from the contracts.
   if the two drift. A run under another prompt replaces the public file only
   when it holds at least as many verdicts, or with `--allow-shrink`; otherwise
   it leaves the file and says what would be lost
+- **Offline validation checks a v2 fingerprint's format, not its value**: the
+  hash covers the private text. `arbiter-verify-fingerprints.py` rebuilds every
+  published fingerprint at the recorded revisions and needs `HF_TOKEN`; run it
+  after a refactor of selection, `build_model_sentiment` or the text loader
 - **A resumed run reads the revisions recorded in the file it resumes**
   (`plan_revisions`), not upstream HEAD; `--source-revision head` moves it.
   Refused, invalid or truncated paid calls are remembered in the durable cache
@@ -148,7 +152,13 @@ it now reads the sizes from the contracts.
   and blind assignment (a published file with verdicts still outranks it);
   otherwise HEAD moves their fingerprints and re-bills them. The v1 arbiter
   writes nothing and spends nothing without `--unfreeze`
-- **Within a run, two breakers stop the paid loop.** `--max-consecutive-errors`
+- **`--rule`, `--dimensions` and `--threshold` are resumed like the revisions**
+  (`plan_selection`): left out, they take the published file's
+  `metadata.selection`; a different value is refused without
+  `--allow-selection-change`, since it would relabel that file. The second
+  judge resumes its `--frame` the same way (`plan_frame`). `--limit` is
+  never resumed
+- **Within a run, three breakers stop the paid loop.** `--max-consecutive-errors`
   counts API errors; `--max-consecutive-failures` (default 5) counts billed
   calls that came back truncated or invalid, a systematic fault (output ceiling
   against `--effort`, or the schema) that would otherwise be paid for on every
@@ -156,13 +166,20 @@ it now reads the sizes from the contracts.
   would let refusals interleaved with truncations hide a broken ceiling. The
   durable cache is checkpointed every ten billed calls, failures included, and
   a run whose articles produced no verdict and at least one failure exits 1;
-  refusals alone exit 0
+  refusals alone exit 0. `--max-usd` stops before the next call once this run's
+  measured spend reaches the cap (exit 1); an unmetered call counts at the
+  estimate, or a provider that stops reporting usage would switch it off
 - **The Opus arbiter calls `messages.create`, never `messages.parse`.** `parse`
   validates inside the SDK before returning, which turned mid-JSON truncations
   and refusals carrying text into usage-less "invalid". The schema sent is the
   one `parse` would build, `transform_schema()` over the model's
   `TypeAdapter(...).json_schema()`, and a test pins the request body
   byte-for-byte against `parse`, so an SDK upgrade that changes it fails there
+- **The Gemini judge passes `automatic_continuation=False`.** google-genai
+  resumes a cut-off answer by default, each hop a paid request resending the
+  input, and an interrupted resume lost its usage. `requires_continuation` is
+  therefore a truncation. An empty `completed` answer is `invalid` unless the
+  provider names a block reason: as a refusal it would bypass the breaker
 - **The blind labels are fixed for the run; the presentation order is not.**
   `display_order()` reshuffles the five blocks per article, seeded on the article
   id. Without it one model would sit first on every prompt and the judge's
@@ -178,7 +195,7 @@ it now reads the sizes from the contracts.
 `--generation` is required on `data-fetch.py` and `extreme-analysis.py`,
 deliberately without a default: an unflagged re-run would rewrite the frozen v1
 files. **Prefer `refresh-all.py`** (`iwac_preprocess.refresh`) for any refresh:
-it stages every generation's fetch, the extremes and the places in one stage,
+it stages every generation's fetch, v1's extremes, the keywords and the places,
 runs `validate_all` on the whole set and publishes once, where the separate
 commands pass through states that fail validation. It regenerates v1 and the
 base only with `--include-v1`, admits new articles only with `--include-v1
@@ -292,8 +309,12 @@ erroring anywhere.
 Two load-time shapes worth knowing before you "simplify" them: `iwac_places.json`
 is an **edge list** (article id → place ids) plus a registry, not pre-computed
 averages, so the map answers to the shared filter rail; and
-`iwac_extreme_analysis_{model}.json` is normalized, denormalized at load in
-`utils/extremeAnalysis.ts`. `world-110m.geojson` is **written minified on
+`iwac_keywords.json` is the same idea for subjects and places. **v2 publishes no
+extremes files**: `buildExtremeAnalysis()` derives them from the scores and the
+keywords. Only v1's frozen `iwac_extreme_analysis_{model}.json` remain, and
+`extremesDerivation.test.ts` rebuilds them to keep `CATEGORY_RULES` equal to
+Python's `CATEGORIES`. A record can list a keyword twice; count articles, not
+entries. `world-110m.geojson` is **written minified on
 purpose** and excluded in `.prettierignore` — pretty-printing costs ~700 kB of
 whitespace. Every data file, the map files included, is served from
 `data/releases/<release>/` and cached by the worker's release rule in `sw.js`,
@@ -417,6 +438,12 @@ forces runes mode on `node_modules`: a Dependabot bump shipping a legacy
   verbatim without the sibling, so it would die on its first import — in
   production only, since dev serves the sibling. The emitted chunk is referenced
   relative to the importing chunk, so the deploy sub-path resolves on its own
+- **`svelte-maplibre-gl` reads MapLibre's private camera, so the two move
+  together.** `maplibre-gl` 6.19 changed those internals and wrapper 2.2.1 threw on
+  the first `move` after `load`: every visitor got the error page from 2026-11-29,
+  while CI stayed green because the popup it checked rendered a second earlier.
+  Never bump one without running the "map survives its own camera events" e2e
+  test, which waits for `data-map-ready` and a completed camera change
 - `map` is the only view with a heavyweight dependency — **368 kB gzipped**, more
   than the rest of the vendor bundle combined — so it sits behind a memoized
   dynamic `import()` in `ViewContent.svelte`. Keep it that way, and check the
@@ -430,6 +457,18 @@ The min–max model band is descriptive, never a confidence interval. Qwen’s
 non-random missingness also affects this common cohort. The newspaper timeline
 uses collected metadata independently of ratings. Missing means remain `null`;
 never coerce them to zero or connect their chart gaps.
+
+Two views join the models over keywords and newspapers. **Subjects**
+(`subjectSentiment.ts`) sets every model's mean over the articles on screen, so
+it follows the whole filter rail; a subject is an item-level tag, and its rows
+overlap. The **newspaper rank matrix** (`rankAcrossModels`) reads the country and
+newspaper filters only, like the history, and ranks only newspapers every model
+rated enough, so a rank means the same in each column. Dot plots of means use
+`fittedScale()`, which always keeps the neutral point in view; volume and a mean
+never share a plot area. The Agreement view's panel scope is long on purpose:
+`SectionJumps` moves between its sections, because tabs would hide part of what
+published `scope=panel` links show. A year chart ends with `PartialYearNote`,
+which reads the collection's cut-off from the corpus.
 
 ## State
 

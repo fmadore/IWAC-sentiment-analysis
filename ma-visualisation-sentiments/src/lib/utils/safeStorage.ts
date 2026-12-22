@@ -39,12 +39,3 @@ export function writeStorage(kind: StorageKind, key: string, value: string): boo
 		return false;
 	}
 }
-
-/** Remove a value, ignoring an unavailable storage area. */
-export function removeStorage(kind: StorageKind, key: string): void {
-	try {
-		storageArea(kind)?.removeItem(key);
-	} catch {
-		// Nothing was stored, or nothing can be.
-	}
-}

@@ -13,7 +13,7 @@
 	} from '#lib/utils/researchTimeline.js';
 	import { isLowN, LOW_N_THRESHOLD, type ProportionInterval } from '#lib/utils/stats.js';
 	import { init } from '#lib/utils/echartsSetup.js';
-	import { t } from '#lib/i18n/index.js';
+	import { currentLanguage, t } from '#lib/i18n/index.js';
 	import { num, pct } from '#lib/i18n/utils.js';
 	import {
 		chartColors,
@@ -25,6 +25,7 @@
 		getTooltipConfig
 	} from '#lib/utils/chartTheme.js';
 	import Chart from './CitableChart.svelte';
+	import PartialYearNote from './PartialYearNote.svelte';
 	import ChartDataTable from '../common/ChartDataTable.svelte';
 	import DatasetLoadError from '../common/DatasetLoadError.svelte';
 	import LoadingState from '../common/LoadingState.svelte';
@@ -72,6 +73,18 @@
 	// Keep a restored URL page until data arrives; presentation clamps only once ready.
 	const page = $derived(Math.max(1, Math.min(viewOptionsState.historyPage, pages)));
 	const visibleGroups = $derived(result.groups.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE));
+	/**
+	 * One ceiling for every panel, pages included, so they stay comparable. A
+	 * full 0–100 axis left the negative share, a few per cent in most years, as a
+	 * flat line along the bottom.
+	 */
+	const shareCeiling = $derived.by(() => {
+		let highest = 0;
+		for (const group of result.groups)
+			for (const bucket of group.buckets)
+				highest = Math.max(highest, bucket.maximum ?? 0, bucket.panelShare ?? 0);
+		return Math.min(100, Math.max(10, Math.ceil(highest * 10) * 10));
+	});
 	const measureLabel = $derived($t.historyResearch[viewOptionsState.historyMeasure]);
 	const support = $derived(
 		$t.historyResearch.support
@@ -224,7 +237,7 @@
 				axisLabel: { ...getAxisLabelStyle(true), hideOverlap: true },
 				boundaryGap: false
 			},
-			yAxis: getShareYAxis(true),
+			yAxis: { ...getShareYAxis(true, $currentLanguage), max: shareCeiling },
 			tooltip: {
 				...getTooltipConfig(true),
 				trigger: 'axis',
@@ -369,6 +382,9 @@
 		<LoadingState />
 	{:else}
 		<p class="support-note">{support}</p>
+		{#if viewOptionsState.historyPeriod === 'year'}
+			<PartialYearNote lastYear={result.groups[0]?.buckets.at(-1)?.period} />
+		{/if}
 		{#if result.groups.length === 0}
 			<p class="chart-empty">{$t.table.noFilteredArticles}</p>
 		{:else}

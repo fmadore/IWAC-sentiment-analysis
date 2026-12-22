@@ -270,6 +270,7 @@ export const fr: Translations = {
 		comparison: 'Comparaison',
 		seasonality: 'Saisonnalité',
 		ranking: 'Journaux',
+		subjects: 'Sujets',
 		map: 'Carte',
 		agreement: 'Accord',
 		extremes: 'Extrêmes',
@@ -301,12 +302,11 @@ export const fr: Translations = {
 	/* L'introduction permanente au-dessus de chaque vue. */
 	intro: {
 		label: 'À propos de ce tableau de bord',
-		title: 'Plusieurs lectures automatiques d’un même corpus de presse',
-		body: 'Un panel de {models} modèles de langage a noté les {articles} articles de presse de ce corpus selon trois dimensions : la polarité, la subjectivité et la place qu’occupent l’islam et les musulmans dans chaque article.',
+		body: 'Un panel de {models} modèles de langage a noté les {articles} articles de presse de ce corpus : polarité, subjectivité et place de l’islam et des musulmans.',
 		bodyNoCount:
-			'Un panel de {models} modèles de langage a noté les articles de presse de ce corpus selon trois dimensions : la polarité, la subjectivité et la place qu’occupent l’islam et les musulmans dans chaque article.',
+			'Un panel de {models} modèles de langage a noté les articles de presse de ce corpus : polarité, subjectivité et place de l’islam et des musulmans.',
 		caveat:
-			'Aucun modèle ne fait office de vérité de référence, et il n’existe pas encore d’échantillon codé à la main. L’accord entre modèles mesure donc leur cohérence, non leur exactitude.',
+			'Aucun ne fait office de vérité de référence, et il n’existe pas encore d’échantillon codé à la main : l’accord entre modèles mesure leur cohérence, non leur exactitude.',
 		agreementLink: 'Où les modèles s’accordent et divergent',
 		dismiss: 'Masquer cette introduction'
 	},
@@ -449,7 +449,7 @@ export const fr: Translations = {
 			'Journaux classés selon leur note moyenne sur la dimension choisie. Les intervalles de confiance à 95 % décrivent l’incertitude au sein de cet échantillon de notes. Ils ne prennent pas en compte la sélection archivistique, les articles manquants ni les erreurs d’annotation ; cette collection n’est pas un échantillon aléatoire de toute la production journalistique.',
 		chartTitle: 'Classement des journaux',
 		chartSubtitle: 'Moyenne et IC à 95 % · journaux comptant au moins {min} articles évalués',
-		netPolarity: 'Polarité nette',
+		meanPolarity: 'Polarité moyenne',
 		meanSubjectivity: 'Subjectivité moyenne',
 		meanCentrality: 'Centralité moyenne',
 		confidenceInterval: 'IC à 95 %',
@@ -461,11 +461,58 @@ export const fr: Translations = {
 		positiveShare: 'Part positive',
 		negativeShare: 'Part négative',
 		netShare: 'Part nette (positive − négative)',
+		// Toggle labels for the three share measures; the chart title spells them out.
+		positiveShort: '% positif',
+		negativeShort: '% négatif',
+		netShort: 'Net %',
 		proportionSubtitle:
 			'Part et IC à 95 % (Wilson ; part nette : approximation normale) · journaux comptant au moins {min} articles évalués',
 		measureGroup: 'Mesure',
 		readingNote:
-			'Les journaux dont les intervalles se chevauchent ne peuvent pas être ordonnés : leur ordre à l’intérieur du chevauchement n’est pas interprétable. Le classement est aussi celui d’un seul modèle : les autres modèles de cette génération ordonnent les mêmes titres autrement. Les mesures moyennes traitent les codes ordinaux (−2 à +2, ou 1 à 5) comme des mesures également espacées, ce qu’ils ne sont pas ; les mesures en parts évitent cette hypothèse.'
+			'Les journaux dont les intervalles se chevauchent ne peuvent pas être ordonnés : leur ordre à l’intérieur du chevauchement n’est pas interprétable. Le classement est aussi celui d’un seul modèle : les autres modèles de cette génération ordonnent les mêmes titres autrement. Les mesures moyennes traitent les codes ordinaux (−2 à +2, ou 1 à 5) comme des mesures également espacées, ce qu’ils ne sont pas ; les mesures en parts évitent cette hypothèse.',
+		matrixTitle: 'Le même classement selon chaque modèle',
+		matrixSubtitle:
+			'Rang sur {count} journaux · 1 correspond à la moyenne la plus haute · journaux comptant au moins {min} articles évalués par chaque modèle',
+		rank: 'Rang',
+		medianRank: 'Rang médian',
+		rankRange: 'Écart de rang',
+		matrixReading:
+			'Plus la case est claire, plus le modèle classe le journal haut. Les lignes suivent le rang médian : une case qui rompt la teinte de sa ligne signale un modèle qui lit ce journal autrement que les autres. La moitié de ces journaux changent d’au moins {range} places d’un modèle à l’autre. Les rangs n’ont pas d’intervalle de confiance, et des rangs voisins reposent souvent sur des moyennes impossibles à départager.',
+		matrixFilters:
+			'Seuls les filtres par pays et par journal s’appliquent ici : filtrer selon les étiquettes d’un modèle reviendrait à choisir les articles d’après les notes comparées.',
+		matrixEmpty:
+			'Moins de deux journaux comptent au moins {min} articles évalués par chaque modèle avec les filtres actuels.',
+		matrixCaption: 'Rang, moyenne et articles évalués de chaque journal selon chaque modèle'
+	},
+
+	// Sentiment par sujet
+	subjects: {
+		title: 'Sujets',
+		subtitle:
+			'Comment les articles sont évalués selon les sujets que leur ont attribués les catalogueurs de la collection. Le point est la moyenne du modèle choisi, avec son intervalle de confiance à 95 % ; les petites marques sont les moyennes des autres modèles sur les mêmes articles.',
+		chartTitle: 'Sentiment par sujet',
+		chartSubtitle: 'Sujets comptant au moins {min} articles évalués · {shown} affichés sur {total}',
+		order: 'Trier par',
+		orderMean: 'Moyenne',
+		orderSpread: 'Écart entre modèles',
+		orderCount: 'Articles',
+		rows: 'Afficher',
+		rowsShort: 'Les {count} plus hauts, les {count} plus bas',
+		rowsTop: 'Les {count} premiers',
+		rowsAll: 'Tous',
+		minimum: 'Minimum d’articles',
+		otherModels: 'Autres modèles',
+		spread: 'Écart entre modèles',
+		subject: 'Sujet',
+		readingNote:
+			'Un sujet est une étiquette posée sur l’article entier, pas un jugement sur ce sujet : un article étiqueté Terrorisme peut être un appel à la paix. Un article porte plusieurs sujets et compte pour chacun ; les lignes se recoupent et ne s’additionnent pas. Les sujets dont les intervalles se chevauchent ne peuvent pas être ordonnés.',
+		panelNote:
+			'L’écart est la distance entre la moyenne la plus haute et la plus basse des modèles. Il n’est donné que si chaque modèle a évalué au moins {min} des articles.',
+		excludedNote: '{count} sujets plus rares écartés : moins de {min} articles évalués.',
+		noneAboveThreshold:
+			'Aucun sujet ne compte au moins {min} articles évalués avec les filtres actuels. Baissez le minimum pour en voir davantage.',
+		caption:
+			'Sujets avec la moyenne du modèle choisi, son intervalle et la moyenne de chaque modèle'
 	},
 
 	// Carte des lieux
@@ -473,6 +520,7 @@ export const fr: Translations = {
 		title: 'Carte',
 		subtitle:
 			'Les lieux que les articles nomment. Une bulle par lieu, dimensionnée selon le nombre d’articles qui le mentionnent et colorée selon la dimension choisie.',
+		articleMentioning: 'article mentionnant ce lieu',
 		articlesMentioning: 'articles mentionnant ce lieu',
 		meanOf: '{dimension} moyenne',
 		scoredArticles: 'Articles évalués',
@@ -499,14 +547,18 @@ export const fr: Translations = {
 		subtitle:
 			'La couverture au fil du calendrier lunaire islamique. L’année hégirienne compte environ onze jours de moins que l’année grégorienne : une fête religieuse traverse donc lentement les douze mois grégoriens, et ce motif reste invisible dans toute vue organisée par année ou par mois.',
 		chartTitle: 'Couverture par mois hégirien',
-		chartSubtitle: 'Volume d’articles et centralité moyenne au fil de l’année lunaire',
+		chartSubtitle:
+			'Volume d’articles, centralité moyenne et polarité moyenne au fil de l’année lunaire',
+		measure: 'Moyenne affichée sous le volume',
+		averagePolarity: 'Polarité moyenne',
+		ratedPolarity: 'Évalués pour la polarité (n)',
 		cycleLayout: 'Cycle',
 		coverageIndex: 'Indice de couverture',
 		calendarNote:
 			'Les dates enregistrées selon le calendrier Umm al-Qura constituent la chronologie de la CIAO. La conversion tabulaire civile intervient uniquement en l’absence de champs hégiriens enregistrés. Aucun de ces calendriers n’établit la date d’une observance religieuse locale.',
 		undatedNote: '{count} articles écartés : date de publication incomplète.',
 		ordinalNote:
-			'La centralité moyenne est une moyenne de rangs ordinaux (1 à 5), non une unité mesurée ; n est le nombre d’articles évalués dans chaque mois. Les points creux reposent sur moins de {min} articles évalués.',
+			'Les moyennes traitent des codes ordinaux (centralité de 1 à 5, polarité de −2 à +2) comme des unités mesurées, ce qu’ils ne sont pas. Les barres d’erreur sont des intervalles à 95 %. Les points creux reposent sur moins de {min} articles évalués.',
 		ratedArticles: 'Articles évalués (n)',
 		months: {
 			muharram: 'Mouharram',
@@ -552,6 +604,18 @@ export const fr: Translations = {
 		calibrationSubtitle: 'À quelle fréquence chaque modèle emploie chaque échelon',
 
 		// Section consensus sur l'ensemble du panel
+		jumpLabel: 'Sections de cette vue',
+		jumpReliability: 'Fiabilité',
+		jumpApplicability: 'Applicabilité',
+		jumpPairs: 'Paires de modèles',
+		jumpCalibration: 'Usage de l’échelle',
+		jumpConsensus: 'Désaccords',
+		jumpDirection: 'Sens des écarts',
+		jumpNewspapers: 'Journaux',
+		jumpDissent: 'Dissidents',
+		jumpPatterns: 'Combinaisons',
+		jumpFlow: 'Flux',
+		jumpScatter: 'Type de couverture',
 		scopeLabel: 'Portée de la comparaison',
 		scopePair: 'Deux modèles',
 		scopePanel: 'Tous les modèles',
@@ -674,12 +738,14 @@ export const fr: Translations = {
 	trends: {
 		lowSampleBand: 'n < {min}',
 		lowSampleNote:
-			'En mode part, les années ombrées reposent sur moins de {min} articles évalués : un seul article y déplace les bandes de plus de trois points de pourcentage. L’infobulle donne le n de chaque année.',
+			'En mode part, l’ombrage signale les années de moins de {min} articles évalués, où un seul article déplace les bandes de plus de trois points de pourcentage. Il s’étend jusqu’à l’année voisine de chaque côté, car les bandes relient un point annuel au suivant. L’infobulle donne le n de chaque année.',
 		subtitle: 'Comment les notes évoluent au fil des années, pour le corpus et pour chaque journal.'
 	},
 
 	// Volume view
 	volume: {
+		partialYear:
+			'La collection s’arrête en {month} : {year} n’est pas une année complète, et son faible total ne traduit pas un recul de la couverture.',
 		subtitle: 'Combien d’articles le corpus contient, année par année et pays par pays.'
 	},
 
@@ -688,6 +754,8 @@ export const fr: Translations = {
 		minimumCount: 'Minimum d’articles annotés par cellule',
 		scaleNote:
 			'La centralité moyenne suit l’échelle commune de 1 à 5. Les annotations manquantes et les réponses « Non applicable » sont exclues ; n indique le nombre d’articles annotés par cellule. Il s’agit de moyennes de rangs ordinaux, pas d’unités mesurées.',
+		lowSampleNote:
+			'Un point signale les {count} cellules sur {total} qui reposent sur moins de {min} articles annotés : quelques articles suffisent à en changer la couleur.',
 		hiddenCells: '{count} cellules sont masquées car leur effectif est inférieur au seuil.',
 
 		subtitle:
@@ -697,6 +765,11 @@ export const fr: Translations = {
 	// Correlation/Distribution view
 	correlation: {
 		subtitle: 'Comment les notes de polarité et de subjectivité se répondent.',
+		countsLayout: 'Effectifs',
+		sharesLayout: 'Parts',
+		sharesNote:
+			'Chaque colonne totalise 100 % : elle montre comment les articles d’une même polarité se répartissent entre les cinq notes de subjectivité, quel que soit leur nombre. L’effectif sous chaque libellé indique sur combien d’articles repose la colonne.',
+		shareOfPolarity: 'Part de cette polarité',
 		spearman: 'ρ de Spearman',
 		strengthLabel: 'Force',
 		rhoNote:
@@ -933,6 +1006,7 @@ export const fr: Translations = {
 		close: 'Fermer',
 		all: 'Tout',
 		total: 'Total',
+		article: 'article',
 		articles: 'articles',
 		viewMore: 'Voir plus',
 		viewLess: 'Retour à la liste',
@@ -990,12 +1064,12 @@ export const fr: Translations = {
 		articlesWithDifferences: 'Sur au moins une dimension',
 		averageDiscrepancy: 'Écart moyen',
 		pointsPerArticle: 'Crans d’échelle par article',
-		totalArticles: 'Total des articles',
-		articlesAnalyzed: 'Articles comparés',
+		totalArticles: 'Articles comparés',
+		articlesAnalyzed: 'Notés par les deux modèles',
 		highConflicts: 'Désaccords marqués',
 		significantDifferences: 'Au moins trois crans d’écart',
 		averageDiscrepancyExplanation:
-			'L’écart moyen entre les deux modèles par article, cumulé sur les trois dimensions (polarité + subjectivité + centralité) et compté en crans d’échelle.',
+			'L’écart moyen entre les deux modèles par article, cumulé sur les trois dimensions (polarité + subjectivité + centralité) et compté en crans d’échelle. Il porte sur tous les articles notés par les deux modèles dans les pays et journaux retenus, y compris ceux sur lesquels ils s’accordent ; le filtre d’écart ne change que la liste ci-dessous.',
 		breakdownByDimension: 'Répartition par dimension',
 		enableComparisonMode: 'Activer le mode comparaison',
 		enableComparisonDescription:
@@ -1149,7 +1223,6 @@ export const fr: Translations = {
 		arbiterRole: 'Juge tiers',
 		samplingFrameNote:
 			'L’arbitre n’a pas examiné tout le corpus. Il a examiné les articles sur lesquels le panel se contredit quant au caractère favorable ou hostile de la couverture : chaque pourcentage ci-dessous ne vaut donc que là où un tel désaccord existe déjà. Aucun ne mesure quel modèle est meilleur sur l’ensemble du corpus.',
-		articlesEvaluated: 'articles examinés',
 		multiple: 'Plusieurs aussi proches',
 		none: 'Aucune proche',
 		overallVerdictsNote: 'Un verdict par article, sur les trois dimensions à la fois',
@@ -1383,6 +1456,11 @@ export const fr: Translations = {
 				description: 'les journaux classés selon leur note moyenne, avec intervalles de confiance',
 				keywords:
 					'journaux, classement, intervalles de confiance, titres de presse, sentiment moyen'
+			},
+			subjects: {
+				title: 'Sentiment par sujet',
+				description: 'l’évaluation des articles selon les sujets de leur notice',
+				keywords: 'sujets, mots-clés, thèmes, sentiment moyen, intervalles de confiance'
 			},
 			map: {
 				title: 'Lieux mentionnés',

@@ -80,11 +80,11 @@
 		{#snippet resultsInfo()}
 			<div class="controls-lead">
 				{#if layout && onLayoutChange}
-					<div class="layout-toggle" role="group" aria-label={$t.table.layout}>
+					<div class="segmented layout-toggle" role="group" aria-label={$t.table.layout}>
 						{#each layoutOptions as option (option.value)}
 							<button
 								type="button"
-								class="layout-btn"
+								class="segmented-btn"
 								data-active={layout === option.value}
 								aria-pressed={layout === option.value}
 								disabled={option.value === 'table' && tableDisabled}
@@ -113,9 +113,6 @@
 
 <style>
 	.table-controls {
-		--layout-active-fg: var(--accent);
-		--layout-active-bg: var(--accent-soft);
-
 		padding: var(--space-3);
 		background: var(--surface-nested);
 		border: 1px solid var(--border-subtle);
@@ -127,8 +124,8 @@
 		--pagination-active-bg: var(--sentiment-arbiter);
 		--pagination-active-border: var(--sentiment-arbiter);
 		--pagination-active-text: var(--text-on-light);
-		--layout-active-fg: var(--sentiment-arbiter-light);
-		--layout-active-bg: var(--sentiment-arbiter-bg);
+		--segmented-active-fg: var(--sentiment-arbiter-light);
+		--segmented-active-bg: var(--sentiment-arbiter-bg);
 
 		border-color: var(--sentiment-arbiter-border);
 	}
@@ -151,62 +148,14 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	/* Segmented toggle: the DESIGN.md recipe (nested track, mono uppercase,
-	   accent text on a soft fill when active). */
+	/* The controls already sit on the nested surface: the track steps up. */
 	.layout-toggle {
-		display: inline-flex;
-		gap: 1px;
-		padding: 2px;
 		background: var(--surface-card);
-		border: 1px solid var(--border-subtle);
-		border-radius: var(--radius-panel);
-	}
-
-	.layout-btn {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-1-5);
-		min-height: var(--size-control-sm);
-		padding: var(--space-1-5) var(--space-3);
-		font-family: var(--font-mono);
-		font-size: var(--font-size-xs);
-		font-weight: var(--font-weight-medium);
-		letter-spacing: var(--tracking-wide);
-		text-transform: uppercase;
-		color: var(--text-muted);
-		background: transparent;
-		border: none;
-		border-radius: var(--radius-hairline);
-		cursor: pointer;
-		transition:
-			background-color var(--timing-fast) var(--easing-default),
-			color var(--timing-fast) var(--easing-default);
-	}
-
-	.layout-btn:hover:not(:disabled):not([data-active='true']) {
-		color: var(--text-primary);
-		background: var(--surface-hover);
-	}
-
-	.layout-btn[data-active='true'] {
-		color: var(--layout-active-fg);
-		background: var(--layout-active-bg);
-	}
-
-	.layout-btn:disabled {
-		color: var(--text-disabled);
-		cursor: not-allowed;
 	}
 
 	@media (min-width: 640px) {
 		.table-controls {
 			padding: var(--space-4);
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.layout-btn {
-			transition: none;
 		}
 	}
 </style>

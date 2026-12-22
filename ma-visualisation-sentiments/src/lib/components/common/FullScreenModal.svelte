@@ -278,7 +278,10 @@
 	.back-button {
 		display: flex;
 		align-items: center;
+		justify-content: center;
 		gap: var(--space-2);
+		min-width: var(--size-control-lg);
+		min-height: var(--size-control-lg);
 		padding: var(--space-2);
 		border-radius: var(--radius-panel);
 		background: var(--surface-subtle);
@@ -367,8 +370,8 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		width: var(--size-control-md);
-		height: var(--size-control-md);
+		width: var(--size-control-lg);
+		height: var(--size-control-lg);
 		border-radius: var(--radius-panel);
 		background: var(--surface-subtle);
 		border: 1px solid var(--border-default);
@@ -434,11 +437,6 @@
 
 		.fs-modal-subtitle {
 			font-size: var(--font-size-sm);
-		}
-
-		.close-button {
-			width: var(--size-control-lg);
-			height: var(--size-control-lg);
 		}
 
 		.content-wrapper {

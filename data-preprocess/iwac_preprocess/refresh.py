@@ -37,7 +37,7 @@ from pathlib import Path
 import pandas as pd
 
 from .contract import GENERATIONS, SentimentContract, get_contract
-from .extremes import build_extremes_payloads
+from .extremes import EXTREMES_GENERATIONS, build_extremes_payloads
 from .generation import (
     BASE_OWNER,
     build_generation_payloads,
@@ -45,6 +45,7 @@ from .generation import (
     scope_to_published_corpus,
     stage_generation,
 )
+from .keywords import KEYWORDS_FILENAME, build_keywords_payload
 from .places import build_place_edges, build_place_lookup, build_places_payload
 from .publication import publish_generation, staged_publication
 from .serialization import MANIFEST_FILENAMES, provenance_block, safe_save_json
@@ -148,14 +149,16 @@ def stage_refresh(
 
     source = provenance_block(sources.repository, sources.source_revision())
     for generation, records in scoped.items():
+        if generation not in EXTREMES_GENERATIONS:
+            continue
         contract = get_contract(generation)
         for name, payload in build_extremes_payloads(records, contract, source).items():
             safe_save_json(payload, stage / name)
             names.append(name)
         logger.info("%s: staged extremes for %d models", generation, len(contract.model_names))
 
-    # Places are generation-independent; every generation was scoped to the
-    # same base, so any generation's rows give the same edges.
+    # Places and keywords are generation-independent; every generation was scoped
+    # to the same base, so any generation's rows give the same edges.
     records = next(reversed(scoped.values()))
     lookup, place_records = build_place_lookup(sources.load_index())
     edges = build_place_edges(records, lookup, place_records)
@@ -164,6 +167,10 @@ def stage_refresh(
     )
     names.append(PLACES_FILENAME)
     logger.info("Staged places: %d mappable articles", len(edges.edges))
+    keywords = build_keywords_payload(records, source)
+    safe_save_json(keywords, stage / KEYWORDS_FILENAME, indent=None)
+    names.append(KEYWORDS_FILENAME)
+    logger.info("Staged keywords: %d articles", len(keywords["articles"]))
     return _manifests_last(names)
 
 

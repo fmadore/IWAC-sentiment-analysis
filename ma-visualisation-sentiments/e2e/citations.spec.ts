@@ -185,9 +185,9 @@ test('every ranking measure restores its pressed toggle from a citable URL', asy
 		['polarity', 'Polarity'],
 		['subjectivity', 'Subjectivity'],
 		['centrality', 'Centrality'],
-		['positive', 'Share positive'],
-		['negative', 'Share negative'],
-		['net', 'Net share (positive − negative)']
+		['positive', '% positive'],
+		['negative', '% negative'],
+		['net', 'Net %']
 	]) {
 		await page.goto(`?view=ranking&dataset=luna&lang=en&rankingMeasure=${measure}`);
 		const toggles = page.locator('.chart-type-toggle button');
@@ -318,4 +318,74 @@ test('map place, dimension and camera restore together', async ({ page }) => {
 	await expect(page).not.toHaveURL(/placeId=/);
 	await page.goBack();
 	await expect(page.locator('.place-popup h3')).toHaveText('Abidjan');
+});
+
+test('the map survives its own camera events and switches place in one click', async ({ page }) => {
+	// maplibre-gl 6.19 broke the Svelte wrapper on the first `move` after `load`:
+	// the popup had already rendered, so a test that only looked for it passed
+	// while every visitor got the error page. Wait for the map to be ready, then
+	// require a camera change to complete.
+	const errors: string[] = [];
+	page.on('pageerror', (error) => errors.push(error.message));
+	await page.goto('?view=map&dataset=luna&lang=en&placeId=269&mapCamera=-4,5.35,5');
+	await expect(page.locator('#map-panel')).toHaveAttribute('data-map-ready', 'true', {
+		timeout: 30_000
+	});
+	await page.getByRole('button', { name: 'Zoom in' }).click();
+	await expect(page).toHaveURL(/mapCamera=-4[^&]*%2C6\.000/);
+	await expect(page.getByRole('heading', { level: 1, name: 'Map', exact: true })).toBeVisible();
+
+	const canvas = page.locator('.maplibregl-canvas');
+	const box = (await canvas.boundingBox())!;
+	const popup = page.locator('.place-popup h3');
+	await expect(popup).toHaveText('Abidjan');
+	// Find another bubble by the pointer cursor the hover handler sets.
+	let found = false;
+	for (let x = 60; x < box.width - 60 && !found; x += 24) {
+		for (let y = 60; y < box.height - 40 && !found; y += 24) {
+			if (Math.hypot(x - box.width / 2, y - box.height / 2) < 200) continue;
+			await page.mouse.move(box.x + x, box.y + y);
+			found = (await canvas.evaluate((el) => el.style.cursor)) === 'pointer';
+		}
+	}
+	expect(found).toBe(true);
+	await page.mouse.down();
+	await page.mouse.up();
+	await expect(popup).toBeVisible();
+	await expect(popup).not.toHaveText('Abidjan');
+	expect(errors).toEqual([]);
+});
+
+test('a zoom drag costs one step of Back, not one per frame', async ({ page }) => {
+	await page.goto('?view=volume&dataset=luna&lang=en');
+	const chart = page.locator('.chart-container canvas').first();
+	await expect(chart).toBeVisible();
+	await page.waitForTimeout(1200); // The entry animation must finish before the slider answers.
+	await chart.scrollIntoViewIfNeeded();
+	const box = (await chart.boundingBox())!;
+	const before = await page.evaluate(() => history.length);
+	// Drag the slider's right handle; its exact place depends on the axis labels.
+	const y = box.y + box.height - 20;
+	for (let x = box.x + box.width * 0.98; x > box.x + box.width * 0.9; x -= 4) {
+		await page.mouse.move(x, y);
+		await page.mouse.down();
+		for (let step = 1; step <= 15; step++) {
+			await page.mouse.move(x - step * 12, y);
+			await page.waitForTimeout(30);
+		}
+		await page.mouse.up();
+		await page.waitForTimeout(400);
+		if (page.url().includes('chartState=')) break;
+	}
+	await expect(page).toHaveURL(/chartState=/);
+	expect((await page.evaluate(() => history.length)) - before).toBe(1);
+});
+
+test('an out-of-range page is corrected without trapping Back', async ({ page }) => {
+	await page.goto('?view=charts&dataset=luna&lang=en');
+	await expect(page.locator('canvas').first()).toBeVisible();
+	await page.goto('?view=table&dataset=luna&lang=en&countries=Togo&tablePage=9999');
+	await expect(page).toHaveURL(/tablePage=(?!9999)\d+/);
+	await page.goBack();
+	await expect(page).toHaveURL(/view=charts/);
 });

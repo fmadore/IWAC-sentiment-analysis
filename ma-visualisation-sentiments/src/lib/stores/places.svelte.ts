@@ -108,9 +108,5 @@ export const placeState = {
 	/** Places with at least one article in the current filter selection. */
 	get aggregates(): PlaceAggregate[] {
 		return _aggregates;
-	},
-	/** Article-place pairs currently drawn — the sum of every bubble. */
-	get totalMentions(): number {
-		return _aggregates.reduce((sum, place) => sum + place.count, 0);
 	}
 };

@@ -36,6 +36,7 @@ export {
 	type ArbiterV2Statistics
 } from './arbiterV2.svelte';
 export { extremeState } from './extreme-analysis.svelte';
+export { keywordState } from './keywords.svelte';
 export { placeState, type PlaceAggregate } from './places.svelte';
 export {
 	pairAgreement,
@@ -82,8 +83,7 @@ export {
 	type URLState,
 	type PendingArticleSelection,
 	type ValidView,
-	type ValidDataset,
-	type URLParamKey
+	type ValidDataset
 } from './url';
 
 // ============================================

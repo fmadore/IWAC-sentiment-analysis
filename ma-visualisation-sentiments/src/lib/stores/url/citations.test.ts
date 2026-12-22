@@ -108,7 +108,14 @@ describe('citable research snapshots', () => {
 		],
 		['volume', 'volumeChart=line', { volumeChart: 'line' }],
 		['seasonality', 'seasonalityChart=bar', { seasonalityChart: 'bar' }],
+		['seasonality', 'seasonalityMeasure=polarity', { seasonalityMeasure: 'polarity' }],
+		['correlation', 'correlationChart=heatmap', { correlationChart: 'heatmap' }],
 		['ranking', 'rankingMeasure=centrality', { rankingMeasure: 'centrality' }],
+		[
+			'subjects',
+			'subjectMeasure=net&subjectOrder=spread&subjectRows=all&subjectMinCount=60',
+			{ subjectMeasure: 'net', subjectOrder: 'spread', subjectRows: 'all', subjectMinCount: 60 }
+		],
 		[
 			'map',
 			'mapDimension=subjectivity&placeId=42&mapCamera=2.5,6.2,5',

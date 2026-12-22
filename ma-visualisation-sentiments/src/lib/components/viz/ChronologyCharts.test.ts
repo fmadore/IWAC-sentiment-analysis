@@ -63,6 +63,12 @@ it('keeps the heatmap chart and accessible table aligned when hiding small cells
 		[0, 0, 1, 2],
 		[0, 1, 5, 1]
 	]);
+	// Both cells rest on too few articles, so both carry a dot, outside the colour scale.
+	expect(options().series[1].data).toEqual([
+		[0, 0],
+		[0, 1]
+	]);
+	expect(options().visualMap.seriesIndex).toBe(0);
 	await fireEvent.click(chart.getByRole('button', { name: 'Data' }));
 	expect(chart.getByRole('table').textContent).toContain('Togo');
 	await fireEvent.change(chart.getByRole('spinbutton'), { target: { value: '2' } });
@@ -77,6 +83,21 @@ it('renders missing seasonality means as gaps on the pinned 1–5 axis', () => {
 	const chart = render(HijriSeasonalityChart);
 	const options = JSON.parse(chart.getByTestId('chart-options').getAttribute('data-options')!);
 	expect(options.yAxis[1]).toMatchObject({ min: 1, max: 5 });
-	expect(options.series[1]).toMatchObject({ connectNulls: false, data: Array(12).fill(null) });
+	const line = options.series.find((series: { type: string }) => series.type === 'line');
+	expect(line).toMatchObject({ connectNulls: false, data: Array(12).fill(null) });
+	// The count and the mean share no unit, so each has a panel of its own.
+	expect(options.grid).toHaveLength(2);
+	expect([options.series[0].yAxisIndex, line.yAxisIndex]).toEqual([0, 1]);
 	expect(options.series[0].data[8].value).toBe(2);
+});
+
+it('draws mean polarity by Hijri month on request, read against neutral', () => {
+	viewOptionsState.seasonalityMeasure = 'polarity';
+	const positive = article(1, 'Central');
+	positive.sentiment_analysis!.polarite = 'Positif';
+	articleState.updateDatasets('luna', [positive]);
+	const chart = render(HijriSeasonalityChart);
+	const options = JSON.parse(chart.getByTestId('chart-options').getAttribute('data-options')!);
+	expect(options.yAxis[1]).toMatchObject({ min: 0, max: 1 });
+	viewOptionsState.seasonalityMeasure = 'centrality';
 });

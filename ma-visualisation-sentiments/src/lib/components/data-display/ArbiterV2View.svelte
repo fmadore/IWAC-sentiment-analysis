@@ -40,6 +40,7 @@
 	import ArbiterV2ArticleDetailModal from '#lib/components/common/ArbiterV2ArticleDetailModal.svelte';
 	import { getConfidenceLabel } from '#lib/utils/arbiter.js';
 	import ArbiterCoverage from './ArbiterCoverage.svelte';
+	import ArbiterV2DimensionVerdicts from './ArbiterV2DimensionVerdicts.svelte';
 	import ArbiterV2StatsCards from './ArbiterV2StatsCards.svelte';
 	import ArbiterV2ArticleTable from './ArbiterV2ArticleTable.svelte';
 	import GavelIcon from '@lucide/svelte/icons/gavel';
@@ -94,25 +95,6 @@
 
 	function dimensionName(dimension: ArbiterV2Dimension): string {
 		return $t.arbiterV2[dimension];
-	}
-
-	/** Per-dimension verdicts as bar segments: one per model, then the two non-answers. */
-	function dimensionSegments(breakdown: (typeof stats.dimensions)[number]): ShareSegment[] {
-		return [
-			...stats.models.map((model) => ({
-				key: model.modelId,
-				label: `${model.name} (${model.label.toUpperCase()})`,
-				count: breakdown.byModel[model.modelId] ?? 0,
-				color: datasetState.getById(model.modelId)?.color
-			})),
-			{
-				key: 'multiple',
-				label: $t.arbiterV2.multiple,
-				count: breakdown.multiple,
-				pattern: 'hatch' as const
-			},
-			{ key: 'none', label: $t.arbiterV2.none, count: breakdown.none, pattern: 'hatch' as const }
-		];
 	}
 
 	const confidenceSegments = $derived<ShareSegment[]>([
@@ -195,20 +177,10 @@
 			<ArbiterV2StatsCards {stats} {rows} {data} {corpusTotal} />
 		</div>
 
-		<div class="panels-grid mb-6">
+		<div class="panels mb-6">
 			<ChartCard variant="arbiter">
 				<h2 class="panel-title">{$t.arbiterV2.byDimension}</h2>
-				<div class="dimension-list">
-					{#each stats.dimensions as breakdown (breakdown.dimension)}
-						<div class="dimension-row">
-							<span class="dimension-name">{dimensionName(breakdown.dimension)}</span>
-							<ShareBar
-								segments={dimensionSegments(breakdown)}
-								label={dimensionName(breakdown.dimension)}
-							/>
-						</div>
-					{/each}
-				</div>
+				<ArbiterV2DimensionVerdicts {stats} />
 			</ChartCard>
 
 			<ChartCard variant="arbiter">
@@ -225,7 +197,7 @@
 			<ChartCard variant="arbiter">
 				<h2 class="panel-title">{$t.arbiterV2.secondJudgeTitle}</h2>
 				<p class="section-lede">{secondJudgeNote}</p>
-				<div class="judge-scroll">
+				<div class="judge-scroll scroll-shadow-x">
 					<table class="judge-table">
 						<caption class="judge-caption">{$t.arbiterV2.secondJudgeTitle}</caption>
 						<thead>
@@ -334,9 +306,10 @@
 		margin: 0;
 	}
 
-	.panels-grid {
+	/* Stacked: side by side, the short confidence bar was stretched to the
+	   height of the verdict table and left mostly empty. */
+	.panels {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--width-chart-min)), 1fr));
 		gap: var(--space-6);
 	}
 
@@ -348,29 +321,7 @@
 		margin: 0 0 var(--space-4);
 	}
 
-	.dimension-list {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
-	}
-
-	.dimension-row {
-		display: grid;
-		grid-template-columns: 1fr;
-		gap: var(--space-2);
-		align-items: center;
-	}
-
-	.dimension-name {
-		font-family: var(--font-mono);
-		font-size: var(--font-size-eyebrow);
-		letter-spacing: var(--tracking-wider);
-		text-transform: uppercase;
-		color: var(--text-muted);
-	}
-
 	.judge-scroll {
-		overflow-x: auto;
 		margin-top: var(--space-3);
 	}
 
@@ -446,12 +397,5 @@
 
 	.loading-note {
 		color: var(--text-secondary);
-	}
-
-	@media (min-width: 640px) {
-		.dimension-row {
-			grid-template-columns: 10rem 1fr;
-			gap: var(--space-4);
-		}
 	}
 </style>

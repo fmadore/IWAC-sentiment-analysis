@@ -124,16 +124,83 @@ def test_extremes_stamps_are_optional_but_must_match_when_present(tmp_path):
         validate_extremes(CONTRACT_V2, set(IDS), tmp_path)
 
 
-def test_the_published_panel_arbiter_envelope_is_valid():
-    payload = json.loads(
+def published_arbiter() -> dict:
+    return json.loads(
         (
             Path(__file__).resolve().parents[1]
             / "ma-visualisation-sentiments/static/data/iwac_arbiter_evaluations_v2.json"
         ).read_text(encoding="utf-8")
     )
+
+
+def test_the_published_panel_arbiter_envelope_is_valid():
+    payload = published_arbiter()
     validate_arbiter_envelope(CONTRACT_V2, payload)
     payload["metadata"]["successful_evaluations"] += 1
     with pytest.raises(ContractError, match="count is stale"):
+        validate_arbiter_envelope(CONTRACT_V2, payload)
+
+
+CORRUPTIONS = {
+    "short-fingerprint": (lambda row: row.update(cache_fingerprint="abc123"), "64 lowercase hex"),
+    "uppercase-fingerprint": (
+        lambda row: row.update(cache_fingerprint=row["cache_fingerprint"].upper()),
+        "64 lowercase hex",
+    ),
+    "no-fingerprint": (lambda row: row.pop("cache_fingerprint"), "64 lowercase hex"),
+    "another-article": (lambda row: row["arbiter"].update(article_id="1"), "is for article '1'"),
+    "missing-field": (lambda row: row["arbiter"].pop("timestamp"), "published verdict's fields"),
+    "extra-field": (lambda row: row["arbiter"].update(notes=""), "published verdict's fields"),
+    "response-shape": (
+        lambda row: row["arbiter"]["polarity"].update(
+            arbiter_score=row["arbiter"]["polarity"].pop("score")
+        ),
+        "polarity does not have the published score's fields",
+    ),
+    "polarity-scale": (
+        lambda row: row["arbiter"]["polarity"].update(score="Negatif"),
+        "polarity score 'Negatif' is off",
+    ),
+    "subjectivity-label": (
+        lambda row: row["arbiter"]["subjectivity"].update(score="Mixte"),
+        "subjectivity score 'Mixte' is off",
+    ),
+    "centrality-scale": (
+        lambda row: row["arbiter"]["centrality"].update(score="Non applicable"),
+        "centrality score 'Non applicable' is off",
+    ),
+    "preferred-label": (
+        lambda row: row["arbiter"]["centrality"].update(preferred="f"),
+        "centrality preferred 'f'",
+    ),
+    "winner-label": (
+        lambda row: row["arbiter"].update(overall_winner="deepseek"),
+        "overall_winner 'deepseek'",
+    ),
+    "confidence": (
+        lambda row: row["arbiter"].update(confidence_level="certain"),
+        "unknown confidence_level 'certain'",
+    ),
+    "non-text": (
+        lambda row: row["arbiter"]["polarity"].update(justification=None),
+        "justification or explanation is not text",
+    ),
+}
+
+
+@pytest.mark.parametrize(("corrupt", "message"), CORRUPTIONS.values(), ids=CORRUPTIONS)
+def test_one_corrupted_verdict_is_rejected(corrupt, message):
+    payload = published_arbiter()
+    corrupt(payload["evaluations"][7])
+    with pytest.raises(ContractError, match=re.escape(message)):
+        validate_arbiter_envelope(CONTRACT_V2, payload)
+
+
+def test_a_repeated_fingerprint_is_rejected():
+    payload = published_arbiter()
+    first, second = payload["evaluations"][:2]
+    second["cache_fingerprint"] = first["cache_fingerprint"]
+    with pytest.raises(ContractError, match="repeats a cache_fingerprint"):
         validate_arbiter_envelope(CONTRACT_V2, payload)
 
 

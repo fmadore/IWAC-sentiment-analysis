@@ -266,6 +266,7 @@ export const en = {
 		comparison: 'Comparison',
 		seasonality: 'Seasonality',
 		ranking: 'Newspapers',
+		subjects: 'Subjects',
 		map: 'Map',
 		agreement: 'Agreement',
 		extremes: 'Extremes',
@@ -297,12 +298,11 @@ export const en = {
 	/* The standing introduction above each view. */
 	intro: {
 		label: 'About this dashboard',
-		title: 'Several machine readings of one press corpus',
-		body: 'A panel of {models} language models rated the {articles} press articles of this corpus on three dimensions: polarity, subjectivity, and how central Islam and Muslims are to each article.',
+		body: 'A panel of {models} language models rated the {articles} press articles of this corpus for polarity, subjectivity and how central Islam and Muslims are to each.',
 		bodyNoCount:
-			'A panel of {models} language models rated the press articles of this corpus on three dimensions: polarity, subjectivity, and how central Islam and Muslims are to each article.',
+			'A panel of {models} language models rated the press articles of this corpus for polarity, subjectivity and how central Islam and Muslims are to each.',
 		caveat:
-			'No model is the ground truth, and no human-coded reference sample exists yet. Agreement between the models therefore measures their consistency, not their accuracy.',
+			'None of them is the ground truth, and no human-coded sample exists yet: agreement between the models measures their consistency, not their accuracy.',
 		agreementLink: 'Where the models agree and disagree',
 		dismiss: 'Hide this introduction'
 	},
@@ -443,7 +443,7 @@ export const en = {
 			'Newspapers ranked by their average rating on the dimension you choose. The 95% confidence intervals describe within-sample uncertainty in those model ratings. They do not account for archival selection, missing articles or annotation error; this collection is not a random sample of all newspaper output.',
 		chartTitle: 'Newspapers ranked',
 		chartSubtitle: 'Mean with 95% CI · newspapers with at least {min} rated articles',
-		netPolarity: 'Net polarity',
+		meanPolarity: 'Mean polarity',
 		meanSubjectivity: 'Mean subjectivity',
 		meanCentrality: 'Mean centrality',
 		confidenceInterval: '95% CI',
@@ -454,11 +454,57 @@ export const en = {
 		positiveShare: 'Share positive',
 		negativeShare: 'Share negative',
 		netShare: 'Net share (positive − negative)',
+		// Toggle labels for the three share measures; the chart title spells them out.
+		positiveShort: '% positive',
+		negativeShort: '% negative',
+		netShort: 'Net %',
 		proportionSubtitle:
 			'Share with 95% CI (Wilson; net: normal approximation) · newspapers with at least {min} rated articles',
 		measureGroup: 'Measure',
 		readingNote:
-			'Newspapers whose intervals overlap cannot be put in order: their order within the overlap is not interpretable. The ranking is also one model’s: the other models of this generation order the same newspapers differently. The mean measures treat the ordinal codes (−2 to +2, or 1 to 5) as evenly spaced measurements, which they are not; the share measures avoid that assumption.'
+			'Newspapers whose intervals overlap cannot be put in order: their order within the overlap is not interpretable. The ranking is also one model’s: the other models of this generation order the same newspapers differently. The mean measures treat the ordinal codes (−2 to +2, or 1 to 5) as evenly spaced measurements, which they are not; the share measures avoid that assumption.',
+		matrixTitle: 'The same ranking under each model',
+		matrixSubtitle:
+			'Rank out of {count} newspapers · 1 is the highest mean · newspapers with at least {min} articles rated by every model',
+		rank: 'Rank',
+		medianRank: 'Median rank',
+		rankRange: 'Places moved',
+		matrixReading:
+			'The brighter the cell, the higher the model ranks the newspaper. Rows run by median rank, so a cell that breaks the shading of its row is a model that reads that newspaper unlike the others. Half of these newspapers move {range} places or more from one model to another. Ranks carry no confidence interval, and neighbouring ranks often rest on means that cannot be told apart.',
+		matrixFilters:
+			'Only the country and newspaper filters apply here: filtering by one model’s labels would choose the articles by the ratings being compared.',
+		matrixEmpty:
+			'Fewer than two newspapers have at least {min} articles rated by every model under the current filters.',
+		matrixCaption: 'Rank, mean and rated articles of each newspaper under each model'
+	},
+
+	// Sentiment by subject
+	subjects: {
+		title: 'Subjects',
+		subtitle:
+			'How articles are rated according to the subjects the collection’s cataloguers gave them. The dot is the selected model’s average, with its 95% confidence interval; the small marks are the other models’ averages over the same articles.',
+		chartTitle: 'Sentiment by subject',
+		chartSubtitle: 'Subjects with at least {min} rated articles · {shown} of {total} shown',
+		order: 'Order by',
+		orderMean: 'Average',
+		orderSpread: 'Gap between models',
+		orderCount: 'Articles',
+		rows: 'Show',
+		rowsShort: '{count} highest, {count} lowest',
+		rowsTop: 'First {count}',
+		rowsAll: 'All',
+		minimum: 'Minimum articles',
+		otherModels: 'Other models',
+		spread: 'Gap between models',
+		subject: 'Subject',
+		readingNote:
+			'A subject is a tag on the whole article, not a judgement on that subject: an article tagged Terrorism may be a call for peace. An article carries several subjects and counts under each, so the rows overlap and do not add up. Subjects whose intervals overlap cannot be put in order.',
+		panelNote:
+			'The gap is the distance between the highest and the lowest model average. It is given only when every model rated at least {min} of the articles.',
+		excludedNote: '{count} rarer subjects left out: fewer than {min} rated articles.',
+		noneAboveThreshold:
+			'No subject has at least {min} rated articles under the current filters. Lower the minimum to see more.',
+		caption: 'Subjects with the selected model’s average, its interval and every model’s average'
 	},
 
 	// Place map
@@ -466,6 +512,7 @@ export const en = {
 		title: 'Map',
 		subtitle:
 			'The places the articles name. One bubble per place, sized by the number of articles that mention it and coloured by the dimension you choose.',
+		articleMentioning: 'article mentioning this place',
 		articlesMentioning: 'articles mentioning this place',
 		meanOf: 'Mean {dimension}',
 		scoredArticles: 'Rated articles',
@@ -491,14 +538,17 @@ export const en = {
 		subtitle:
 			'Coverage across the Islamic lunar calendar. The Hijri year is about eleven days shorter than the Gregorian one, so a religious observance moves slowly through all twelve Gregorian months and this pattern cannot be seen in any view organised by year or month.',
 		chartTitle: 'Coverage by Hijri month',
-		chartSubtitle: 'Article volume and mean centrality across the lunar year',
+		chartSubtitle: 'Article volume, mean centrality and mean polarity across the lunar year',
+		measure: 'Average shown under the volume',
+		averagePolarity: 'Average polarity',
+		ratedPolarity: 'Rated for polarity (n)',
 		cycleLayout: 'Cycle',
 		coverageIndex: 'Coverage index',
 		calendarNote:
 			'Stored Umm al-Qura dates provide the IWAC chronology. A tabular civil conversion is used only when stored Hijri fields are unavailable. Neither calendar establishes the date of a locally observed religious event.',
 		undatedNote: '{count} articles left out: no full publication date.',
 		ordinalNote:
-			'Mean centrality is a mean of ordinal ranks (1–5), not a measured unit; n is the number of rated articles in each month. Hollow points rest on fewer than {min} rated articles.',
+			'The averages treat ordinal codes (centrality 1 to 5, polarity −2 to +2) as measured units, which they are not. Error bars are 95% intervals. Hollow points rest on fewer than {min} rated articles.',
 		ratedArticles: 'Rated articles (n)',
 		months: {
 			muharram: 'Muharram',
@@ -544,6 +594,18 @@ export const en = {
 		calibrationSubtitle: 'How often each model uses each point on the scale',
 
 		// Panel-wide consensus section
+		jumpLabel: 'Sections of this view',
+		jumpReliability: 'Reliability',
+		jumpApplicability: 'Applicability',
+		jumpPairs: 'Model pairs',
+		jumpCalibration: 'Use of the scale',
+		jumpConsensus: 'Disagreements',
+		jumpDirection: 'Direction',
+		jumpNewspapers: 'Newspapers',
+		jumpDissent: 'Dissenters',
+		jumpPatterns: 'Label patterns',
+		jumpFlow: 'Label flow',
+		jumpScatter: 'Kind of coverage',
 		scopeLabel: 'Comparison scope',
 		scopePair: 'Two models',
 		scopePanel: 'All models',
@@ -657,19 +719,21 @@ export const en = {
 		shareMode: 'Share',
 		pie: 'Pie chart',
 		polaritySubjectivityDistribution: 'Polarity × subjectivity distribution',
-		subtitle: 'How the corpus spreads across the polarity and subjectivity scales.'
+		subtitle: 'How the corpus spreads across the polarity, subjectivity and centrality scales.'
 	},
 
 	// Trends view
 	trends: {
 		lowSampleBand: 'n < {min}',
 		lowSampleNote:
-			'In share mode, shaded years rest on fewer than {min} rated articles: one article moves their bands by more than three percentage points. The tooltip gives each year’s n.',
+			'In share mode, the shading marks years with fewer than {min} rated articles, where one article moves the bands by more than three percentage points. It runs to the year on each side, because the bands are drawn from one yearly point to the next. The tooltip gives each year’s n.',
 		subtitle: 'How the ratings change over the years, for the corpus and for each newspaper.'
 	},
 
 	// Volume view
 	volume: {
+		partialYear:
+			'The collection stops in {month}, so {year} is not a full year: its low count is not a fall in coverage.',
 		subtitle: 'How many articles the corpus holds, year by year and country by country.'
 	},
 
@@ -678,6 +742,8 @@ export const en = {
 		minimumCount: 'Minimum annotated articles per cell',
 		scaleNote:
 			'Mean centrality uses the shared 1–5 scale. Missing and Not applicable ratings are excluded; n is the number of rated articles in each cell. These are means of ordinal ranks, not measured units.',
+		lowSampleNote:
+			'A dot marks the {count} cells out of {total} that rest on fewer than {min} rated articles, where a few articles can change the colour.',
 		hiddenCells: '{count} cells are hidden below the minimum sample size.',
 
 		subtitle:
@@ -687,6 +753,11 @@ export const en = {
 	// Correlation/Distribution view
 	correlation: {
 		subtitle: 'How the polarity and subjectivity ratings relate to each other.',
+		countsLayout: 'Counts',
+		sharesLayout: 'Shares',
+		sharesNote:
+			'Each column adds up to 100%: it shows how the articles of one polarity divide over the five subjectivity ratings, whatever their number. The count under each label says how many articles the column rests on.',
+		shareOfPolarity: 'Share of this polarity',
 		spearman: 'Spearman’s ρ',
 		strengthLabel: 'Strength',
 		rhoNote:
@@ -935,6 +1006,7 @@ export const en = {
 		close: 'Close',
 		all: 'All',
 		total: 'Total',
+		article: 'article',
 		articles: 'articles',
 		viewMore: 'View more',
 		viewLess: 'Back to list',
@@ -992,12 +1064,12 @@ export const en = {
 		articlesWithDifferences: 'On at least one dimension',
 		averageDiscrepancy: 'Average difference',
 		pointsPerArticle: 'Scale steps per article',
-		totalArticles: 'Total articles',
-		articlesAnalyzed: 'Articles compared',
+		totalArticles: 'Articles compared',
+		articlesAnalyzed: 'Rated by both models',
 		highConflicts: 'Sharp disagreements',
 		significantDifferences: 'Three or more steps apart',
 		averageDiscrepancyExplanation:
-			'The average gap between the two models per article, added up across the three dimensions (polarity + subjectivity + centrality) and counted in steps on the scale.',
+			'The average gap between the two models per article, added up across the three dimensions (polarity + subjectivity + centrality) and counted in steps on the scale. It covers every article both models rated in the chosen countries and newspapers, including those they agree on; the difference filter only changes the list below.',
 		breakdownByDimension: 'Breakdown by dimension',
 		enableComparisonMode: 'Enable comparison mode',
 		enableComparisonDescription:
@@ -1151,7 +1223,6 @@ export const en = {
 		arbiterRole: 'Third-party judge',
 		samplingFrameNote:
 			'The arbiter did not review the whole corpus. It reviewed the articles where the panel contradicts itself about whether the coverage is favourable or hostile, so every percentage below holds only where such a disagreement already exists. None of them measures which model is better across the corpus as a whole.',
-		articlesEvaluated: 'articles reviewed',
 		multiple: 'Several equally close',
 		none: 'None close',
 		overallVerdictsNote: 'One verdict per article, across all three dimensions at once',
@@ -1381,6 +1452,11 @@ export const en = {
 				title: 'Newspapers ranked',
 				description: 'newspapers ranked by their average rating, with confidence intervals',
 				keywords: 'newspapers, ranking, confidence intervals, press titles, mean sentiment'
+			},
+			subjects: {
+				title: 'Sentiment by subject',
+				description: 'how articles are rated according to their catalogued subjects',
+				keywords: 'subjects, keywords, topics, mean sentiment, confidence intervals'
 			},
 			map: {
 				title: 'Places mentioned',

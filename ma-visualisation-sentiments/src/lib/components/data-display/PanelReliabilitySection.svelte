@@ -147,22 +147,26 @@
 {/snippet}
 
 {#if panel}
-	<SectionHead title={$t.agreement.panelTitle} lede={$t.agreement.panelLede} />
+	<SectionHead
+		id="agreement-reliability"
+		title={$t.agreement.panelTitle}
+		lede={$t.agreement.panelLede}
+	/>
 
 	{#if isArchive}
 		{@render fleissCards()}
-		<p class="chart-note mb-4">{$t.reliability.archiveAlphaNote}</p>
+		<div class="mb-4"><p class="chart-note">{$t.reliability.archiveAlphaNote}</p></div>
 		{@render alphaCards()}
 	{:else}
 		{@render alphaCards()}
-		<p class="chart-note mb-4">{$t.reliability.alphaPolarityNote}</p>
+		<div class="mb-4"><p class="chart-note">{$t.reliability.alphaPolarityNote}</p></div>
 		{@render fleissCards()}
 	{/if}
 
 	{#if looRows.length > 1}
 		<ChartCard variant="comparison" class="mb-6">
 			<SectionHead title={$t.reliability.looTitle} lede={$t.reliability.looNote} />
-			<div class="table-scroll">
+			<div class="scroll-shadow-x">
 				<table class="table reliability-table">
 					<caption class="sr-only">
 						{$t.reliability.looTitle} — {dimensionLabels[dimension]}
@@ -198,7 +202,7 @@
 {/if}
 
 {#if applicability}
-	<ChartCard variant="comparison" class="mb-6">
+	<ChartCard id="agreement-applicability" variant="comparison" class="mb-6">
 		<SectionHead
 			title={$t.reliability.applicabilityTitle}
 			lede={$t.reliability.applicabilityLede}
@@ -255,7 +259,7 @@
 		</StatCardGrid>
 
 		<div class="table-pair">
-			<div class="table-scroll">
+			<div class="scroll-shadow-x">
 				<table class="table reliability-table">
 					<caption class="sr-only">{$t.reliability.applicabilityTitle}</caption>
 					<thead>
@@ -278,7 +282,7 @@
 					</tbody>
 				</table>
 			</div>
-			<div class="table-scroll">
+			<div class="scroll-shadow-x">
 				<table class="table reliability-table">
 					<caption class="sr-only">{$t.reliability.applicabilityModels}</caption>
 					<thead>
@@ -318,10 +322,6 @@
 		padding: var(--space-3) var(--space-4);
 		background: var(--surface-subtle);
 		border-left: 2px solid var(--accent);
-	}
-
-	.table-scroll {
-		overflow-x: auto;
 	}
 
 	.table-pair {

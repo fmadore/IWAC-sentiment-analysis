@@ -47,6 +47,7 @@
 	import PanelReliabilitySection from './PanelReliabilitySection.svelte';
 	import ModelAgreementOverview from '../viz/ModelAgreementOverview.svelte';
 	import ChartCard from '#lib/components/ui/ChartCard.svelte';
+	import SectionJumps from '#lib/components/common/SectionJumps.svelte';
 	import LoadingState from '#lib/components/common/LoadingState.svelte';
 	import TargetIcon from '@lucide/svelte/icons/target';
 	import ScaleIcon from '@lucide/svelte/icons/scale';
@@ -61,6 +62,21 @@
 	const scopeOptions = $derived([
 		{ value: 'pair', label: $t.agreement.scopePair, icon: GitCompareIcon },
 		{ value: 'panel', label: $t.agreement.scopePanel, icon: NetworkIcon }
+	]);
+
+	/** The panel scope's sections, in page order; each id is set where the section is drawn. */
+	const panelSections = $derived([
+		{ id: 'agreement-reliability', label: $t.agreement.jumpReliability },
+		{ id: 'agreement-applicability', label: $t.agreement.jumpApplicability },
+		{ id: 'agreement-pairs', label: $t.agreement.jumpPairs },
+		{ id: 'agreement-calibration', label: $t.agreement.jumpCalibration },
+		{ id: 'agreement-consensus', label: $t.agreement.jumpConsensus },
+		{ id: 'agreement-direction', label: $t.agreement.jumpDirection },
+		{ id: 'agreement-newspapers', label: $t.agreement.jumpNewspapers },
+		{ id: 'agreement-dissent', label: $t.agreement.jumpDissent },
+		{ id: 'agreement-patterns', label: $t.agreement.jumpPatterns },
+		{ id: 'agreement-flow', label: $t.agreement.jumpFlow },
+		{ id: 'agreement-scatter', label: $t.agreement.jumpScatter }
 	]);
 
 	const agreement = $derived(pairAgreement.current);
@@ -247,14 +263,16 @@
 			whole generation, so they move here rather than being rebuilt — this is
 			where they always belonged.
 		-->
+		<SectionJumps label={$t.agreement.jumpLabel} sections={panelSections} />
+
 		<PanelReliabilitySection dimension={analysisState.dimension} {dimensionLabels} />
 
-		<ChartCard variant="comparison" class="mb-6">
+		<ChartCard id="agreement-pairs" variant="comparison" class="mb-6">
 			<ModelAgreementOverview dimension={analysisState.dimension} />
 		</ChartCard>
 
 		{#if marginals}
-			<ChartCard variant="comparison" class="mb-6">
+			<ChartCard id="agreement-calibration" variant="comparison" class="mb-6">
 				<ModelCalibrationChart
 					marginals={marginals[analysisState.dimension]}
 					dimension={analysisState.dimension}

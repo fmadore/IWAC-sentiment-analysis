@@ -5,6 +5,7 @@
 	import FilterCard from '#lib/components/common/FilterCard.svelte';
 	import FilterChip from '#lib/components/common/FilterChip.svelte';
 	import SearchInput from '#lib/components/common/SearchInput.svelte';
+	import { searchKey } from '#lib/utils/sorting.js';
 
 	// Variables locales
 	let selectedJournals = $derived(filterState.journals);
@@ -14,17 +15,24 @@
 
 	let journals = $derived(articleState.journals);
 
-	// Filtrer les journaux selon le terme de recherche
+	/** Accents and case do not count: « evenement » finds « L’Événement ». */
+	const query = $derived(searchKey(searchTerm));
 	let filteredJournals = $derived(
-		journals.filter((journal) => journal.toLowerCase().includes(searchTerm.toLowerCase()))
+		query ? journals.filter((journal) => searchKey(journal).includes(query)) : journals
 	);
 
-	// Journaux à afficher (limités ou tous selon showAll)
+	/**
+	 * Collapsed, the list keeps its first titles and every selected one, so a
+	 * filter in force is never out of sight behind "View more".
+	 */
 	let displayedJournals = $derived(
-		showAll || searchTerm ? filteredJournals : filteredJournals.slice(0, INITIAL_DISPLAY_COUNT)
+		showAll || query
+			? filteredJournals
+			: filteredJournals.filter(
+					(journal, index) => index < INITIAL_DISPLAY_COUNT || selectedJournals.includes(journal)
+				)
 	);
-
-	let hasMoreJournals = $derived(filteredJournals.length > INITIAL_DISPLAY_COUNT);
+	let hiddenCount = $derived(filteredJournals.length - displayedJournals.length);
 
 	function toggleJournal(journal: string) {
 		const updated = selectedJournals.includes(journal)
@@ -57,7 +65,7 @@
 		{/if}
 
 		<!-- Results counter -->
-		{#if searchTerm}
+		{#if query}
 			<div class="results-count">
 				{$t.filters.showingJournals}
 				{filteredJournals.length}
@@ -79,11 +87,9 @@
 
 	{#snippet footer()}
 		<!-- Show more/less button -->
-		{#if hasMoreJournals && !searchTerm}
-			<button class="toggle-btn" onclick={toggleShowAll}>
-				{showAll
-					? `${$t.common.viewLess} (${INITIAL_DISPLAY_COUNT})`
-					: `${$t.common.viewMore} (+${filteredJournals.length - INITIAL_DISPLAY_COUNT})`}
+		{#if !query && (showAll ? journals.length > INITIAL_DISPLAY_COUNT : hiddenCount > 0)}
+			<button type="button" class="toggle-btn" aria-expanded={showAll} onclick={toggleShowAll}>
+				{showAll ? $t.common.viewLess : `${$t.common.viewMore} (+${hiddenCount})`}
 			</button>
 		{/if}
 	{/snippet}

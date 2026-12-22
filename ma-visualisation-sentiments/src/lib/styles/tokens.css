@@ -339,7 +339,6 @@
 	/* --- Extreme: reuses subjectivity-5 (warm/loud) so 'extreme' reads as
 	   intensity, not a separate brand --- */
 	--sentiment-extreme: var(--sentiment-subjectivity-5);
-	--sentiment-extreme-accent: var(--sentiment-subjectivity-3);
 	--sentiment-extreme-bg: var(--sentiment-subjectivity-5-bg);
 	--sentiment-extreme-border: var(--sentiment-subjectivity-5-border);
 
@@ -411,6 +410,24 @@
 	--chart-text-muted: oklch(0.74 0.005 260);
 	--chart-text-subtle: oklch(0.62 0.005 260);
 	--chart-tooltip-bg: oklch(0.2 0.012 260);
+
+	/* --- Categorical chart palette: models, countries, newspapers.
+	   Mirrored as hex by `seriesColorPalette` in chartTheme.ts, in this order;
+	   the palette test compares the two and keeps the first six at least 8
+	   apart (OKLab ΔE × 100). No CSS rule reads these: they are here so the
+	   chart copies have a definition to match. --- */
+	--series-1: oklch(0.72 0.1 245); /* steel blue */
+	--series-2: oklch(0.74 0.1 195); /* teal */
+	--series-3: oklch(0.78 0.13 80); /* amber */
+	--series-4: oklch(0.72 0.11 320); /* muted magenta */
+	--series-5: oklch(0.8 0.1 0); /* light pink */
+	--series-6: oklch(0.68 0.13 287); /* violet */
+	--series-7: oklch(0.78 0.1 60); /* ochre */
+	--series-8: oklch(0.72 0.07 210); /* slate */
+	--series-9: oklch(0.78 0.09 95); /* wheat */
+	--series-10: oklch(0.72 0.1 350); /* muted rose */
+	--series-11: oklch(0.74 0.06 230); /* pale steel */
+	--series-12: oklch(0.76 0.08 130); /* sage */
 
 	/* --- Editorial accent — replaces Skeleton Cerberus's purple primary.
 	   A muted ochre/amber that reads as "investigative wire" rather than
@@ -533,6 +550,8 @@
 	--header-height: 6rem; /* 96px */
 	/* Sticky filter-rail clearance below the AppHeader, plus breathing room. */
 	--rail-top: calc(var(--header-height) + var(--space-2));
+	/* Clears the header and the jump row stuck under it. */
+	--section-jump-offset: calc(var(--header-height) + 4rem);
 
 	/* --- Spacing Scale (4px base) --- */
 	--space-0: 0;
@@ -730,6 +749,23 @@
 	--focus-outline: 2px solid var(--focus-outline-color);
 	--focus-outline-offset: 2px;
 	--ring-focus: 0 0 0 3px color-mix(in oklab, var(--accent) 38%, transparent);
+
+	/* --- Component knobs. A component reads these; a caller retints it by
+	   setting one on any ancestor. The defaults live here, not on the
+	   component's own element: a declaration there would beat every value
+	   inherited from a caller, which is how the arbiter's amber page marker
+	   and the tinted spinners went unpainted. --- */
+	--pagination-active-bg: var(--accent-soft);
+	--pagination-active-border: var(--accent-border);
+	--pagination-active-text: var(--accent);
+	--segmented-active-fg: var(--accent);
+	--segmented-active-bg: var(--accent-soft);
+	--spinner-track: var(--surface-active);
+	--spinner-accent: var(--color-primary-500);
+	--range-accent: var(--sentiment-comparison);
+	--range-accent-light: var(--sentiment-comparison-light);
+	--toggle-active-bg: var(--sentiment-comparison);
+	--toggle-active-bg-hover: var(--sentiment-comparison-light);
 
 	/* Force dark scheme for this app */
 	color-scheme: dark;

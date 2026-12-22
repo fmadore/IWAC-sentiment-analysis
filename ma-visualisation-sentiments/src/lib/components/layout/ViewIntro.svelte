@@ -43,9 +43,8 @@
 {#if !dismissed}
 	<aside class="view-intro" aria-label={$t.intro.label}>
 		<div class="intro-text">
-			<p class="intro-title">{$t.intro.title}</p>
-			<p class="intro-body">{body}</p>
 			<p class="intro-body">
+				{body}
 				{$t.intro.caveat}
 				{#if uiState.activeView !== 'agreement'}
 					<button type="button" class="intro-link" onclick={() => uiState.showView('agreement')}>
@@ -65,8 +64,8 @@
 		display: flex;
 		align-items: flex-start;
 		gap: var(--space-3);
-		padding: var(--space-3) var(--space-4);
-		margin-bottom: var(--space-3);
+		padding: var(--space-2) var(--space-4);
+		margin-bottom: var(--space-1);
 		background: var(--surface-card);
 		border: 1px solid var(--border-subtle);
 		border-radius: var(--radius-panel);
@@ -77,26 +76,12 @@
 		min-width: 0;
 	}
 
-	.intro-title {
-		font-family: var(--font-mono);
-		font-size: var(--font-size-eyebrow);
-		font-weight: var(--font-weight-semibold);
-		text-transform: uppercase;
-		letter-spacing: var(--tracking-wider);
-		color: var(--text-muted);
-		margin: 0 0 var(--space-1);
-	}
-
 	.intro-body {
 		font-size: var(--font-size-sm);
 		line-height: var(--line-height-relaxed);
 		color: var(--text-secondary);
-		max-width: var(--prose-width);
+		text-wrap: pretty;
 		margin: 0;
-	}
-
-	.intro-body + .intro-body {
-		margin-top: var(--space-1);
 	}
 
 	/* A link in the prose's voice; a button because it changes the view

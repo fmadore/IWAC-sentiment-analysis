@@ -30,6 +30,8 @@
 		size = 'md'
 	}: Props = $props();
 
+	let input = $state<HTMLInputElement>();
+
 	function handleInput(event: Event) {
 		const target = event.target as HTMLInputElement;
 		value = target.value;
@@ -40,6 +42,12 @@
 		value = '';
 		onchange?.('');
 		onclear?.();
+	}
+
+	/** The clear button goes away with the text: hand its focus to the field. */
+	function clearFromButton() {
+		handleClear();
+		input?.focus();
 	}
 
 	function handleKeydown(event: KeyboardEvent) {
@@ -59,6 +67,7 @@
 		<SearchIcon size={size === 'sm' ? 14 : 16} class="search-icon" />
 	{/if}
 	<input
+		bind:this={input}
 		type="text"
 		placeholder={placeholder ?? $t.audit.search}
 		aria-label={placeholder ?? $t.audit.search}
@@ -71,7 +80,7 @@
 	/>
 	{#if value}
 		<button
-			onclick={handleClear}
+			onclick={clearFromButton}
 			class="search-clear"
 			aria-label={$t.audit.clearSearch}
 			type="button"

@@ -58,5 +58,3 @@ export const URL_PARAMS = {
 	/** Chart interactions (hidden series, zoom), as JSON. */
 	chartState: 'chartState'
 } as const;
-
-export type URLParamKey = keyof typeof URL_PARAMS;

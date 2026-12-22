@@ -14,9 +14,11 @@
 	margin-bottom: var(--space-4);
 }
 
+/* A row that wraps between controls, never inside one: a crowded toolbar puts
+   its last group on a second line instead of squeezing every label. */
 @media (min-width: 640px) {
 	.chart-toolbar {
-		flex-direction: row;
+		flex-flow: row wrap;
 	}
 }
 
@@ -28,6 +30,75 @@
 @media (min-width: 640px) {
 	.chart-container {
 		padding: var(--space-4);
+	}
+}
+
+/* -----------------------------------------------------------------------------
+   Segmented toggle: a few mutually exclusive options in one track
+   (DESIGN.md, Buttons & toggles). Buttons are `aria-pressed` with the state in
+   `data-active`. The active colours are knobs, set on any ancestor.
+   Nothing here clips: a button's focus outline must stay whole.
+   ----------------------------------------------------------------------------- */
+.segmented {
+	display: inline-flex;
+	/* Options move to a second row before they leave a narrow card. */
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 1px;
+	padding: 2px;
+	background: var(--surface-nested);
+	border: 1px solid var(--border-subtle);
+	border-radius: var(--radius-panel);
+}
+
+.segmented-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-1-5);
+	/* 40px where fingers are, compact where a pointer is likelier. */
+	min-height: var(--size-control-lg);
+	padding: var(--space-1-5) var(--space-2);
+	font-family: var(--font-mono);
+	font-size: var(--font-size-xs);
+	font-weight: var(--font-weight-medium);
+	letter-spacing: var(--tracking-wide);
+	text-transform: uppercase;
+	color: var(--text-muted);
+	background: transparent;
+	border: none;
+	border-radius: var(--radius-hairline);
+	cursor: pointer;
+	transition:
+		background-color var(--timing-fast) var(--easing-default),
+		color var(--timing-fast) var(--easing-default);
+}
+
+.segmented-btn:hover:not(:disabled, [data-active='true']) {
+	color: var(--text-primary);
+	background: var(--surface-hover);
+}
+
+.segmented-btn[data-active='true'] {
+	color: var(--segmented-active-fg);
+	background: var(--segmented-active-bg);
+}
+
+.segmented-btn:disabled {
+	color: var(--text-disabled);
+	cursor: not-allowed;
+}
+
+@media (min-width: 640px) {
+	.segmented-btn {
+		min-height: var(--size-control-sm);
+		padding: var(--space-1-5) var(--space-3);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.segmented-btn {
+		transition: none;
 	}
 }
 
@@ -110,6 +181,12 @@
 /* -----------------------------------------------------------------------------
    Table Styling
    ----------------------------------------------------------------------------- */
+/* What a page change scrolls back to (utils/tableScroll.ts): the header is
+   sticky, so the browser has to stop short of it. */
+.table-anchor {
+	scroll-margin-top: calc(var(--header-height) + var(--space-3));
+}
+
 .table-container {
 	border-radius: var(--radius-panel);
 	/* `auto`, not `hidden`: when the content column is narrow (e.g. beside the

@@ -171,17 +171,6 @@ describe('datasetState.isComparisonMode', () => {
 		datasetState.isComparisonMode = true;
 		expect(datasetState.isComparisonMode).toBe(true);
 	});
-
-	it('toggles from false to true', () => {
-		datasetState.toggleComparisonMode();
-		expect(datasetState.isComparisonMode).toBe(true);
-	});
-
-	it('toggles from true to false', () => {
-		datasetState.isComparisonMode = true;
-		datasetState.toggleComparisonMode();
-		expect(datasetState.isComparisonMode).toBe(false);
-	});
 });
 
 describe('datasetState.pair', () => {

@@ -1,8 +1,9 @@
 <!--
   HijriSeasonalityChart Component
 
-  Coverage volume and mean centrality across the twelve Hijri months, on a
-  polar axis (the calendar is a cycle, so a cycle is the honest shape).
+  Coverage volume, mean centrality and mean polarity across the twelve Hijri
+  months. The volume is drawn on a polar axis by default (the calendar is a
+  cycle); the bar layout sets either mean under it, in a panel of its own.
 
   Every other temporal view in this app buckets by Gregorian year or month.
   On those axes IWAC coverage looks nearly flat across the year, because the
@@ -10,13 +11,12 @@
   pattern across all twelve Gregorian months over a 60-year corpus. Bucketed
   by Hijri month instead, coverage nearly doubles in Ramadan and the hajj
   months — and what gets published in them is also markedly more centred on
-  Islam, which is why mean centrality rides on the same chart rather than a
-  separate one.
+  Islam and rated more positively, which is why the means share the calendar.
 -->
 <script lang="ts">
 	import { viewOptionsState } from '#lib/stores/view-options.svelte.js';
 	import Chart from './CitableChart.svelte';
-	import { dec, num } from '#lib/i18n/utils.js';
+	import { articleCount, dec, num } from '#lib/i18n/utils.js';
 	import { init } from '#lib/utils/echartsSetup.js';
 	import type { EChartsOption } from 'echarts';
 	import { isCompactWidth } from '#lib/utils/viewport.svelte.js';
@@ -26,7 +26,10 @@
 	import { articleState } from '#lib/stores/index.js';
 	import { t } from '#lib/i18n/index.js';
 	import { centralityScores } from '#lib/stores/derivations.js';
-	import { aggregateByHijriMonth } from '#lib/utils/chartAggregators.js';
+	import { aggregateByHijriMonth, type HijriMonthMean } from '#lib/utils/chartAggregators.js';
+	import { tooltipHeader, tooltipPanel, tooltipRow } from '#lib/utils/chartFormatters.js';
+	import { fittedScale } from '#lib/utils/measureDisplay.js';
+	import { MEASURE_SCALES } from '#lib/utils/newspaperRanking.js';
 	import { HIJRI_MONTH_KEYS } from '#lib/utils/hijri.js';
 	import { isLowN, LOW_N_THRESHOLD } from '#lib/utils/stats.js';
 	import DatasetBadge from '../ui/DatasetBadge.svelte';
@@ -37,10 +40,11 @@
 		seriesColorPalette,
 		chartColors,
 		getTooltipConfig,
-		getLegendConfig,
 		getAxisLabelStyle
 	} from '#lib/utils/chartTheme.js';
 	import CircleIcon from '@lucide/svelte/icons/circle';
+	import CrosshairIcon from '@lucide/svelte/icons/crosshair';
+	import SmileIcon from '@lucide/svelte/icons/smile';
 	import BarChart3Icon from '@lucide/svelte/icons/bar-chart-3';
 
 	let containerWidth = $state<number>();
@@ -63,10 +67,40 @@
 	/** Months carrying a major observance get a brighter fill and a legend note. */
 	const OBSERVANCE_INDICES = new Set([8, 9, 11]); // Ramadan, Shawwal, Dhu al-Hijjah
 
-	// The title lives in the DOM (ChartCard's h2), not in the canvas.
-	let headingTitle = $derived(
-		`${$t.seasonality.chartTitle} (${$num(seasonality.total)} ${$t.common.articles})`
+	/** The mean drawn under the volume in the bar layout. */
+	let measure = $derived(
+		viewOptionsState.seasonalityMeasure === 'polarity'
+			? {
+					key: 'polarity' as const,
+					label: $t.seasonality.averagePolarity,
+					// From neutral outwards: the zero is the reference a mean is read against.
+					scale: fittedScale(
+						'polarity',
+						seasonality.buckets.flatMap(({ polarity }) =>
+							polarity.low === null || polarity.high === null ? [] : [polarity.low, polarity.high]
+						)
+					)
+				}
+			: {
+					key: 'centrality' as const,
+					label: $t.filters.averageCentrality,
+					// The whole scale, so half a point is not misread as a swing.
+					scale: MEASURE_SCALES.centrality
+				}
 	);
+
+	let measureOptions = $derived([
+		{ value: 'centrality', label: $t.filters.centrality, icon: CrosshairIcon },
+		{ value: 'polarity', label: $t.filters.polarity, icon: SmileIcon }
+	]);
+
+	/** Mean and its n, as the tooltip gives them. */
+	function meanText({ mean, n }: HijriMonthMean): string {
+		return mean === null ? '—' : `${$dec(mean, 2)} (n = ${$num(n)})`;
+	}
+
+	// The title lives in the DOM (ChartCard's h2), not in the canvas.
+	let headingTitle = $derived(`${$t.seasonality.chartTitle} (${$articleCount(seasonality.total)})`);
 	const heading = useChartCardHeading(() => ({
 		title: headingTitle,
 		subtitle: $t.seasonality.chartSubtitle
@@ -85,14 +119,14 @@
 			itemStyle: { color: barColor(i) }
 		}));
 
+		const means = buckets.map((bucket) => bucket[measure.key]);
 		// A month whose mean rests on few rated articles is drawn as a hollow,
 		// faded point: still there, visibly weaker. Only the mean is affected —
 		// the bar is a count, and a small count is exact.
-		const centralityData = buckets.map((bucket) =>
-			bucket.meanCentrality === null || !isLowN(bucket.analyzed)
-				? bucket.meanCentrality
-				: { value: bucket.meanCentrality, symbol: 'emptyCircle', itemStyle: { opacity: 0.45 } }
-		);
+		const datum = ({ mean, n }: HijriMonthMean) =>
+			mean === null || !isLowN(n)
+				? mean
+				: { value: mean, symbol: 'emptyCircle', itemStyle: { opacity: 0.45 } };
 
 		const tooltipConfig = getTooltipConfig(isMobile);
 
@@ -103,23 +137,14 @@
 			const bucket = buckets[i];
 			if (!bucket) return '';
 
-			return `<div style="min-width:210px;">
-				<div style="font-weight:600;margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid ${chartColors.border.light};">${names[i]}</div>
-				<div style="display:flex;justify-content:space-between;padding:2px 0;">
-					<span>${currentT.common.articles}:</span><strong>${$num(bucket.count)}</strong>
-				</div>
-				<div style="display:flex;justify-content:space-between;padding:2px 0;">
-					<span>${currentT.seasonality.coverageIndex}:</span><strong>${$dec(bucket.index, 2)}×</strong>
-				</div>
-				<div style="display:flex;justify-content:space-between;padding:2px 0;">
-					<span>${currentT.filters.averageCentrality}:</span><strong>${
-						bucket.meanCentrality === null ? '—' : $dec(bucket.meanCentrality, 2)
-					}</strong>
-				</div>
-				<div style="display:flex;justify-content:space-between;padding:2px 0;">
-					<span>${currentT.seasonality.ratedArticles}:</span><strong>${$num(bucket.analyzed)}</strong>
-				</div>
-			</div>`;
+			return tooltipPanel(
+				240,
+				tooltipHeader(names[i]),
+				tooltipRow(currentT.common.articles, $num(bucket.count)),
+				tooltipRow(currentT.seasonality.coverageIndex, `${$dec(bucket.index, 2)}×`),
+				tooltipRow(currentT.filters.averageCentrality, meanText(bucket.centrality)),
+				tooltipRow(currentT.seasonality.averagePolarity, meanText(bucket.polarity))
+			);
 		};
 
 		if (viewOptionsState.seasonalityChart === 'polar') {
@@ -135,7 +160,7 @@
 					clockwise: true,
 					axisLabel: {
 						...getAxisLabelStyle(isMobile),
-						fontSize: isMobile ? 8 : 10
+						fontSize: 11
 					},
 					axisLine: { lineStyle: { color: chartColors.border.subtle } },
 					axisTick: { show: false }
@@ -161,6 +186,22 @@
 			} as EChartsOption;
 		}
 
+		const x = {
+			type: 'category',
+			data: names,
+			axisLine: { lineStyle: { color: chartColors.border.subtle } },
+			axisTick: { alignWithLabel: true, lineStyle: { color: chartColors.axis.tickLine } }
+		};
+		const nameTextStyle = {
+			color: chartColors.text.secondary,
+			fontSize: 11,
+			fontFamily: '"JetBrains Mono", ui-monospace, monospace',
+			align: 'left'
+		};
+		const { scale, label } = measure;
+
+		// Two panels over one calendar, not two scales on one: a count and a mean
+		// share no unit, so where a bar met the line meant nothing.
 		return {
 			backgroundColor: 'transparent',
 			tooltip: {
@@ -172,80 +213,103 @@
 				},
 				formatter: tooltipFormatter
 			},
-			legend: {
-				...getLegendConfig(isMobile),
-				data: [currentT.common.articles, currentT.filters.averageCentrality],
-				top: 0
-			},
-			grid: {
-				top: isMobile ? '14%' : '10%',
-				bottom: isMobile ? '20%' : '12%',
-				left: isMobile ? '12%' : '7%',
-				right: isMobile ? '12%' : '7%',
-				containLabel: true
-			},
-			xAxis: {
-				type: 'category',
-				data: names,
-				axisLabel: {
-					...getAxisLabelStyle(isMobile),
-					interval: 0,
-					rotate: isMobile ? 60 : 30
-				},
-				axisLine: { lineStyle: { color: chartColors.border.subtle } },
-				axisTick: { alignWithLabel: true, lineStyle: { color: chartColors.axis.tickLine } }
-			},
+			axisPointer: { link: [{ xAxisIndex: 'all' }] },
+			// Explicit margins, not containLabel: each panel would otherwise size its
+			// own label gutter and the months would no longer line up.
+			grid: [
+				{ top: 28, height: isMobile ? 150 : 210, left: 52, right: 12 },
+				{ top: isMobile ? 226 : 288, bottom: isMobile ? 84 : 64, left: 52, right: 12 }
+			],
+			xAxis: [
+				{ ...x, gridIndex: 0, axisLabel: { show: false } },
+				{
+					...x,
+					gridIndex: 1,
+					// The month names stay under the lower panel however far below zero
+					// its polarity scale runs.
+					axisLine: { ...x.axisLine, onZero: false },
+					axisLabel: {
+						...getAxisLabelStyle(isMobile),
+						interval: 0,
+						rotate: isMobile ? 60 : 30
+					}
+				}
+			],
 			yAxis: [
 				{
 					type: 'value',
+					gridIndex: 0,
 					name: currentT.common.articles,
-					nameTextStyle: {
-						color: chartColors.text.secondary,
-						fontSize: isMobile ? 9 : 11,
-						fontFamily: '"JetBrains Mono", ui-monospace, monospace'
+					nameTextStyle,
+					axisLabel: {
+						...getAxisLabelStyle(isMobile),
+						formatter: (value: number) => $num(value)
 					},
-					axisLabel: getAxisLabelStyle(isMobile),
 					splitLine: { lineStyle: { color: chartColors.border.subtle } }
 				},
 				{
 					type: 'value',
-					name: currentT.filters.averageCentrality,
-					// Pinned to the actual 1-5 scale so the line can't be misread as
-					// swinging wildly when it moves half a point.
-					min: 1,
-					max: 5,
-					nameTextStyle: {
-						color: chartColors.text.secondary,
-						fontSize: isMobile ? 9 : 11,
-						fontFamily: '"JetBrains Mono", ui-monospace, monospace'
+					gridIndex: 1,
+					name: label,
+					min: scale.min,
+					max: scale.max,
+					interval: (scale.max - scale.min) / 4,
+					nameTextStyle,
+					axisLabel: {
+						...getAxisLabelStyle(isMobile),
+						formatter: (value: number) => $num(value)
 					},
-					axisLabel: getAxisLabelStyle(isMobile),
-					splitLine: { show: false }
+					splitLine: { lineStyle: { color: chartColors.border.subtle } }
 				}
 			],
 			series: [
 				{
 					name: currentT.common.articles,
 					type: 'bar',
-					// Series colour drives the legend swatch; the per-datum overrides
-					// in volumeData still brighten the observance months.
-					color: centralityColors['Secondaire'],
+					xAxisIndex: 0,
+					yAxisIndex: 0,
 					data: volumeData,
+					barCategoryGap: '30%',
 					itemStyle: { borderRadius: 0 }
 				},
 				{
-					name: currentT.filters.averageCentrality,
-					type: 'line',
+					name: currentT.ranking.confidenceInterval,
+					type: 'custom',
+					xAxisIndex: 1,
 					yAxisIndex: 1,
-					data: centralityData,
+					silent: true,
+					data: means.map((entry, i) => [i, entry.mean ?? NaN]),
+					renderItem: (
+						params: { dataIndex: number },
+						api: { coord: (point: [number, number]) => [number, number] }
+					) => {
+						const { low, high } = means[params.dataIndex];
+						if (low === null || high === null) return { type: 'group', children: [] };
+						const [cx, y1] = api.coord([params.dataIndex, low]);
+						const [, y2] = api.coord([params.dataIndex, high]);
+						return {
+							type: 'line',
+							shape: { x1: cx, x2: cx, y1, y2 },
+							style: { stroke: chartColors.text.muted, lineWidth: 1.5 }
+						};
+					},
+					z: 1
+				},
+				{
+					name: label,
+					type: 'line',
+					xAxisIndex: 1,
+					yAxisIndex: 1,
+					data: means.map(datum),
 					connectNulls: false,
 					smooth: false,
-					symbolSize: 6,
-					// Steel-blue, not the chrome amber the bars use — the line is a
-					// different measure on a different axis and must not read as more
-					// of the same series.
+					// Filled: the line series' own default is the hollow circle, which here
+					// means a month with few rated articles.
+					symbol: 'circle',
+					symbolSize: 8,
 					color: seriesColorPalette[0],
-					lineStyle: { width: 2 }
+					lineStyle: { width: 2 },
+					z: 2
 				}
 			]
 		} as EChartsOption;
@@ -258,12 +322,24 @@
 {#if articleState.filtered.length > 0}
 	<div class="chart-toolbar">
 		<DatasetBadge size="sm" />
-		<ChartTypeToggle
-			options={layoutOptions}
-			value={viewOptionsState.seasonalityChart}
-			onChange={(value) => (viewOptionsState.seasonalityChart = value as 'polar' | 'bar')}
-			ariaLabel={$t.seasonality.chartTitle}
-		/>
+		<div class="flex flex-wrap justify-center gap-2">
+			<ChartTypeToggle
+				options={layoutOptions}
+				value={viewOptionsState.seasonalityChart}
+				onChange={(value) => (viewOptionsState.seasonalityChart = value as 'polar' | 'bar')}
+				ariaLabel={$t.seasonality.chartTitle}
+			/>
+			<!-- The cycle draws the volume alone; both means are in its tooltip. -->
+			{#if viewOptionsState.seasonalityChart === 'bar'}
+				<ChartTypeToggle
+					options={measureOptions}
+					value={viewOptionsState.seasonalityMeasure}
+					onChange={(value) =>
+						(viewOptionsState.seasonalityMeasure = value as 'centrality' | 'polarity')}
+					ariaLabel={$t.seasonality.measure}
+				/>
+			{/if}
+		</div>
 	</div>
 
 	<div
@@ -287,14 +363,18 @@
 			{ label: $t.chartData.articles, format: 'integer' },
 			{ label: $t.chartData.coverageIndex, format: 'decimal', digits: 2 },
 			{ label: $t.chartData.meanCentrality, format: 'decimal', digits: 2 },
-			{ label: $t.seasonality.ratedArticles, format: 'integer' }
+			{ label: $t.seasonality.ratedArticles, format: 'integer' },
+			{ label: $t.seasonality.averagePolarity, format: 'decimal', digits: 2 },
+			{ label: $t.seasonality.ratedPolarity, format: 'integer' }
 		]}
 		rows={seasonality.buckets.map((bucket, i) => [
 			monthNames[i],
 			bucket.count,
 			bucket.index,
-			bucket.meanCentrality,
-			bucket.analyzed
+			bucket.centrality.mean,
+			bucket.centrality.n,
+			bucket.polarity.mean,
+			bucket.polarity.n
 		])}
 		filenamePrefix="iwac-hijri-seasonality"
 		caption={$t.chartData.seasonalityCaption}

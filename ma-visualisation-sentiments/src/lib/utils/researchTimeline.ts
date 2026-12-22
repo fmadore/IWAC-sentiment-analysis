@@ -1,6 +1,7 @@
 import type { Article } from '#lib/types/data.js';
 import { CENTRALITY_ORDER, POLARITY_ORDER } from '#lib/domain/sentimentContract.js';
 import { extractYear } from './chartAggregators';
+import { periodRange } from './periods';
 import { getJournalName } from './format';
 import { wilsonInterval, type ProportionInterval } from './stats';
 
@@ -63,17 +64,6 @@ export function targetRating(
 
 export function periodOf(year: number, period: HistoricalPeriod): number {
 	return period === 'decade' ? Math.floor(year / 10) * 10 : year;
-}
-
-function periodRange(periods: Iterable<number>, step: number): number[] {
-	const values = [...periods];
-	if (!values.length) return [];
-	const minimum = Math.min(...values);
-	const maximum = Math.max(...values);
-	return Array.from(
-		{ length: Math.floor((maximum - minimum) / step) + 1 },
-		(_, i) => minimum + i * step
-	);
 }
 
 export interface HistoricalBucket {

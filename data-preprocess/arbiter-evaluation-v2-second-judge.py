@@ -62,9 +62,9 @@ Output: ma-visualisation-sentiments/static/data/iwac_arbiter_evaluations_v2_<jud
 """
 
 import argparse
-import json
 import os
 import random
+import re
 from dataclasses import asdict
 from datetime import date
 from functools import partial
@@ -87,9 +87,8 @@ from iwac_preprocess.arbiter_judges import (
     judge_panel,
     prefix_chars,
 )
-from iwac_preprocess.arbiter_lifecycle import CACHE_FILENAME, CacheUnreadableError
+from iwac_preprocess.arbiter_lifecycle import CACHE_FILENAME
 from iwac_preprocess.arbiter_prompt import (
-    ARBITER_MAX_INPUT_CHARS,
     BLIND_LABELS,
     DEFAULT_PROMPT_VERSION,
     create_arbiter_prompt,
@@ -106,13 +105,17 @@ from iwac_preprocess.arbiter_run import (
     EvaluationResult,
     PanelRun,
     add_run_arguments,
+    exit_code,
     load_env,
     load_panel_records,
     load_panel_texts,
-    plan_revisions,
+    load_run_scores,
+    load_run_texts,
+    panel_fingerprint,
+    panel_metadata,
     positive_limit,
-    recorded_revisions,
-    require_revision,
+    publish_arbiter_file,
+    recorded_run,
     run_locked,
 )
 from iwac_preprocess.arbiter_schema import ArbiterResponseV2, convert_response, inline_json_schema
@@ -121,26 +124,19 @@ from iwac_preprocess.arbiter_selection import (
     FRAME_RECUSED,
     FRAMES,
     RULE_VALENCE,
-    SelectionError,
     apply_limit,
     attach_full_text,
-    check_text_coverage,
     classify_frame,
     find_three_way_conflicts,
     flips_over,
     project_to_panel,
 )
-from iwac_preprocess.publication import publish_json_files
-from iwac_preprocess.source import SourceScopeError
 from pydantic import ValidationError
 from shared import (
     CONTRACT_V2,
-    HF_FULL_REPO_ID,
-    HF_REPO_ID,
     get_logger,
     get_staging_dir,
     get_webapp_data_dir,
-    three_way_cache_fingerprint,
 )
 from validate_generated_data import ARBITER_V2_FILENAME, validate_second_judge_envelope
 
@@ -170,8 +166,32 @@ STAGING_TEMPLATE = "arbiter-v2-{judge}"
 # Flattened once: the Interactions API takes a JSON Schema, not a class.
 RESPONSE_SCHEMA = inline_json_schema(ArbiterResponseV2)
 
-# Interaction states that mean the budget ran out before the answer did.
-TRUNCATED_STATUSES = frozenset({"incomplete", "budget_exceeded"})
+# Interaction states that mean the budget ran out before the answer did. The
+# last one is what a cut-off answer looks like with `automatic_continuation`
+# off (see `evaluate_with_gemini`).
+TRUNCATED_STATUSES = frozenset({"incomplete", "budget_exceeded", "requires_continuation"})
+
+# What an error says when the provider blocked the content. The interaction has
+# no finish reason or safety field: a block can only surface as an entry of
+# `errors`, or as the error of an output step.
+BLOCK_REASON = re.compile(
+    r"safety|prohibited|blocklist|blocked|spii|recitation|refus|content.?filter", re.IGNORECASE
+)
+
+
+def block_reason(interaction: Any) -> str | None:
+    """The provider's own words when it blocked an answer, or None if it gave no reason."""
+    errors = list(getattr(interaction, "errors", None) or [])
+    errors += [getattr(step, "error", None) for step in getattr(interaction, "steps", None) or []]
+    for error in errors:
+        if error is None:
+            continue
+        said = " ".join(
+            str(getattr(error, name, None) or "") for name in ("code", "message", "details")
+        ).strip()
+        if BLOCK_REASON.search(said):
+            return said
+    return None
 
 
 def output_filename(judge: JudgeSpec) -> str:
@@ -235,6 +255,12 @@ def evaluate_with_gemini(
     deterministic outcome of this input; transport failures are retried by the
     SDK before they reach this function. Usage is recorded as soon as the
     interaction returns, so an invalid answer is still billed.
+
+    `automatic_continuation=False` keeps one article to one paid request. The
+    SDK's default resumes a cut-off answer by itself, resending (and paying
+    for) the whole input on every hop, past `max_output_tokens`; and when a hop
+    failed, the completed ones went unrecorded. A cut-off answer is a
+    truncation here, so the failure breaker sees it.
     """
     article_id = str(article.get("o:id"))
     if not article.get("OCR"):
@@ -258,16 +284,24 @@ def evaluate_with_gemini(
             },
             service_tier=service_tier,
             store=False,
+            automatic_continuation=False,
         )
     except Exception as error:  # noqa: BLE001 - one bad article must not end the run
+        # `ContinuationInterruptedError` carries what the completed hops cost.
+        partial = getattr(error, "partial_interaction", None)
+        if partial is not None and usage is not None and rates is not None:
+            usage.add_gemini(getattr(partial, "usage", None), rates)
         logger.error("Judge call failed for article %s: %s", article_id, error)
         return EvaluationResult(OUTCOME_ERROR)
 
     # Recorded before any early return: a truncated call is billed like any other.
-    if usage is not None and rates is not None:
-        usage.add_gemini(getattr(interaction, "usage", None), rates)
-
     status = getattr(interaction, "status", None)
+    spent = getattr(interaction, "usage", None)
+    answered = status == "completed" or status in TRUNCATED_STATUSES
+    # A failed interaction that reports no usage was not billed; an answer was.
+    if usage is not None and rates is not None and (spent is not None or answered):
+        usage.add_gemini(spent, rates)
+
     if status in TRUNCATED_STATUSES:
         logger.error(
             "Article %s ended %s (max_output_tokens=%d); lower the thinking level",
@@ -284,9 +318,15 @@ def evaluate_with_gemini(
 
     text = getattr(interaction, "output_text", None)
     if not text:
-        # A completed interaction with no text is how a blocked answer surfaces.
-        logger.warning("Judge returned no text for article %s", article_id)
-        return EvaluationResult(OUTCOME_REFUSED)
+        # A refusal only when the provider says so. Refusals are neutral to the
+        # failure breaker, so calling every empty answer one would let a
+        # systematic fault bill the whole frame and exit 0.
+        reason = block_reason(interaction)
+        if reason:
+            logger.warning("Judge declined article %s: %s", article_id, reason)
+            return EvaluationResult(OUTCOME_REFUSED)
+        logger.error("Judge returned no text and no reason for article %s", article_id)
+        return EvaluationResult(OUTCOME_INVALID)
     try:
         parsed = ArbiterResponseV2.model_validate_json(text)
     except ValidationError as error:
@@ -316,96 +356,37 @@ def panel_flip_hidden(selected: list[dict]) -> int:
     return sum(1 for article in selected if not article["panel_valence_flip"])
 
 
-def build_fingerprint(
-    judge: JudgeSpec,
-    source_revision: str,
-    text_revision: str,
-    prompt_version: str = DEFAULT_PROMPT_VERSION,
-):
-    """The published run's hasher, bound to this judge's model id.
-
-    Same function, same key set: the judge's model and panel are inside the
-    digest, so no fingerprint can collide with a published Opus 5 one.
-    """
-    return partial(
-        three_way_cache_fingerprint,
-        arbiter_model=judge.model,
-        source_revision=require_revision(source_revision, HF_REPO_ID),
-        text_revision=require_revision(text_revision, HF_FULL_REPO_ID),
-        max_input_chars=ARBITER_MAX_INPUT_CHARS,
-        contract=CONTRACT,
-        prompt_version=prompt_version,
-    )
+NOTE = (
+    "preferred/overall_winner name an anonymised analysis label; resolve them "
+    "through blind_permutation. Labels are this judge's own and do not match "
+    "the published arbiter's."
+)
 
 
-def build_metadata(
-    *,
-    judge: JudgeSpec,
-    panel: list[str],
-    permutation: dict[str, str],
-    selection: dict[str, Any],
-    counts: dict[str, int],
-    source_revision: str,
-    text_revision: str,
-    effort: str,
-    service_tier: str,
-    prompt_version: str,
-    usage: ArbiterUsage | None = None,
-) -> dict:
-    """The envelope `validate_second_judge_envelope` checks (``generated`` is the runner's)."""
+def judge_identity(judge: JudgeSpec, service_tier: str) -> dict[str, Any]:
+    """What only a second judge's envelope records; `validate_second_judge_envelope` checks it."""
     return {
-        "usage": usage.as_metadata() if usage else {},
-        "arbiter_model": judge.model,
         "arbiter_name": judge.display_name,
         "arbiter_developer": judge.developer,
         "provider": judge.provider,
         "service_tier": service_tier,
-        "mode": CONTRACT.arbiter["mode"],
-        "effort": effort,
-        "blind_evaluation": True,
-        "models": list(panel),
         "recused_models": list(CONTRACT.recused_for(judge.developer)),
-        "model_names": {model_id: CONTRACT.model_names[model_id] for model_id in panel},
-        "blind_permutation": dict(permutation),
-        "note": (
-            "preferred/overall_winner name an anonymised analysis label; resolve them "
-            "through blind_permutation. Labels are this judge's own and do not match "
-            "the published arbiter's."
-        ),
         "published_arbiter": {
             "arbiter_model": CONTRACT.arbiter["arbiterModel"],
             "arbiter_developer": CONTRACT.arbiter_developer,
             "recused_models": list(CONTRACT.arbiter_recused_ids),
         },
-        "selection": selection,
-        "total_articles": counts["total"],
-        "successful_evaluations": counts["successful"],
-        "failed_evaluations": counts["failed"],
-        "refused_evaluations": counts.get("refused", 0),
-        "articles_without_text": counts.get("missing_text", 0),
-        "contract_schema_version": CONTRACT.schema_version,
-        "analysis_version": CONTRACT.analysis_version,
-        "cache_schema_version": CONTRACT.arbiter["cacheSchemaVersion"],
-        "prompt_version": prompt_version,
-        "source": {
-            "scores": {"repository": HF_REPO_ID, "revision": source_revision},
-            "text": {"repository": HF_FULL_REPO_ID, "revision": text_revision},
-        },
-        "legacy_cache_adopted": 0,
     }
 
 
 def save_results(path: str | Path, evaluations: list[dict], metadata: dict) -> None:
     """Publish through the shared staged path, the envelope checked first."""
-    output = Path(path)
-    publish_json_files(
-        output.parent,
-        Path(get_staging_dir()),
-        {output.name: {"metadata": metadata, "evaluations": evaluations}},
-        validate=lambda stage: validate_second_judge_envelope(
-            CONTRACT, json.loads((stage / output.name).read_text(encoding="utf-8"))
-        ),
-        blocking=True,
+    publish_arbiter_file(
+        path,
+        evaluations,
+        metadata,
+        staging=Path(get_staging_dir()),
+        check=partial(validate_second_judge_envelope, CONTRACT),
     )
 
 
@@ -511,10 +492,17 @@ Examples:
     parser.add_argument(
         "--frame",
         choices=FRAMES,
-        default=DEFAULT_FRAME,
+        default=None,
         help="'recused': only the valence flips that exist because of a model the published "
         "arbiter recused (Haiku's 45). 'full' (default): all six-model flips (346), which "
-        "also replicates the published run for a judge-agreement figure.",
+        "also replicates the published run for a judge-agreement figure. Left out, a run "
+        "resumes the frame its file records.",
+    )
+    parser.add_argument(
+        "--allow-selection-change",
+        action="store_true",
+        help="Allow --frame to differ from what the published file records. Without it such a "
+        "run is refused, because it would relabel that file; --dry-run prices the change.",
     )
     parser.add_argument(
         "--limit",
@@ -568,6 +556,10 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
     args.effort = effort
+    return exit_code(partial(start, args, judge), logger)
+
+
+def start(args: argparse.Namespace, judge: JudgeSpec) -> int:
     if args.dry_run:
         return run(args, judge)
     return run_locked(
@@ -576,6 +568,35 @@ def main(argv: list[str] | None = None) -> int:
         lambda: run(args, judge),
         logger,
     )
+
+
+def plan_frame(args: argparse.Namespace, published: Path, cache: Path) -> str:
+    """The frame to run: the flag, then the one the resumed file records, then the default.
+
+    The counterpart of the Opus arbiter's ``plan_selection``. Without it, a
+    ``--frame recused`` run left out of a later command would republish as the
+    full frame, and buy every article it did not hold.
+    """
+    metadata, path = recorded_run(published, cache)
+    selection = metadata.get("selection") if path else None
+    recorded = selection.get("frame") if isinstance(selection, dict) else None
+    if recorded is None:
+        return args.frame or DEFAULT_FRAME
+    if recorded not in FRAMES:
+        raise ArbiterRunError(f"The file to resume records an unknown frame {recorded!r}")
+    chosen: str = args.frame or recorded
+    if (
+        chosen != recorded
+        and path == published
+        and not args.dry_run
+        and not args.allow_selection_change
+    ):
+        raise ArbiterRunError(
+            f"{published.name} was selected with --frame {recorded}; this run asks for "
+            f"--frame {chosen}. Leave the flag out to resume it, price the change with "
+            "--dry-run, or pass --allow-selection-change to replace it."
+        )
+    return chosen
 
 
 def run(args: argparse.Namespace, judge: JudgeSpec) -> int:
@@ -603,25 +624,10 @@ def run(args: argparse.Namespace, judge: JudgeSpec) -> int:
     output_path = Path(data_dir) / output_filename(judge)
     cache_path = Path(get_staging_dir()) / STAGING_TEMPLATE.format(judge=judge.id) / CACHE_FILENAME
 
-    try:
-        recorded, recorded_in = recorded_revisions(output_path, cache_path)
-    except CacheUnreadableError as error:
-        logger.error("%s", error)
-        return 2
-    request = plan_revisions(
-        source_flag=args.source_revision,
-        text_flag=args.text_revision,
-        recorded=recorded,
-        recorded_in=recorded_in,
-    )
-    logger.info("Scores revision: %s — %s", request.scores or "HEAD", request.scores_reason)
-    logger.info("Text revision: %s — %s", request.text or "HEAD", request.text_reason)
+    args.frame = plan_frame(args, output_path, cache_path)
 
-    try:
-        records, source_revision = load_dataset_records(request.scores)
-    except Exception as error:  # noqa: BLE001 - surfaced as an exit code
-        logger.error("Failed to load dataset: %s", error)
-        return 2
+    source = load_run_scores(args, (output_path, cache_path), load_dataset_records, logger)
+    records = source.records
 
     rows, recused_only, summary = classify_frame(
         find_three_way_conflicts(records, CONTRACT, rule=RULE_VALENCE, model_ids=FRAME_MODEL_IDS)
@@ -638,27 +644,9 @@ def run(args: argparse.Namespace, judge: JudgeSpec) -> int:
         summary.recused_only_sole_positive,
     )
 
-    try:
-        texts, text_revision = load_article_texts(request.text)
-    except Exception as error:  # noqa: BLE001 - surfaced as an exit code
-        logger.error("Failed to load article text from the private mirror: %s", error)
-        return 2
-
     framed = recused_only if args.frame == FRAME_RECUSED else rows
-    with_text, missing_text = attach_full_text(framed, texts)
-    try:
-        check_text_coverage(missing_text, len(framed))
-    except SelectionError as error:
-        logger.error("%s", error)
-        return 2
-    if missing_text:
-        logger.warning(
-            "%d framed article(s) have no text even in %s and were skipped (e.g. %s)",
-            len(missing_text),
-            HF_FULL_REPO_ID,
-            ", ".join(missing_text[:5]),
-        )
-    projected = [project_to_panel(article, panel) for article in with_text]
+    text = load_run_texts(framed, source.text_request, load_article_texts, logger)
+    projected = [project_to_panel(article, panel) for article in text.articles]
     selected = apply_limit(projected, args.limit, ("polarity",))
     if args.limit is not None:
         logger.info(
@@ -692,53 +680,44 @@ def run(args: argparse.Namespace, judge: JudgeSpec) -> int:
         "limit": args.limit,
     }
 
-    try:
-        fingerprint = build_fingerprint(judge, source_revision, text_revision, args.prompt_version)
-        holder: dict[str, PanelRun] = {}
-
-        def metadata(counts: dict[str, int], usage: ArbiterUsage) -> dict:
-            return build_metadata(
-                judge=judge,
-                panel=panel,
-                permutation=holder["run"].permutation,
-                selection=selection,
-                counts=counts,
-                source_revision=source_revision,
-                text_revision=text_revision,
-                effort=args.effort,
-                service_tier=args.service_tier,
-                prompt_version=args.prompt_version,
-                usage=usage,
-            )
-
-        panel_run = PanelRun.open(
-            cache_path=cache_path,
-            output_path=output_path,
+    def metadata(permutation: dict[str, str], counts: dict[str, int], usage: ArbiterUsage) -> dict:
+        return panel_metadata(
+            CONTRACT,
+            arbiter_model=judge.model,
+            judge=judge_identity(judge, args.service_tier),
             panel=panel,
+            permutation=permutation,
+            note=NOTE,
+            selection=selection,
+            counts=counts,
+            source_revision=source.revision,
+            text_revision=text.revision,
             effort=args.effort,
-            selected=selected,
-            fingerprint=fingerprint,
             prompt_version=args.prompt_version,
-            source={"scores": source_revision, "text": text_revision},
-            save_results=lambda path, rows_, meta: save_results(path, rows_, meta),
-            build_metadata=metadata,
-            usage_provider=judge.provider,
-            logger=logger,
-            missing_text=len(missing_text),
-            allow_shrink=args.allow_shrink,
-            retry_failed=args.retry_failed,
-            sdk_package=SDK_PACKAGES.get(judge.provider),
+            usage=usage,
         )
-        holder["run"] = panel_run
-    except (ArbiterRunError, CacheUnreadableError, SourceScopeError) as error:
-        logger.error("%s", error)
-        return 2
 
-    permutation = panel_run.permutation
-    logger.info(
-        "Blind assignment: %s",
-        ", ".join(f"{label.upper()}={permutation[label]}" for label in BLIND_LABELS),
+    panel_run = PanelRun.open(
+        cache_path=cache_path,
+        output_path=output_path,
+        panel=panel,
+        effort=args.effort,
+        selected=selected,
+        fingerprint=panel_fingerprint(
+            CONTRACT, judge.model, source.revision, text.revision, args.prompt_version
+        ),
+        prompt_version=args.prompt_version,
+        source={"scores": source.revision, "text": text.revision},
+        save_results=lambda path, rows_, meta: save_results(path, rows_, meta),
+        build_metadata=metadata,
+        usage_provider=judge.provider,
+        logger=logger,
+        missing_text=len(text.missing),
+        allow_shrink=args.allow_shrink,
+        retry_failed=args.retry_failed,
+        sdk_package=SDK_PACKAGES.get(judge.provider),
     )
+    permutation = panel_run.permutation
     estimate = estimate_cost(
         panel_run.remaining, permutation, judge, args.effort, rates, args.prompt_version
     )
@@ -760,7 +739,7 @@ def run(args: argparse.Namespace, judge: JudgeSpec) -> int:
             (f"(a) --frame {FRAME_RECUSED}", recused_only),
             (f"(b) --frame {FRAME_FULL}", rows),
         ):
-            subset_text, _ = attach_full_text(subset, texts)
+            subset_text, _ = attach_full_text(subset, text.texts)
             subset_projected = [project_to_panel(row, panel) for row in subset_text]
             cached = panel_run.cached_ids(subset_projected)
             uncached = [a for a in subset_projected if str(a.get("o:id")) not in cached]
@@ -795,7 +774,7 @@ def run(args: argparse.Namespace, judge: JudgeSpec) -> int:
             judge.pricing_source,
         )
         logger.info("Every registered judge, at its default effort and today's rates:")
-        report_alternatives(rows, recused_only, texts, args.prompt_version)
+        report_alternatives(rows, recused_only, text.texts, args.prompt_version)
         for notice in panel_run.dry_run_notices(estimate["usd"]):
             logger.warning("%s", notice)
         compare_with_published(records, panel_run.evaluations, judge, published_path, logger)
@@ -824,35 +803,30 @@ def run(args: argparse.Namespace, judge: JudgeSpec) -> int:
         }
 
     evaluate = EVALUATORS[judge.provider]
-    try:
-        code = panel_run.finish(
-            prune_only=args.prune_cache_only,
-            assume_yes=args.yes,
-            model=judge.model,
-            estimate=estimate,
-            report_estimate=lambda: report_estimate(
-                "This run", estimate, judge, args.effort, rates
-            ),
-            make_client=make_client,
-            evaluate=lambda client, article: evaluate(
-                client,
-                article,
-                permutation,
-                judge=judge,
-                effort=args.effort,
-                service_tier=args.service_tier,
-                rates=rates,
-                usage=panel_run.usage,
-                prompt_version=args.prompt_version,
-            ),
-            make_row=make_row,
-            desc=judge.display_name,
-            max_consecutive_errors=args.max_consecutive_errors,
-            max_consecutive_failures=args.max_consecutive_failures,
-        )
-    except ArbiterRunError as error:
-        logger.error("%s", error)
-        return 2
+    code = panel_run.finish(
+        prune_only=args.prune_cache_only,
+        assume_yes=args.yes,
+        model=judge.model,
+        estimate=estimate,
+        report_estimate=lambda: report_estimate("This run", estimate, judge, args.effort, rates),
+        make_client=make_client,
+        evaluate=lambda client, article: evaluate(
+            client,
+            article,
+            permutation,
+            judge=judge,
+            effort=args.effort,
+            service_tier=args.service_tier,
+            rates=rates,
+            usage=panel_run.usage,
+            prompt_version=args.prompt_version,
+        ),
+        make_row=make_row,
+        desc=judge.display_name,
+        max_consecutive_errors=args.max_consecutive_errors,
+        max_consecutive_failures=args.max_consecutive_failures,
+        max_usd=args.max_usd,
+    )
     if not args.prune_cache_only:
         compare_with_published(records, panel_run.evaluations, judge, published_path, logger)
     return code

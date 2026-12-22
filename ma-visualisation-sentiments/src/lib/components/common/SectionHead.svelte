@@ -14,12 +14,14 @@
 		title: string;
 		/** Optional standfirst under the title. */
 		lede?: string;
+		/** Makes the head a target `SectionJumps` can move to. */
+		id?: string;
 	}
 
-	let { title, lede }: SectionHeadProps = $props();
+	let { title, lede, id }: SectionHeadProps = $props();
 </script>
 
-<div class="section-head">
+<div class="section-head" {id}>
 	<h2 class="section-title">{title}</h2>
 	{#if lede}
 		<p class="section-lede">{lede}</p>
@@ -29,6 +31,10 @@
 <style>
 	.section-head {
 		margin-bottom: var(--space-4);
+	}
+
+	.section-head[id] {
+		scroll-margin-top: var(--section-jump-offset);
 	}
 
 	.section-title {

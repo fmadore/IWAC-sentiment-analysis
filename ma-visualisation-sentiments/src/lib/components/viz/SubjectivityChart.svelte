@@ -17,12 +17,14 @@
 		'Plutôt factuel',
 		'Mixte',
 		'Plutôt subjectif',
-		'Subjectif',
-		'Non applicable'
+		'Subjectif'
 	];
 
-	// Get subjectivity labels in current language
-	let subjectivityLabels = $derived($scaleLabels('subjectivity'));
+	// The five ranks. A missing score is no category: it is counted under the
+	// chart as excluded, as a missing polarity or centrality is.
+	let subjectivityLabels = $derived(
+		$scaleLabels('subjectivity').slice(0, frenchSubjectivityLabels.length)
+	);
 </script>
 
 <DimensionDistributionChart
@@ -31,7 +33,7 @@
 	translatedLabels={subjectivityLabels}
 	getKey={(article) => {
 		const score = article.sentiment_analysis?.subjectivite_score;
-		return score === undefined ? null : getSubjectivityLabel(score);
+		return score == null ? null : getSubjectivityLabel(score);
 	}}
 	getColor={(frenchLabel) =>
 		subjectivityColorsByLabel[frenchLabel as keyof typeof subjectivityColorsByLabel]}

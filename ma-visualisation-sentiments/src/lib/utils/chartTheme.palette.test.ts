@@ -16,12 +16,24 @@
  *
  * Both read `chartTheme.ts` and `app.css` as text on purpose. Importing the
  * module would only compare it against itself.
+ *
+ * The last two suites check what the palettes are for: that series on screen
+ * together can be told apart, and that a sequential ramp gets lighter with the
+ * value.
  */
 
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { oklchToHex, parseOklch, type Oklch } from './oklch';
+import { colorDistance, hexToOklab, oklchToHex, parseOklch, type Oklch } from './oklch';
+import {
+	centralityColors,
+	chartColors,
+	polarityColors,
+	sequentialShareRamp,
+	seriesColorPalette
+} from './chartTheme';
+import { HEATMAP_CENTRALITY_VALUES } from './centralityHeatmap';
 
 const readSource = (relativePath: string) =>
 	readFileSync(fileURLToPath(new URL(relativePath, import.meta.url)), 'utf8');
@@ -102,4 +114,67 @@ describe('chart palette', () => {
 		// charts and the badges are about to disagree.
 		expect(orphans).toEqual([]);
 	});
+});
+
+describe('categorical series palette', () => {
+	/** The largest panel, and one more than the corpus has countries. */
+	const together = seriesColorPalette.slice(0, 6);
+
+	it('keeps the first six colours at least 8 apart, pairwise', () => {
+		const close = together.flatMap((first, i) =>
+			together
+				.slice(i + 1)
+				.filter((second) => colorDistance(first, second) < 8)
+				.map((second) => `${first} / ${second}: ${colorDistance(first, second).toFixed(1)}`)
+		);
+		expect(close).toEqual([]);
+	});
+
+	it('keeps them clear of the polarity reds and greens', () => {
+		const { Neutre: _neutral, 'Non applicable': _na, ...poles } = polarityColors;
+		for (const series of together) {
+			for (const pole of Object.values(poles)) {
+				expect(colorDistance(series, pole), `${series} / ${pole}`).toBeGreaterThan(8);
+			}
+		}
+	});
+});
+
+describe('sequential visualMap ramps', () => {
+	/** A 101-step sample of a ramp, interpolated per sRGB channel as zrender does. */
+	function sample(stops: readonly string[]): string[] {
+		return Array.from({ length: 101 }, (_, step) => {
+			const position = (step / 100) * (stops.length - 1);
+			const index = Math.min(Math.floor(position), stops.length - 2);
+			const channel = (hex: string, start: number) => parseInt(hex.slice(start, start + 2), 16);
+			const mixed = [1, 3, 5].map((start) => {
+				const from = channel(stops[index], start);
+				const to = channel(stops[index + 1], start);
+				return Math.round(from + (to - from) * (position - index));
+			});
+			return `#${mixed.map((value) => value.toString(16).padStart(2, '0')).join('')}`;
+		});
+	}
+
+	it.each([
+		['agreement matrix', sequentialShareRamp],
+		['centrality heatmap', HEATMAP_CENTRALITY_VALUES.map((label) => centralityColors[label])],
+		['newspaper timeline', [chartColors.background.dark, seriesColorPalette[0]]]
+	] as [string, readonly string[]][])(
+		'%s: opaque stops, strictly lighter with the value',
+		(_name, stops) => {
+			for (const stop of stops) expect(stop).toMatch(/^#[0-9A-F]{6}$/i);
+
+			const lightness = stops.map((stop) => hexToOklab(stop)[0]);
+			for (let i = 1; i < lightness.length; i++) {
+				expect(lightness[i]).toBeGreaterThan(lightness[i - 1]);
+			}
+
+			const ramp = sample(stops).map((hex) => hexToOklab(hex)[0]);
+			// Rounding to bytes can repeat a colour; it must never step back.
+			for (let i = 1; i < ramp.length; i++) {
+				expect(ramp[i]).toBeGreaterThanOrEqual(ramp[i - 1] - 0.002);
+			}
+		}
+	);
 });

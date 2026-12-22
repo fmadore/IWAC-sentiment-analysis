@@ -88,7 +88,6 @@ const RAW_COLOR_EXEMPT = new Map([
 	// as literal strings at call sites rather than from the palette object.
 	['lib/utils/chartFormatters.ts', 'rgba() passed straight to zrender, which has no oklch parser'],
 	['lib/components/viz/SentimentMap.svelte', 'MapLibre GL style spec: no modern colour spaces'],
-	['lib/components/viz/AgreementMatrix.svelte', 'rgba() in an ECharts option object'],
 	['lib/components/viz/CentralityHeatmap.svelte', 'rgba() in an ECharts option object'],
 	// Third-party brand marks, deliberately off the OKLCH ramps. The CSS side
 	// reads --brand-* from tokens.css; this is the TS-side registry for logo

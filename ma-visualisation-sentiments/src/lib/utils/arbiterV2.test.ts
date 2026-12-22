@@ -12,7 +12,6 @@ import {
 	analysisValue,
 	blindLegend,
 	buildArbiterV2Rows,
-	labelForModel,
 	matchesArbiterScore,
 	resolvePreference
 } from './arbiterV2';
@@ -122,7 +121,7 @@ function article(id: number, datasetId: DatasetId, sentiment: SentimentAnalysis 
 	};
 }
 
-describe('resolvePreference / labelForModel / blindLegend', () => {
+describe('resolvePreference / blindLegend', () => {
 	const data = payload([]);
 
 	it('resolves a label through the permutation, not by position', () => {
@@ -134,11 +133,6 @@ describe('resolvePreference / labelForModel / blindLegend', () => {
 		expect(resolvePreference(data, 'multiple')).toBeNull();
 		expect(resolvePreference(data, 'none')).toBeNull();
 		expect(resolvePreference(null, 'a')).toBeNull();
-	});
-
-	it('inverts the permutation for a model', () => {
-		expect(labelForModel(data, MODELS[2])).toBe('a');
-		expect(labelForModel(null, MODELS[0])).toBeNull();
 	});
 
 	it('lists the legend in label order with the file’s own names', () => {

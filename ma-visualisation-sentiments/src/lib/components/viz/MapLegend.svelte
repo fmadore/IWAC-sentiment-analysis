@@ -25,6 +25,7 @@
 
 <script lang="ts">
 	import { t } from '#lib/i18n/index.js';
+	import { num } from '#lib/i18n/utils.js';
 	import { LOW_N_THRESHOLD } from '#lib/utils/stats.js';
 	import type { MapDimension } from '#lib/utils/placeAggregation.js';
 	import {
@@ -63,8 +64,6 @@
 	const sizeStops = $derived(
 		legendCountStops(maxCount).map((count) => ({ count, radius: circleRadius(count, maxCount) }))
 	);
-
-	const numberFormat = new Intl.NumberFormat();
 </script>
 
 <!-- The reserved height comes from the same constant the map sizes bubbles with. -->
@@ -83,7 +82,7 @@
 					>
 						<circle cx={stop.radius} cy={stop.radius} r={Math.max(stop.radius - 0.5, 0.5)} />
 					</svg>
-					<span class="size-label">{numberFormat.format(stop.count)}</span>
+					<span class="size-label">{$num(stop.count)}</span>
 				</li>
 			{/each}
 		</ul>
@@ -117,7 +116,7 @@
 					style:opacity={BUBBLE_OPACITY}
 				></span>
 				<span class="ramp-label">
-					{$t.map.legendReliable.replace('{min}', numberFormat.format(LOW_N_THRESHOLD))}
+					{$t.map.legendReliable.replace('{min}', $num(LOW_N_THRESHOLD))}
 				</span>
 			</li>
 			<li class="ramp-item">
@@ -127,7 +126,7 @@
 					style:opacity={BUBBLE_OPACITY_LOW_N}
 				></span>
 				<span class="ramp-label">
-					{$t.map.legendLowN.replace('{min}', numberFormat.format(LOW_N_THRESHOLD))}
+					{$t.map.legendLowN.replace('{min}', $num(LOW_N_THRESHOLD))}
 				</span>
 			</li>
 		</ul>

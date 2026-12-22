@@ -19,7 +19,9 @@
 	import { t, currentLanguage } from '#lib/i18n/index.js';
 	import { formatNumber } from '#lib/i18n/utils.js';
 	import { isLowN, LOW_N_THRESHOLD } from '#lib/utils/stats.js';
+	import { lowSampleRanges } from '#lib/utils/lowSampleRanges.js';
 	import ChartDataTable from '../common/ChartDataTable.svelte';
+	import PartialYearNote from './PartialYearNote.svelte';
 	import ChartTypeToggle from './ChartTypeToggle.svelte';
 	import { createTrendTooltipFormatter, polarityGlyphKeys } from '#lib/utils/chartFormatters.js';
 	import {
@@ -42,7 +44,8 @@
 		getDataZoomConfig,
 		getLineSeriesStyle,
 		getEmphasisConfig,
-		chartColors
+		chartColors,
+		CHART_FONT_FLOOR
 	} from '#lib/utils/chartTheme.js';
 
 	interface TrendsChartProps {
@@ -136,23 +139,9 @@
 			)
 		)
 	);
-	/** Contiguous runs of low-n years, as [first, last] pairs for markArea. */
-	function lowSampleRanges(years: string[], low: string[]): Array<[string, string]> {
-		const ranges: Array<[string, string]> = [];
-		let start: string | null = null;
-		let previous: string | null = null;
-		for (const year of years) {
-			if (low.includes(year)) {
-				start ??= year;
-				previous = year;
-			} else if (start !== null && previous !== null) {
-				ranges.push([start, previous]);
-				start = null;
-			}
-		}
-		if (start !== null && previous !== null) ranges.push([start, previous]);
-		return ranges;
-	}
+
+	/** A year with no rated article has no share; the table leaves the cell empty. */
+	const percentToFraction = (value: number | null) => (value === null ? null : value / 100);
 
 	let options = $derived.by(() => {
 		const currentT = $t; // Capture current translations for reactive updates
@@ -193,12 +182,15 @@
 					? {
 							markArea: {
 								silent: true,
+								// The overlay's own z, above the bands (3). Set on the series
+								// instead, it raised one band and left the veil beneath them all.
+								z: 5,
 								itemStyle: { color: chartColors.background.dark, opacity: 0.55 },
 								label: {
 									show: !isMobile,
 									position: 'insideTop' as const,
-									color: chartColors.text.muted,
-									fontSize: 10,
+									color: chartColors.text.primary,
+									fontSize: CHART_FONT_FLOOR,
 									formatter: currentT.trends.lowSampleBand.replace(
 										'{min}',
 										formatNumber(LOW_N_THRESHOLD, currentLang)
@@ -208,8 +200,7 @@
 									{ xAxis: from },
 									{ xAxis: to }
 								])
-							},
-							z: 5
+							}
 						}
 					: {})
 			};
@@ -246,7 +237,7 @@
 					rotate: isMobile ? 45 : 0
 				}
 			},
-			yAxis: isShare ? getShareYAxis(isMobile) : getCountYAxis(isMobile),
+			yAxis: isShare ? getShareYAxis(isMobile, currentLang) : getCountYAxis(isMobile, currentLang),
 			series: series,
 			dataZoom: getDataZoomConfig(isMobile)
 		} as EChartsOption;
@@ -286,7 +277,9 @@
 		rows={aggregate.years.map((year) => [
 			year,
 			...frenchLabels.map((label) =>
-				isShare ? shareData[year][label].value / 100 : (aggregate.yearlyCounts[year][label] ?? 0)
+				isShare
+					? percentToFraction(shareData[year][label].value)
+					: (aggregate.yearlyCounts[year][label] ?? 0)
 			)
 		])}
 		caption={`${headingTitle} — ${isShare ? $t.charts.shareMode : $t.charts.countMode}`}
@@ -297,6 +290,7 @@
 			{$t.trends.lowSampleNote.replace('{min}', formatNumber(LOW_N_THRESHOLD, $currentLanguage))}
 		</p>
 	{/if}
+	<PartialYearNote lastYear={aggregate.years.at(-1)} />
 {:else}
 	<p class="chart-empty">{$t.table.noFilteredArticles}</p>
 {/if}

@@ -2,9 +2,9 @@
   RangeSlider Component
 
   A dual-thumb min/max range slider with a highlighted track and tick labels.
-  Accent colors are themable via CSS custom properties on the host:
-  --range-accent (thumb border) and --range-accent-light (highlight),
-  defaulting to the comparison palette.
+  Accent colors are themable via CSS custom properties on the component or any
+  ancestor: --range-accent (thumb border) and --range-accent-light (highlight),
+  defaulting to the comparison palette (styles/tokens.css).
 
   Usage:
   <RangeSlider
@@ -64,8 +64,35 @@
 		Array.from({ length: Math.floor((max - min) / step) + 1 }, (_, i) => min + i * step)
 	);
 
+	/**
+	 * Only the top one of two overlapping thumbs can be grabbed. The low thumb
+	 * is on top except where the pair sits at the minimum, the one place it
+	 * could not move at all.
+	 */
+	const topThumb = $derived(high <= min ? 'high' : 'low');
+
 	function toPercent(value: number): number {
 		return ((value - min) / (max - min)) * 100;
+	}
+
+	/**
+	 * The value both thumbs shared when the pointer took hold of them, or null.
+	 * The reader sees one thumb there and may pull it either way, so the drag
+	 * moves whichever end lies in that direction and the other stays put:
+	 * without this, a pull away from the grabbed input's side did nothing.
+	 */
+	let pivot: number | null = null;
+
+	function handlePointerDown() {
+		pivot = low === high ? low : null;
+	}
+
+	function handlePointerEnd() {
+		const moved = pivot !== null && low !== high;
+		pivot = null;
+		// The grabbed input may hold the value it started with, in which case the
+		// browser fires no change event for it.
+		if (moved) onChange(low, high);
 	}
 
 	// The thumbs may meet but never cross: a low thumb dragged past the high
@@ -74,20 +101,31 @@
 	// change (already at the limit), in which case nothing re-renders it.
 	function handleLowInput(event: Event) {
 		const input = event.currentTarget as HTMLInputElement;
-		low = Math.min(Number(input.value), high);
+		const value = Number(input.value);
+		if (pivot !== null) spreadFromPivot(pivot, value);
+		else low = Math.min(value, high);
 		input.value = String(low);
 		onInput?.(low, high);
 	}
 
 	function handleHighInput(event: Event) {
 		const input = event.currentTarget as HTMLInputElement;
-		high = Math.max(Number(input.value), low);
+		const value = Number(input.value);
+		if (pivot !== null) spreadFromPivot(pivot, value);
+		else high = Math.max(value, low);
 		input.value = String(high);
 		onInput?.(low, high);
 	}
+
+	function spreadFromPivot(start: number, value: number) {
+		low = Math.min(start, value);
+		high = Math.max(start, value);
+	}
 </script>
 
-<div class="range-container">
+<svelte:window onpointerup={handlePointerEnd} onpointercancel={handlePointerEnd} />
+
+<div class="range-container" data-top={topThumb}>
 	<div class="range-track"></div>
 	<div
 		class="range-highlight"
@@ -100,6 +138,7 @@
 		{max}
 		{step}
 		value={low}
+		onpointerdown={handlePointerDown}
 		oninput={handleLowInput}
 		onchange={() => onChange(low, high)}
 		class="range-slider range-min"
@@ -111,6 +150,7 @@
 		{max}
 		{step}
 		value={high}
+		onpointerdown={handlePointerDown}
 		oninput={handleHighInput}
 		onchange={() => onChange(low, high)}
 		class="range-slider range-max"
@@ -128,13 +168,6 @@
 
 <style>
 	.range-container {
-		/* Component API — override on any ancestor to retint the track and
-		   handles. Declared once here; it was previously repeated as the same
-		   var() fallback at five separate use sites, so changing the default
-		   meant finding all five. */
-		--range-accent: var(--sentiment-comparison);
-		--range-accent-light: var(--sentiment-comparison-light);
-
 		position: relative;
 		height: 60px;
 		margin: 0 5px;
@@ -246,6 +279,10 @@
 
 	.range-max {
 		z-index: 1;
+	}
+
+	.range-container[data-top='high'] .range-max {
+		z-index: 3;
 	}
 
 	.range-labels {

@@ -34,6 +34,13 @@ FACET_TOP_KEYWORDS = 20
 MIN_KEYWORD_LENGTH = 3
 
 
+# Generations that publish per-model extremes files. v1's are frozen. For v2 the
+# webapp derives the same analysis from the scores and ``iwac_keywords.json``
+# (see ``keywords.py``), so publishing it again would only add six copies of the
+# corpus metadata.
+EXTREMES_GENERATIONS = ("v1",)
+
+
 class ExtremeCategory(NamedTuple):
     """One extreme-sentiment category.
 

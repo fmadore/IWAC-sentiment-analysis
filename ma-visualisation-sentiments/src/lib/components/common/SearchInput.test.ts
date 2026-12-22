@@ -4,9 +4,10 @@
  * still propagates, so a second press closes whatever contains it.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import SearchInput from './SearchInput.svelte';
 import { currentLanguage } from '#lib/i18n/index.js';
+import { en } from '#lib/i18n/en.js';
 
 let windowListener: ((event: KeyboardEvent) => void) | undefined;
 
@@ -30,6 +31,18 @@ function setup(value: string) {
 	const input = result.getByRole('textbox', { name: 'Find' }) as HTMLInputElement;
 	return { input, onclear, onchange, reachedWindow };
 }
+
+describe('SearchInput clear button', () => {
+	it('hands focus to the field when it removes itself', async () => {
+		const { input } = setup('dakar');
+		const clear = screen.getByRole('button', { name: en.audit.clearSearch });
+		clear.focus();
+		await fireEvent.click(clear);
+		expect(input.value).toBe('');
+		expect(screen.queryByRole('button')).toBeNull();
+		expect(document.activeElement).toBe(input);
+	});
+});
 
 describe('SearchInput Escape', () => {
 	it('clears a non-empty input and stops Escape reaching the window', async () => {

@@ -103,10 +103,6 @@ describe('ExtremeAnalysisControls category share (#247)', () => {
 		const category = (article_ids: string[]) => ({
 			subject: {},
 			spatial: {},
-			by_country: {},
-			by_newspaper: {},
-			keywords_by_country: {},
-			keywords_by_newspaper: {},
 			article_ids
 		});
 		return denormalizeExtremeAnalysis(

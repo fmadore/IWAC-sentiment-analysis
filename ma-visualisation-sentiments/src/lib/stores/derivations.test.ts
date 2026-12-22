@@ -22,6 +22,7 @@ import {
 	calculateDiscrepancies,
 	buildComparisonData,
 	filterComparisons,
+	comparablePopulation,
 	computeComparisonStatistics,
 	dimensionSubset,
 	selectionDiff,
@@ -337,19 +338,31 @@ describe('selectionDiff', () => {
 });
 
 describe('computeComparisonStatistics', () => {
-	it('reports zeros for an empty filtered set', () => {
-		const stats = computeComparisonStatistics([comparison(1, 'Positif', 'Positif')], [], [], []);
-		expect(stats.totalArticles).toBe(1);
+	it('reports zeros for an empty population', () => {
+		const stats = computeComparisonStatistics([]);
+		expect(stats.totalArticles).toBe(0);
 		expect(stats.totalDiscrepancies).toBe(0);
 		expect(stats.averageDiscrepancy).toBe(0);
 	});
 
-	it('aggregates conflicts and averages over the filtered set', () => {
+	it('averages over every rated article, agreeing ones included', () => {
+		const rows = [
+			comparison(1, 'Très positif', 'Très négatif'),
+			comparison(2, 'Positif', 'Positif'),
+			comparison(3, 'Positif', 'Non applicable')
+		];
+		const stats = computeComparisonStatistics(comparablePopulation(rows, [], []));
+		// Article 3 has no gap to measure: it is out of the numerator and the denominator.
+		expect(stats.totalArticles).toBe(2);
+		expect(stats.averageDiscrepancy).toBeCloseTo(4 / 2);
+	});
+
+	it('aggregates conflicts and averages over the population', () => {
 		const rows = [
 			comparison(1, 'Très positif', 'Très négatif'),
 			comparison(2, 'Positif', 'Neutre')
 		];
-		const stats = computeComparisonStatistics(rows, rows, [], []);
+		const stats = computeComparisonStatistics(rows);
 		expect(stats.totalArticles).toBe(2);
 		expect(stats.totalDiscrepancies).toBe(2);
 		expect(stats.polarityConflicts).toBe(2);
@@ -379,7 +392,7 @@ describe('sharp-disagreement breakdown', () => {
 				)
 			}
 		];
-		const stats = computeComparisonStatistics(rows, rows, [], []);
+		const stats = computeComparisonStatistics(rows);
 		expect(stats.highConflictArticles).toBe(2);
 		expect(stats.highConflictBy).toEqual({
 			polarity: 1,
@@ -394,7 +407,7 @@ describe('sharp-disagreement breakdown', () => {
 			{ ...comparison(1, 'Positif', 'Positif'), article: article(1, { Country: 'Togo' }) },
 			comparison(2, 'Positif', 'Positif')
 		];
-		expect(computeComparisonStatistics(rows, [], ['Togo'], []).totalArticles).toBe(1);
+		expect(comparablePopulation(rows, ['Togo'], [])).toHaveLength(1);
 	});
 });
 

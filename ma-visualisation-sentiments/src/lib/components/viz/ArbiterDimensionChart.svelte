@@ -13,6 +13,7 @@
 
 	import { arbiterEvaluations, arbiterModelAIsFirst } from '#lib/stores/index.js';
 	import { t } from '#lib/i18n/index.js';
+	import { num } from '#lib/i18n/utils.js';
 	import {
 		getTooltipConfig,
 		getLegendConfig,
@@ -119,7 +120,10 @@
 			yAxis: {
 				type: 'value',
 				axisLine: getAxisLineStyle(),
-				axisLabel: getAxisLabelStyle(isMobile),
+				axisLabel: {
+					...getAxisLabelStyle(isMobile),
+					formatter: (value: number) => $num(value)
+				},
 				splitLine: getSplitLineStyle()
 			},
 			series: [

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readStorage, removeStorage, writeStorage } from './safeStorage';
+import { readStorage, writeStorage } from './safeStorage';
 
 const blocked = () => {
 	throw new DOMException('The operation is insecure.', 'SecurityError');
@@ -12,11 +12,9 @@ describe('safeStorage', () => {
 		window.sessionStorage.clear();
 	});
 
-	it('reads, writes and removes when storage works', () => {
+	it('reads and writes when storage works', () => {
 		expect(writeStorage('localStorage', 'app-language', 'en')).toBe(true);
 		expect(readStorage('localStorage', 'app-language')).toBe('en');
-		removeStorage('localStorage', 'app-language');
-		expect(readStorage('localStorage', 'app-language')).toBeNull();
 	});
 
 	it('degrades to nothing stored when merely touching storage throws', () => {
@@ -25,7 +23,6 @@ describe('safeStorage', () => {
 
 		expect(readStorage('localStorage', 'app-language')).toBeNull();
 		expect(writeStorage('localStorage', 'app-language', 'en')).toBe(false);
-		expect(() => removeStorage('sessionStorage', 'scratch')).not.toThrow();
 	});
 
 	it('reports a failed write, such as a full quota, instead of throwing', () => {

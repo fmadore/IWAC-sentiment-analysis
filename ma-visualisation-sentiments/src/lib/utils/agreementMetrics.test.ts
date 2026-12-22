@@ -16,7 +16,6 @@ import {
 	leaveOneOut,
 	panelReliability,
 	summarizeAgreement,
-	summarizeModelPairs,
 	summarizePanelPairs
 } from './agreementMetrics';
 import { allRows, buildPanelJoin } from './panelJoin';
@@ -113,7 +112,9 @@ it.each([
 	const datasets = Object.fromEntries(
 		models.map((model) => [model, [article(1, model), article(2, model)]])
 	);
-	const result = summarizeModelPairs(datasets, generation, 'polarity');
+	const join = buildPanelJoin(datasets, models)!;
+	const columns = buildLabelColumns(join).polarity;
+	const result = summarizePanelPairs(columns, models, allRows(join), generation, 'polarity');
 	expect(result).toHaveLength(count);
 	for (const pair of result) {
 		expect(pair.models).toHaveLength(2);

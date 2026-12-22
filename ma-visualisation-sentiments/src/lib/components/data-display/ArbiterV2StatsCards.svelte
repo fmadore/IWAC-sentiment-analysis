@@ -20,6 +20,9 @@
   marked as not judged and unlettered, because comparing it with the verdict
   afterwards is the only thing recusal allows.
 
+  How many articles were reviewed is stated once, in the sampling-frame note
+  above (ArbiterCoverage), beside the corpus it is a share of.
+
   Nothing here counts the models: the table grows a row per model, and the
   bars and legends wrap.
 -->
@@ -41,8 +44,6 @@
 	import { t } from '#lib/i18n/index.js';
 	import { asset } from '$app/paths';
 	import ShareBar, { type ShareSegment } from '#lib/components/common/ShareBar.svelte';
-	import StatCard from '#lib/components/common/StatCard.svelte';
-	import BarChart3Icon from '@lucide/svelte/icons/bar-chart-3';
 
 	interface ArbiterV2StatsCardsProps {
 		stats: ArbiterV2Statistics;
@@ -169,55 +170,44 @@
 	</tr>
 {/snippet}
 
-<div class="headline">
-	<StatCard
-		layout="inline"
-		label={$t.arbiterV2.articlesEvaluated}
-		value={$num(stats.totalEvaluated)}
-		accent="neutral"
-	>
-		{#snippet icon()}<BarChart3Icon size={20} aria-hidden="true" />{/snippet}
-	</StatCard>
+<section class="match-section" aria-labelledby="arbiter-match-title">
+	<h2 id="arbiter-match-title" class="match-title">{$t.arbiterV2.matchRatesTitle}</h2>
+	<p class="match-note">{$t.arbiterV2.matchRatesNote}</p>
 
-	<section class="match-section" aria-labelledby="arbiter-match-title">
-		<h2 id="arbiter-match-title" class="match-title">{$t.arbiterV2.matchRatesTitle}</h2>
-		<p class="match-note">{$t.arbiterV2.matchRatesNote}</p>
-
-		{#if !panelLoaded}
-			<p class="match-note">{$t.arbiterV2.panelLoading}</p>
-		{:else}
-			<div class="table-scroll">
-				<table class="match-table">
-					<caption class="visually-hidden">{$t.arbiterV2.matchRatesTitle}</caption>
-					<thead>
-						<tr>
-							<th scope="col">{$t.arbiterV2.matchModel}</th>
-							{#each ARBITER_V2_DIMENSIONS as dimension (dimension)}
-								<th scope="col">{$t.arbiterV2[dimension]} · {$t.arbiterV2.exactMatch}</th>
-							{/each}
-						</tr>
-					</thead>
-					<tbody>
-						{#each matches as match (match.modelId)}
-							{@render matchRow(match, false)}
+	{#if !panelLoaded}
+		<p class="match-note">{$t.arbiterV2.panelLoading}</p>
+	{:else}
+		<div class="table-scroll scroll-shadow-x">
+			<table class="match-table">
+				<caption class="visually-hidden">{$t.arbiterV2.matchRatesTitle}</caption>
+				<thead>
+					<tr>
+						<th scope="col">{$t.arbiterV2.matchModel}</th>
+						{#each ARBITER_V2_DIMENSIONS as dimension (dimension)}
+							<th scope="col">{$t.arbiterV2[dimension]} · {$t.arbiterV2.exactMatch}</th>
 						{/each}
-						{#each recusedMatches.filter((match) => match.loaded) as match (match.modelId)}
-							{@render matchRow(match, true)}
-						{/each}
-					</tbody>
-				</table>
-			</div>
-			{#if recusedIds.length > 0}
-				<p class="match-note">
-					{$t.arbiterV2.recusedRowNote.replace(
-						'{models}',
-						recusedIds.map((id) => nameOf(id)).join(', ')
-					)}
-				</p>
-			{/if}
+					</tr>
+				</thead>
+				<tbody>
+					{#each matches as match (match.modelId)}
+						{@render matchRow(match, false)}
+					{/each}
+					{#each recusedMatches.filter((match) => match.loaded) as match (match.modelId)}
+						{@render matchRow(match, true)}
+					{/each}
+				</tbody>
+			</table>
+		</div>
+		{#if recusedIds.length > 0}
+			<p class="match-note">
+				{$t.arbiterV2.recusedRowNote.replace(
+					'{models}',
+					recusedIds.map((id) => nameOf(id)).join(', ')
+				)}
+			</p>
 		{/if}
-	</section>
-</div>
+	{/if}
+</section>
 
 <div class="caveats">
 	<p class="tie-note">{$t.arbiterV2.dimensionTieNote}</p>
@@ -241,12 +231,6 @@
 {/if}
 
 <style>
-	.headline {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		gap: var(--space-4);
-	}
-
 	.match-table thead th {
 		font-family: var(--font-mono);
 		font-size: var(--font-size-eyebrow);
@@ -289,7 +273,6 @@
 	}
 
 	.table-scroll {
-		overflow-x: auto;
 		margin-top: var(--space-3);
 	}
 

@@ -3,6 +3,7 @@
 	import { pendingArticleState } from '#lib/stores/url/index.js';
 	import { onMount, untrack } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
+	import { takeReplaceRequest } from '#lib/stores/url/write-mode.js';
 	import { restoreURLState, reconcileSelectionContext } from '#lib/stores/url/actions.svelte.js';
 	import { getCurrentState, buildURLSearchParams } from '#lib/stores/url/index.js';
 	import { viewOptionsState } from '#lib/stores/view-options.svelte.js';
@@ -158,7 +159,7 @@
 		// here; updateURL() still skips the write while a restore is applying.
 		void $currentLanguage;
 		reconcileSelectionContext();
-		updateURL(undefined, !hasSyncedURL);
+		updateURL(undefined, takeReplaceRequest() || !hasSyncedURL);
 		hasSyncedURL = true;
 	});
 

@@ -63,6 +63,9 @@
 		getLegendConfig,
 		getAxisLineStyle,
 		getAxisLabelStyle,
+		getHorizontalTicks,
+		getRowLabelStyle,
+		CHART_FONT_FLOOR,
 		getSplitLineStyle,
 		getEmphasisConfig
 	} from '#lib/utils/chartTheme.js';
@@ -145,7 +148,9 @@
 			})),
 			{
 				name: seriesNames[seriesNames.length - 1],
-				color: chartColors.chrome.accent,
+				// A neutral, like « unanimous »: neither band belongs to a model, and
+				// the accent is also one model's colour.
+				color: chartColors.text.muted,
 				values: byDissent.map((entry) => entry.splitShare * 100)
 			}
 		];
@@ -196,18 +201,18 @@
 				type: 'value',
 				min: 0,
 				max: 100,
-				axisLabel: { ...getAxisLabelStyle(isMobile), formatter: (value: number) => `${value}%` },
+				...getHorizontalTicks(isMobile),
+				axisLabel: {
+					...getAxisLabelStyle(isMobile),
+					formatter: (value: number) => $pct(value / 100, 0)
+				},
 				axisLine: getAxisLineStyle(),
 				splitLine: getSplitLineStyle()
 			},
 			yAxis: {
 				type: 'category',
 				data: names,
-				axisLabel: {
-					...getAxisLabelStyle(isMobile),
-					interval: 0,
-					fontSize: isMobile ? 8 : 10
-				},
+				axisLabel: getRowLabelStyle(isMobile),
 				axisLine: getAxisLineStyle(),
 				axisTick: { show: false }
 			},
@@ -364,7 +369,7 @@
 									x: corner[0] + labelOffsets[index][0],
 									y: corner[1] + labelOffsets[index][1],
 									fill: colors[index],
-									font: `600 ${isMobile ? 10 : 12}px "Public Sans", sans-serif`,
+									font: `600 ${isMobile ? CHART_FONT_FLOOR : 12}px "Public Sans", sans-serif`,
 									align: alignments[index],
 									verticalAlign: 'middle'
 								}

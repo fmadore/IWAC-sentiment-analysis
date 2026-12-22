@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import type { ComparisonData } from '#lib/types/data.js';
 import { currentLanguage } from '#lib/i18n/index.js';
+import { en } from '#lib/i18n/en.js';
 import { viewOptionsState, defaultViewOptions } from '#lib/stores/view-options.svelte.js';
 import ComparisonTable from './ComparisonTable.svelte';
 
@@ -80,6 +81,23 @@ describe('ComparisonTable', () => {
 
 		expect(viewOptionsState.comparisonSort).toBe(column);
 		expect(viewOptionsState.comparisonPage).toBe(1);
+	});
+
+	it('puts the scrolling box back at its top on a new page and a new sort', async () => {
+		viewOptionsState.comparisonSize = '10';
+		viewOptionsState.comparisonLayout = 'table';
+		const { container } = render(ComparisonTable);
+		const box = container.querySelector<HTMLElement>('.table-container')!;
+
+		box.scrollTop = 400;
+		await fireEvent.click(screen.getByRole('button', { name: en.table.nextPage }));
+		expect(viewOptionsState.comparisonPage).toBe(2);
+		expect(box.scrollTop).toBe(0);
+
+		box.scrollTop = 400;
+		const header = screen.getByRole('columnheader', { name: /^Title/ });
+		await fireEvent.click(within(header).getByRole('button'));
+		expect(box.scrollTop).toBe(0);
 	});
 
 	it('shows measured totals and sorts by the selection total under a dimension subset', () => {
