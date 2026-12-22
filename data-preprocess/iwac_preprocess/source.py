@@ -263,8 +263,13 @@ def parse_coordinates(value: Any) -> tuple[float, float] | None:
     return (lat, lng) if -90 <= lat <= 90 and -180 <= lng <= 180 else None
 
 
-def get_article_text(item: dict) -> str | None:
-    return item.get("OCR")
+def get_article_text(item: dict) -> str:
+    """The row's OCR, or an empty string where the source has none.
+
+    Never the raw cell: pandas reads a null string as a *truthy* ``nan``, so an
+    article with no text used to pass every ``if not text`` check.
+    """
+    return safe_str(item.get("OCR")) or ""
 
 
 def get_item_url(o_id: Any) -> str | None:

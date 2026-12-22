@@ -30,6 +30,7 @@ import argparse
 import importlib.util
 import json
 from collections import Counter
+from collections.abc import Sequence
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -65,7 +66,7 @@ def ok(L: float, C: float, h: float) -> tuple[int, int, int]:
     return _oklch.oklch_to_srgb_bytes(L, C, h)
 
 
-def ok_ramp(anchors: list[tuple[float, float, float]], t: float):
+def ok_ramp(anchors: Sequence[tuple[float, float, float]], t: float):
     """Sample a multi-stop ramp, blending in OKLab.
 
     Blending the sRGB bytes instead would drag the salmon -> steel-blue leg of
@@ -337,9 +338,9 @@ def render(models: list[tuple[str, str]]) -> Image.Image:
     block = (count - 1) * pitch + bar_h
     top = BARS_BAND_TOP + (band - block) / 2
     for i, (model_id, label) in enumerate(models):
-        y = top + i * pitch
-        text(draw, (m, y + bar_h / 2), label, label_font, TEXT_PRIMARY, anchor="lm")
-        stacked_bar(image, (bar_x, y), (bar_w, bar_h), stats["stacks"][model_id])
+        bar_y = top + i * pitch
+        text(draw, (m, bar_y + bar_h / 2), label, label_font, TEXT_PRIMARY, anchor="lm")
+        stacked_bar(image, (bar_x, bar_y), (bar_w, bar_h), stats["stacks"][model_id])
 
     # Legend.
     legend_font = font(SANS, 15)
@@ -365,7 +366,7 @@ def render(models: list[tuple[str, str]]) -> Image.Image:
         anchor="ra",
     )
 
-    return image.resize((WIDTH, HEIGHT), Image.LANCZOS)
+    return image.resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)
 
 
 if __name__ == "__main__":
