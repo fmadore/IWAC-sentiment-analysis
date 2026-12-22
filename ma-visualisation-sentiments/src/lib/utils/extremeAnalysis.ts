@@ -295,7 +295,11 @@ export function filterExtremeAnalysisData(
 	return filteredData;
 }
 
-/** Subject and spatial keyword occurrence counts over a set of articles. */
+/**
+ * How many articles carry each subject and spatial keyword. A record can list
+ * the same keyword twice (Ahmadiyya: 338 entries, 249 articles), so each
+ * article counts once per keyword.
+ */
 export function countKeywords(articles: readonly ExtremeArticle[]): {
 	subject: Record<string, number>;
 	spatial: Record<string, number>;
@@ -303,10 +307,10 @@ export function countKeywords(articles: readonly ExtremeArticle[]): {
 	const subject: Record<string, number> = {};
 	const spatial: Record<string, number> = {};
 	for (const article of articles) {
-		for (const keyword of article.subject_keywords ?? []) {
+		for (const keyword of new Set(article.subject_keywords ?? [])) {
 			subject[keyword] = (subject[keyword] ?? 0) + 1;
 		}
-		for (const keyword of article.spatial_keywords ?? []) {
+		for (const keyword of new Set(article.spatial_keywords ?? [])) {
 			spatial[keyword] = (spatial[keyword] ?? 0) + 1;
 		}
 	}

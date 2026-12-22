@@ -57,7 +57,7 @@
 		const noCountry = $t.messages.noData;
 
 		const result = aggregateDisagreement(
-			comparisonState.filtered.map((comparison) => ({
+			comparisonState.population.map((comparison) => ({
 				key:
 					viewOptionsState.breakdown === 'country'
 						? comparison.article.Country || noCountry

@@ -40,7 +40,7 @@
 	import DetailLinkNotice from '#lib/components/common/DetailLinkNotice.svelte';
 	import { viewOptionsState } from '#lib/stores/view-options.svelte.js';
 	import { onMount } from 'svelte';
-	import { dec, num } from '#lib/i18n/utils.js';
+	import { mentionCount, dec, num } from '#lib/i18n/utils.js';
 	import { LOW_N_THRESHOLD } from '#lib/utils/stats.js';
 	// Side effect only, and first on purpose: calls `setWorkerUrl()` with a
 	// Vite-built worker chunk. See the header comment — without it v6 renders a
@@ -367,8 +367,7 @@
 						<div class="place-popup">
 							<h3 class="popup-title">{selected.title}</h3>
 							<p class="popup-count">
-								{$num(selected.count)}
-								{$t.map.articlesMentioning}
+								{$mentionCount(selected.count)}
 							</p>
 							<dl class="popup-stats">
 								<dt>
@@ -393,7 +392,7 @@
 					aria-hidden="true"
 				>
 					<strong>{hovered.title}</strong>
-					<span>{$num(hovered.count)} {$t.map.articlesMentioning}</span>
+					<span>{$mentionCount(hovered.count)}</span>
 				</div>
 			{/if}
 		</div>

@@ -154,6 +154,9 @@
 		return ranges;
 	}
 
+	/** A year with no rated article has no share; the table leaves the cell empty. */
+	const percentToFraction = (value: number | null) => (value === null ? null : value / 100);
+
 	let options = $derived.by(() => {
 		const currentT = $t; // Capture current translations for reactive updates
 		const currentLang = $currentLanguage; // Capture current language for reactive updates
@@ -286,7 +289,9 @@
 		rows={aggregate.years.map((year) => [
 			year,
 			...frenchLabels.map((label) =>
-				isShare ? shareData[year][label].value / 100 : (aggregate.yearlyCounts[year][label] ?? 0)
+				isShare
+					? percentToFraction(shareData[year][label].value)
+					: (aggregate.yearlyCounts[year][label] ?? 0)
 			)
 		])}
 		caption={`${headingTitle} — ${isShare ? $t.charts.shareMode : $t.charts.countMode}`}

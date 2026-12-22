@@ -473,6 +473,7 @@ export const fr: Translations = {
 		title: 'Carte',
 		subtitle:
 			'Les lieux que les articles nomment. Une bulle par lieu, dimensionnée selon le nombre d’articles qui le mentionnent et colorée selon la dimension choisie.',
+		articleMentioning: 'article mentionnant ce lieu',
 		articlesMentioning: 'articles mentionnant ce lieu',
 		meanOf: '{dimension} moyenne',
 		scoredArticles: 'Articles évalués',
@@ -933,6 +934,7 @@ export const fr: Translations = {
 		close: 'Fermer',
 		all: 'Tout',
 		total: 'Total',
+		article: 'article',
 		articles: 'articles',
 		viewMore: 'Voir plus',
 		viewLess: 'Retour à la liste',
@@ -990,12 +992,12 @@ export const fr: Translations = {
 		articlesWithDifferences: 'Sur au moins une dimension',
 		averageDiscrepancy: 'Écart moyen',
 		pointsPerArticle: 'Crans d’échelle par article',
-		totalArticles: 'Total des articles',
-		articlesAnalyzed: 'Articles comparés',
+		totalArticles: 'Articles comparés',
+		articlesAnalyzed: 'Notés par les deux modèles',
 		highConflicts: 'Désaccords marqués',
 		significantDifferences: 'Au moins trois crans d’écart',
 		averageDiscrepancyExplanation:
-			'L’écart moyen entre les deux modèles par article, cumulé sur les trois dimensions (polarité + subjectivité + centralité) et compté en crans d’échelle.',
+			'L’écart moyen entre les deux modèles par article, cumulé sur les trois dimensions (polarité + subjectivité + centralité) et compté en crans d’échelle. Il porte sur tous les articles notés par les deux modèles dans les pays et journaux retenus, y compris ceux sur lesquels ils s’accordent ; le filtre d’écart ne change que la liste ci-dessous.',
 		breakdownByDimension: 'Répartition par dimension',
 		enableComparisonMode: 'Activer le mode comparaison',
 		enableComparisonDescription:

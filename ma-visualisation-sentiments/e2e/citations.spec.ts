@@ -355,3 +355,37 @@ test('the map survives its own camera events and switches place in one click', a
 	await expect(popup).not.toHaveText('Abidjan');
 	expect(errors).toEqual([]);
 });
+
+test('a zoom drag costs one step of Back, not one per frame', async ({ page }) => {
+	await page.goto('?view=volume&dataset=luna&lang=en');
+	const chart = page.locator('.chart-container canvas').first();
+	await expect(chart).toBeVisible();
+	await page.waitForTimeout(1200); // The entry animation must finish before the slider answers.
+	await chart.scrollIntoViewIfNeeded();
+	const box = (await chart.boundingBox())!;
+	const before = await page.evaluate(() => history.length);
+	// Drag the slider's right handle; its exact place depends on the axis labels.
+	const y = box.y + box.height - 20;
+	for (let x = box.x + box.width * 0.98; x > box.x + box.width * 0.9; x -= 4) {
+		await page.mouse.move(x, y);
+		await page.mouse.down();
+		for (let step = 1; step <= 15; step++) {
+			await page.mouse.move(x - step * 12, y);
+			await page.waitForTimeout(30);
+		}
+		await page.mouse.up();
+		await page.waitForTimeout(400);
+		if (page.url().includes('chartState=')) break;
+	}
+	await expect(page).toHaveURL(/chartState=/);
+	expect((await page.evaluate(() => history.length)) - before).toBe(1);
+});
+
+test('an out-of-range page is corrected without trapping Back', async ({ page }) => {
+	await page.goto('?view=charts&dataset=luna&lang=en');
+	await expect(page.locator('canvas').first()).toBeVisible();
+	await page.goto('?view=table&dataset=luna&lang=en&countries=Togo&tablePage=9999');
+	await expect(page).toHaveURL(/tablePage=(?!9999)\d+/);
+	await page.goBack();
+	await expect(page).toHaveURL(/view=charts/);
+});

@@ -458,6 +458,7 @@ export function filterComparisons(
 }
 
 export interface ComparisonStatistics {
+	/** Articles both models rated, in the selected countries and newspapers. */
 	totalArticles: number;
 	totalDiscrepancies: number;
 	averageDiscrepancy: number;
@@ -477,39 +478,35 @@ export interface ComparisonStatistics {
 	};
 }
 
-/** Compute aggregate statistics for the filtered comparison set. */
-export function computeComparisonStatistics(
-	allComparisons: ComparisonData[],
-	filteredComparisons: ComparisonData[],
+/**
+ * The rows a pair's averages and rates are computed over: every article of the
+ * selected countries and newspapers that both models rated.
+ *
+ * Deliberately blind to the discrepancy filter. That filter picks which rows
+ * the table lists, and with its default it lists only rows that differ, so an
+ * average taken over them measured "how far apart when they differ" under a
+ * label that says "per article".
+ */
+export function comparablePopulation(
+	comparisons: ComparisonData[],
 	countries: string[],
 	journals: string[]
-): ComparisonStatistics {
-	let totalArticles = allComparisons.length;
+): ComparisonData[] {
 	const countrySet = criterion(countries);
 	const journalSet = criterion(journals);
+	return comparisons.filter(
+		({ article, discrepancies }) =>
+			discrepancies.isComparable &&
+			(!countrySet || countrySet.has(article.Country || '')) &&
+			(!journalSet || journalSet.has(getJournalName(article)))
+	);
+}
 
-	if (countrySet || journalSet) {
-		totalArticles = allComparisons.filter((comparison) => {
-			if (countrySet && !countrySet.has(comparison.article.Country || '')) return false;
-			if (journalSet && !journalSet.has(getJournalName(comparison.article))) return false;
-			return true;
-		}).length;
-	}
+/** Aggregate statistics over a `comparablePopulation`. */
+export function computeComparisonStatistics(population: ComparisonData[]): ComparisonStatistics {
+	const totalArticles = population.length;
 
-	if (filteredComparisons.length === 0) {
-		return {
-			totalArticles,
-			totalDiscrepancies: 0,
-			averageDiscrepancy: 0,
-			polarityConflicts: 0,
-			subjectivityConflicts: 0,
-			centralityConflicts: 0,
-			highConflictArticles: 0,
-			highConflictBy: { polarity: 0, subjectivity: 0, centrality: 0, subjectivityOnly: 0 }
-		};
-	}
-
-	const stats = filteredComparisons.reduce(
+	const stats = population.reduce(
 		(acc, comp) => {
 			const disc = comp.discrepancies;
 
@@ -545,7 +542,7 @@ export function computeComparisonStatistics(
 	return {
 		totalArticles,
 		totalDiscrepancies: stats.totalDiscrepancies,
-		averageDiscrepancy: stats.totalDiffSum / filteredComparisons.length,
+		averageDiscrepancy: totalArticles > 0 ? stats.totalDiffSum / totalArticles : 0,
 		polarityConflicts: stats.polarityConflicts,
 		subjectivityConflicts: stats.subjectivityConflicts,
 		centralityConflicts: stats.centralityConflicts,

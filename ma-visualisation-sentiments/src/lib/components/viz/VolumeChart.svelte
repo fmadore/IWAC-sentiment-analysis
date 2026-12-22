@@ -12,15 +12,15 @@
 	import { useChartCardHeading } from '#lib/components/ui/chartCardHeading.svelte.js';
 	import ChartHeading from './ChartHeading.svelte';
 
-	import { articleState } from '#lib/stores/index.js';
+	import { articleState, datasetState } from '#lib/stores/index.js';
 	import { t, currentLanguage } from '#lib/i18n/index.js';
-	import { formatNumber } from '#lib/i18n/utils.js';
+	import { articleCount } from '#lib/i18n/utils.js';
 	import ChartDataTable from '../common/ChartDataTable.svelte';
 	import ChartTypeToggle from './ChartTypeToggle.svelte';
 	import AreaChartIcon from '@lucide/svelte/icons/area-chart';
 	import LineChartIcon from '@lucide/svelte/icons/line-chart';
 	import { createTrendTooltipFormatter } from '#lib/utils/chartFormatters.js';
-	import { aggregateByCountryAndYear } from '#lib/utils/chartAggregators.js';
+	import { aggregateByCountryAndYear, countryOrder } from '#lib/utils/chartAggregators.js';
 
 	// Import centralized chart theme
 	import {
@@ -42,10 +42,12 @@
 	let containerWidth = $state<number>();
 	let isMobile = $derived(isCompactWidth(containerWidth));
 
-	const aggregate = $derived(aggregateByCountryAndYear(articleState.filtered));
-	const headingSubtitle = $derived(
-		`${formatNumber(aggregate.articlesAnalyzed, $currentLanguage)} ${$t.common.articles}`
+	// Colours and link positions follow the whole corpus, never the selection.
+	const corpusCountries = $derived(
+		countryOrder(articleState.datasets[datasetState.selected] ?? articleState.filtered)
 	);
+	const aggregate = $derived(aggregateByCountryAndYear(articleState.filtered, corpusCountries));
+	const headingSubtitle = $derived(`${$articleCount(aggregate.articlesAnalyzed)}`);
 	const heading = useChartCardHeading(() => ({
 		title: $t.charts.volumeByCountry,
 		subtitle: headingSubtitle
@@ -56,7 +58,8 @@
 
 		const { countryYearCounts, countries, years } = aggregate;
 
-		const series = countries.map((country, index) => {
+		const series = countries.map((country) => {
+			const index = corpusCountries.indexOf(country);
 			const color = seriesColorPalette[index % seriesColorPalette.length];
 			const lineStyle = getLineSeriesStyle(isMobile, color);
 			return {
@@ -140,7 +143,7 @@
 		role="img"
 		aria-label={$t.charts.volumeByCountry}
 	>
-		<Chart chartId="volume-chart" {init} {options} />
+		<Chart chartId="volume-chart" legendOrder={corpusCountries} {init} {options} />
 	</div>
 	<ChartDataTable
 		columns={[

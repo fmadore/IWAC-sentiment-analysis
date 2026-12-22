@@ -12,6 +12,7 @@ import { loadSpecificDataset, articleState } from './articles.svelte';
 import {
 	buildComparisonData,
 	filterComparisons,
+	comparablePopulation,
 	computeComparisonStatistics,
 	dimensionSubset,
 	type ComparisonStatistics
@@ -60,14 +61,12 @@ const _filteredComparisonsRune = $derived.by(() =>
 /** The selected dimension subset, or null when the selection total is `totalDiff`. */
 const _dimensionSubsetRune = $derived(dimensionSubset(filterState.discrepancy.dimensions));
 
-const _comparisonStatisticsRune = $derived.by(() =>
-	computeComparisonStatistics(
-		_comparisonDataRune,
-		_filteredComparisonsRune,
-		filterState.countries,
-		filterState.journals
-	)
+/** Every rated article of the selected corpus, whatever the discrepancy filter lists. */
+const _populationRune = $derived.by(() =>
+	comparablePopulation(_comparisonDataRune, filterState.countries, filterState.journals)
 );
+
+const _comparisonStatisticsRune = $derived.by(() => computeComparisonStatistics(_populationRune));
 
 // ============================================
 // Data Loading
@@ -132,6 +131,11 @@ export const comparisonState = {
 	// Filtered comparisons (reactive runes-based derivation)
 	get filtered() {
 		return _filteredComparisonsRune;
+	},
+
+	/** The rows averages and rates describe: see `comparablePopulation`. */
+	get population() {
+		return _populationRune;
 	},
 
 	/**

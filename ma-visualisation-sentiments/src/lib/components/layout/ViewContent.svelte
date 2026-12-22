@@ -19,7 +19,7 @@
 <script lang="ts">
 	import ViewLoadError from '../common/ViewLoadError.svelte';
 	import type { Article, ViewId } from '#lib/types/data.js';
-	import { num } from '#lib/i18n/utils.js';
+	import { articleCount, num } from '#lib/i18n/utils.js';
 	import type { ExtremeCategory, KeywordType } from '#lib/types/extremeAnalysis.js';
 	import { t, currentLanguage } from '#lib/i18n/index.js';
 	import { datasetState, articleState } from '#lib/stores/index.js';
@@ -167,10 +167,10 @@
 		const parts: string[] = [];
 		parts.push(`${$t.viewMeta.model} · ${modelLabel}`);
 		if (filteredCount === totalCount) {
-			parts.push(`${$t.viewMeta.sample} · ${formatNum(totalCount)} ${$t.common.articles}`);
+			parts.push(`${$t.viewMeta.sample} · ${$articleCount(totalCount)}`);
 		} else {
 			parts.push(
-				`${$t.viewMeta.sample} · ${formatNum(filteredCount)} ${$t.common.of} ${formatNum(totalCount)} ${$t.common.articles}`
+				`${$t.viewMeta.sample} · ${formatNum(filteredCount)} ${$t.common.of} ${$articleCount(totalCount)}`
 			);
 		}
 		if (ratedCount < filteredCount) {

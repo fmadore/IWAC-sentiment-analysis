@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	countKeywords,
 	denormalizeExtremeAnalysis,
 	filterExtremeAnalysisData,
 	filteredCorpusSize,
@@ -187,5 +188,25 @@ describe('extremes share denominator (#247)', () => {
 		expect(filteredCorpusSize(data, ['Togo'], ['Togo-Presse', 'La Nation'])).toBe(150);
 		// "Autre" has no indexed article, so its country is unknown: left out.
 		expect(filteredCorpusSize(data, ['Benin'], ['La Nation', 'Autre'])).toBe(200);
+	});
+});
+
+describe('countKeywords', () => {
+	it('counts an article once per keyword, however often its record repeats it', () => {
+		const article = (id: string, subject_keywords: string[], spatial_keywords: string[]) => ({
+			id,
+			title: id,
+			country: 'Togo',
+			newspaper: 'Togo-Presse',
+			pub_date: '2001-01-01',
+			subject_keywords,
+			spatial_keywords
+		});
+		expect(
+			countKeywords([
+				article('1', ['Ahmadiyya', 'Ahmadiyya', 'Hadj'], ['Dakar', 'Dakar']),
+				article('2', ['Ahmadiyya'], [])
+			])
+		).toEqual({ subject: { Ahmadiyya: 2, Hadj: 1 }, spatial: { Dakar: 1 } });
 	});
 });

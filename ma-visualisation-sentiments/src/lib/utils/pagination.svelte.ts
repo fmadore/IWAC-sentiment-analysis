@@ -3,6 +3,8 @@
  * Used by: ArticleTable, ComparisonTable, ArbiterArticleTable, ArbiterV2ArticleTable
  */
 
+import { replaceNextURLWrite } from '#lib/stores/url/write-mode.js';
+
 interface PaginationOptions {
 	state?: { currentPage: number; itemsPerPage: number };
 	totalItems: () => number;
@@ -49,7 +51,11 @@ export function createPagination(options: PaginationOptions): PaginationState {
 		if (!options.state && previousTotal !== null && previousTotal !== current) {
 			state.currentPage = 1;
 		}
-		if (current > 0 && state.currentPage > totalPages) state.currentPage = Math.max(1, totalPages);
+		if (current > 0 && state.currentPage > totalPages) {
+			// The app's correction, not the reader's step: Back must not return to it.
+			replaceNextURLWrite();
+			state.currentPage = Math.max(1, totalPages);
+		}
 		previousTotal = current;
 	});
 

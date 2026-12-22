@@ -4,6 +4,7 @@ import {
 	aggregateByJournalAndDimension,
 	aggregateByYearAndDimension,
 	aggregateByCountryAndYear,
+	countryOrder,
 	computeDimensionShares,
 	aggregateDisagreement,
 	bucketDecade,
@@ -110,7 +111,9 @@ describe('aggregateByYearAndDimension', () => {
 			labels,
 			getPolarity
 		);
-		expect(result.years).toEqual(['2001', '2003']);
+		// 2002 holds no article and still takes its place on the axis.
+		expect(result.years).toEqual(['2001', '2002', '2003']);
+		expect(result.yearlyCounts['2002']).toEqual({ Positif: 0, Neutre: 0, Négatif: 0 });
 		expect(result.articlesAnalyzed).toBe(3);
 		expect(result.yearlyCounts['2001']).toEqual({ Positif: 1, Neutre: 1, Négatif: 0 });
 		expect(result.yearlyCounts['2003']).toEqual({ Positif: 1, Neutre: 0, Négatif: 0 });
@@ -149,7 +152,9 @@ describe('aggregateByYearAndDimension', () => {
 			labels,
 			getPolarity
 		);
-		expect(result.years).toEqual(['1995', '2010']);
+		expect(result.years[0]).toBe('1995');
+		expect(result.years.at(-1)).toBe('2010');
+		expect(result.years).toEqual(result.years.toSorted());
 	});
 });
 
@@ -161,7 +166,7 @@ describe('aggregateByCountryAndYear', () => {
 			article(3, 'B', 'Positif', { publication_date: '2003-03-03', Country: 'Togo' })
 		]);
 		expect(result.countries).toEqual(['Bénin', 'Togo']);
-		expect(result.years).toEqual(['2001', '2003']);
+		expect(result.years).toEqual(['2001', '2002', '2003']);
 		expect(result.articlesAnalyzed).toBe(3);
 		expect(result.countryYearCounts['Bénin']).toEqual({ '2001': 2 });
 		expect(result.countryYearCounts['Togo']).toEqual({ '2003': 1 });
@@ -183,7 +188,20 @@ describe('aggregateByCountryAndYear', () => {
 			article(2, 'A', 'Positif', { publication_date: '1995-01-01', Country: 'Bénin' })
 		]);
 		expect(result.countries).toEqual(['Togo', 'Bénin']);
-		expect(result.years).toEqual(['1995', '2010']);
+		expect(result.years[0]).toBe('1995');
+		expect(result.years).toHaveLength(16);
+	});
+
+	it('follows the corpus order, whatever the selection meets first', () => {
+		const corpus = [
+			article(1, 'A', 'Positif', { publication_date: '2001-01-01', Country: 'Burkina Faso' }),
+			article(2, 'A', 'Positif', { publication_date: '2001-01-01', Country: 'Bénin' }),
+			article(3, 'A', 'Positif', { publication_date: '2001-01-01', Country: 'Togo' })
+		];
+		const order = countryOrder(corpus);
+		expect(order).toEqual(['Burkina Faso', 'Bénin', 'Togo']);
+		const selection = aggregateByCountryAndYear([corpus[2], corpus[1]], order);
+		expect(selection.countries).toEqual(['Bénin', 'Togo']);
 	});
 });
 
@@ -217,7 +235,7 @@ describe('computeDimensionShares', () => {
 		expect(shares['2010'].Neutre.value).toBeCloseTo(25);
 		expect(shares['2010'].Négatif.value).toBe(0);
 
-		const total = labels.reduce((sum, label) => sum + shares['2010'][label].value, 0);
+		const total = labels.reduce((sum, label) => sum + (shares['2010'][label].value ?? 0), 0);
 		expect(total).toBeCloseTo(100);
 	});
 
@@ -245,7 +263,7 @@ describe('computeDimensionShares', () => {
 		expect(shares['2010'].Neutre.value).toBeCloseTo(50);
 	});
 
-	it('yields 0% rather than NaN for a year with no plotted articles', () => {
+	it('yields no share, not 0% or NaN, for a year with no plotted articles', () => {
 		const shares = computeDimensionShares(
 			{ '2010': { Positif: 0, Neutre: 0, Négatif: 0 } },
 			['2010'],
@@ -253,14 +271,13 @@ describe('computeDimensionShares', () => {
 		);
 
 		labels.forEach((label) => {
-			expect(shares['2010'][label].value).toBe(0);
-			expect(Number.isNaN(shares['2010'][label].value)).toBe(false);
+			expect(shares['2010'][label]).toEqual({ value: null, rawCount: 0 });
 		});
 	});
 
 	it('tolerates a year missing from the counts map', () => {
 		const shares = computeDimensionShares({}, ['1999'], labels);
-		expect(shares['1999'].Positif).toEqual({ value: 0, rawCount: 0 });
+		expect(shares['1999'].Positif).toEqual({ value: null, rawCount: 0 });
 	});
 });
 

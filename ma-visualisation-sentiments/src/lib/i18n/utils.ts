@@ -177,7 +177,43 @@ export const scaleLabels = derived(t, ($t) => {
  * or the other for everyone.
  */
 export function formatNumber(num: number, lang?: Language): string {
-	return num.toLocaleString(localeOf(lang));
+	return numberFormat(lang).format(num);
+}
+
+/**
+ * Formatters are kept: building one costs far more than using it, and a table
+ * page or a tooltip asks for the same three or four hundreds of times.
+ */
+const numberFormats = new Map<string, Intl.NumberFormat>();
+
+function numberFormat(
+	lang?: Language,
+	digits?: number,
+	style: 'decimal' | 'percent' = 'decimal'
+): Intl.NumberFormat {
+	const locale = localeOf(lang);
+	const key = `${locale}|${digits ?? ''}|${style}`;
+	let format = numberFormats.get(key);
+	if (!format) {
+		format = new Intl.NumberFormat(locale, {
+			style,
+			...(digits === undefined
+				? {}
+				: { minimumFractionDigits: digits, maximumFractionDigits: digits })
+		});
+		numberFormats.set(key, format);
+	}
+	return format;
+}
+
+const pluralRules = {
+	en: new Intl.PluralRules('en-GB'),
+	fr: new Intl.PluralRules('fr-FR')
+};
+
+/** `one` or `many` for a count. French counts zero as singular, English does not. */
+export function pluralise(count: number, one: string, many: string, lang?: Language): string {
+	return pluralRules[lang === 'en' ? 'en' : 'fr'].select(count) === 'one' ? one : many;
 }
 
 /** The BCP 47 tag behind every locale-aware format in the app. */
@@ -194,10 +230,7 @@ export function localeOf(lang?: Language): 'en-GB' | 'fr-FR' {
  * guards call sites already have keep working.
  */
 export function formatDecimal(value: number, digits: number, lang?: Language): string {
-	return new Intl.NumberFormat(localeOf(lang), {
-		minimumFractionDigits: digits,
-		maximumFractionDigits: digits
-	}).format(value);
+	return numberFormat(lang, digits).format(value);
 }
 
 /**
@@ -209,11 +242,7 @@ export function formatDecimal(value: number, digits: number, lang?: Language): s
  * appending a literal `%`. Call sites holding a 0–100 value pass `value / 100`.
  */
 export function formatPercent(fraction: number, digits: number, lang?: Language): string {
-	return new Intl.NumberFormat(localeOf(lang), {
-		style: 'percent',
-		minimumFractionDigits: digits,
-		maximumFractionDigits: digits
-	}).format(fraction);
+	return numberFormat(lang, digits, 'percent').format(fraction);
 }
 
 /**
@@ -290,6 +319,25 @@ export const dec = derived(
 export const pct = derived(
 	currentLanguage,
 	($lang) => (fraction: number, digits: number) => formatPercent(fraction, digits, $lang)
+);
+
+/**
+ * A count with its noun: `1 article`, `12,348 articles`. Interpolating the
+ * plural noun after a number read "1 articles" as soon as a filter left one.
+ */
+export const articleCount = derived(
+	[currentLanguage, t],
+	([$lang, $t]) =>
+		(count: number) =>
+			`${formatNumber(count, $lang)} ${pluralise(count, $t.common.article, $t.common.articles, $lang)}`
+);
+
+/** The same for a map place: `1 article mentioning this place`. */
+export const mentionCount = derived(
+	[currentLanguage, t],
+	([$lang, $t]) =>
+		(count: number) =>
+			`${formatNumber(count, $lang)} ${pluralise(count, $t.map.articleMentioning, $t.map.articlesMentioning, $lang)}`
 );
 
 /**

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import ChartDataTable from '../common/ChartDataTable.svelte';
 	import Chart from './CitableChart.svelte';
-	import { dec, num } from '#lib/i18n/utils.js';
+	import { articleCount, dec, num } from '#lib/i18n/utils.js';
 	import { init } from '#lib/utils/echartsSetup.js';
 	import type { EChartsOption } from 'echarts';
 	import { isCompactWidth } from '#lib/utils/viewport.svelte.js';
@@ -141,7 +141,7 @@
 		// Créer les séries pour chaque score de subjectivité
 		return { data, articlesAnalyzed };
 	});
-	const headingSubtitle = $derived(`${$num(aggregate.articlesAnalyzed)} ${$t.common.articles}`);
+	const headingSubtitle = $derived(`${$articleCount(aggregate.articlesAnalyzed)}`);
 	const heading = useChartCardHeading(() => ({
 		title: $t.charts.polaritySubjectivityDistribution,
 		subtitle: headingSubtitle
@@ -174,7 +174,7 @@
 					}
 				},
 				formatter: createStackedBarTooltipFormatter({
-					getTotalLabel: () => 'Total',
+					getTotalLabel: () => $t.common.total,
 					lang: () => $currentLanguage,
 					headerKey: 'name',
 					sort: false,

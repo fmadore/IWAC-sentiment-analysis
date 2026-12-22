@@ -16,7 +16,7 @@
 <script lang="ts">
 	import { viewOptionsState } from '#lib/stores/view-options.svelte.js';
 	import Chart from './CitableChart.svelte';
-	import { dec, num } from '#lib/i18n/utils.js';
+	import { articleCount, dec, num } from '#lib/i18n/utils.js';
 	import { init } from '#lib/utils/echartsSetup.js';
 	import type { EChartsOption } from 'echarts';
 	import { isCompactWidth } from '#lib/utils/viewport.svelte.js';
@@ -64,9 +64,7 @@
 	const OBSERVANCE_INDICES = new Set([8, 9, 11]); // Ramadan, Shawwal, Dhu al-Hijjah
 
 	// The title lives in the DOM (ChartCard's h2), not in the canvas.
-	let headingTitle = $derived(
-		`${$t.seasonality.chartTitle} (${$num(seasonality.total)} ${$t.common.articles})`
-	);
+	let headingTitle = $derived(`${$t.seasonality.chartTitle} (${$articleCount(seasonality.total)})`);
 	const heading = useChartCardHeading(() => ({
 		title: headingTitle,
 		subtitle: $t.seasonality.chartSubtitle

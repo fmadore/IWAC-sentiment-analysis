@@ -6,6 +6,7 @@ import {
 	fmtDate,
 	formatDate,
 	getSentimentLabels,
+	pluralise,
 	translateSentimentValue,
 	translateSubjectivityScore
 } from './utils';
@@ -111,5 +112,13 @@ describe('fmtDate', () => {
 		} finally {
 			currentLanguage.set(initial);
 		}
+	});
+});
+
+describe('pluralise', () => {
+	it('follows each language’s own rule for zero and one', () => {
+		const noun = (count: number, lang: 'en' | 'fr') => pluralise(count, 'one', 'many', lang);
+		expect([0, 1, 2].map((n) => noun(n, 'en'))).toEqual(['many', 'one', 'many']);
+		expect([0, 1, 2].map((n) => noun(n, 'fr'))).toEqual(['one', 'one', 'many']);
 	});
 });

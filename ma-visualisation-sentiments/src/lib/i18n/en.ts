@@ -466,6 +466,7 @@ export const en = {
 		title: 'Map',
 		subtitle:
 			'The places the articles name. One bubble per place, sized by the number of articles that mention it and coloured by the dimension you choose.',
+		articleMentioning: 'article mentioning this place',
 		articlesMentioning: 'articles mentioning this place',
 		meanOf: 'Mean {dimension}',
 		scoredArticles: 'Rated articles',
@@ -935,6 +936,7 @@ export const en = {
 		close: 'Close',
 		all: 'All',
 		total: 'Total',
+		article: 'article',
 		articles: 'articles',
 		viewMore: 'View more',
 		viewLess: 'Back to list',
@@ -992,12 +994,12 @@ export const en = {
 		articlesWithDifferences: 'On at least one dimension',
 		averageDiscrepancy: 'Average difference',
 		pointsPerArticle: 'Scale steps per article',
-		totalArticles: 'Total articles',
-		articlesAnalyzed: 'Articles compared',
+		totalArticles: 'Articles compared',
+		articlesAnalyzed: 'Rated by both models',
 		highConflicts: 'Sharp disagreements',
 		significantDifferences: 'Three or more steps apart',
 		averageDiscrepancyExplanation:
-			'The average gap between the two models per article, added up across the three dimensions (polarity + subjectivity + centrality) and counted in steps on the scale.',
+			'The average gap between the two models per article, added up across the three dimensions (polarity + subjectivity + centrality) and counted in steps on the scale. It covers every article both models rated in the chosen countries and newspapers, including those they agree on; the difference filter only changes the list below.',
 		breakdownByDimension: 'Breakdown by dimension',
 		enableComparisonMode: 'Enable comparison mode',
 		enableComparisonDescription:
