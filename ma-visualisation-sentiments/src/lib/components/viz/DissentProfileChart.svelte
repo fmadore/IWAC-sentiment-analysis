@@ -148,7 +148,9 @@
 			})),
 			{
 				name: seriesNames[seriesNames.length - 1],
-				color: chartColors.chrome.accent,
+				// A neutral, like « unanimous »: neither band belongs to a model, and
+				// the accent is also one model's colour.
+				color: chartColors.text.muted,
 				values: byDissent.map((entry) => entry.splitShare * 100)
 			}
 		];

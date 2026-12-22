@@ -178,11 +178,14 @@
 					? {
 							markArea: {
 								silent: true,
+								// The overlay's own z, above the bands (3). Set on the series
+								// instead, it raised one band and left the veil beneath them all.
+								z: 5,
 								itemStyle: { color: chartColors.background.dark, opacity: 0.55 },
 								label: {
 									show: !isMobile,
 									position: 'insideTop' as const,
-									color: chartColors.text.muted,
+									color: chartColors.text.primary,
 									fontSize: CHART_FONT_FLOOR,
 									formatter: currentT.trends.lowSampleBand.replace(
 										'{min}',
@@ -193,8 +196,7 @@
 									{ xAxis: from },
 									{ xAxis: to }
 								])
-							},
-							z: 5
+							}
 						}
 					: {})
 			};

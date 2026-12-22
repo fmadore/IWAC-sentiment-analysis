@@ -228,23 +228,27 @@ describe('TrendsChart low-n shading', () => {
 		viewOptionsState.polarityTrend = 'count';
 	});
 
-	/** Widths of the shapes painted in the veil's colour. */
-	function veilWidths(option: EChartsOption): number[] {
+	/** The widths of the veil's bands, and whether they are painted over the areas. */
+	function drawVeil(option: EChartsOption): { widths: number[]; onTop: boolean } {
 		use([SVGRenderer]);
 		const instance = init(null, null, { renderer: 'svg', ssr: true, width: 800, height: 400 });
 		instance.setOption({ ...option, animation: false });
 		const svg = instance.renderToSVGString();
 		instance.dispose();
 
-		return [...svg.matchAll(/<polygon points="([^"]+)"([^>]*)>/g)]
-			.filter(([, , attributes]) => attributes.includes(`fill="${chartColors.background.dark}"`))
-			.map(([, points]) => {
-				const xs = points
-					.split(' ')
-					.filter((_, index) => index % 2 === 0)
-					.map(Number);
-				return Math.max(...xs) - Math.min(...xs);
-			});
+		const bands = [...svg.matchAll(/<polygon points="([^"]+)"([^>]*)>/g)].filter(
+			([, , attributes]) => attributes.includes(`fill="${chartColors.background.dark}"`)
+		);
+		const widths = bands.map(([, points]) => {
+			const xs = points
+				.split(' ')
+				.filter((_, index) => index % 2 === 0)
+				.map(Number);
+			return Math.max(...xs) - Math.min(...xs);
+		});
+		// SVG paints in document order; the share areas are the 0.75 fills.
+		const lastArea = svg.lastIndexOf('fill-opacity="0.75"');
+		return { widths, onTop: lastArea > 0 && bands.every((band) => band.index > lastArea) };
 	}
 
 	/** Forty rated articles in every year but 1965, which has two. */
@@ -261,7 +265,8 @@ describe('TrendsChart low-n shading', () => {
 		renderChart();
 		await tick();
 
-		const widths = veilWidths(chart.props!.options as unknown as EChartsOption);
+		const { widths, onTop } = drawVeil(chart.props!.options as unknown as EChartsOption);
+		expect(onTop).toBe(true);
 		expect(widths).toHaveLength(1);
 		expect(widths[0]).toBeGreaterThan(50);
 	});
@@ -271,6 +276,6 @@ describe('TrendsChart low-n shading', () => {
 		renderChart();
 		await tick();
 
-		expect(veilWidths(chart.props!.options as unknown as EChartsOption)).toEqual([]);
+		expect(drawVeil(chart.props!.options as unknown as EChartsOption).widths).toEqual([]);
 	});
 });

@@ -369,10 +369,11 @@ export function getRowLabelStyle(isMobile: boolean) {
 /**
  * Tick density for a horizontal value axis. Five or more numbers do not fit
  * side by side under a phone-width plot and used to print over one another, so
- * the compact layout asks for about three intervals. Spread at axis level.
+ * the compact layout asks for two intervals, which also lands a 0–100% axis on
+ * 0, 50 and 100. Spread at axis level.
  */
 export function getHorizontalTicks(isMobile: boolean) {
-	return isMobile ? { splitNumber: 3 } : {};
+	return isMobile ? { splitNumber: 2 } : {};
 }
 
 /**

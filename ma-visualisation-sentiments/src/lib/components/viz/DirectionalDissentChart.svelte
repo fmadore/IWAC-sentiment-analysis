@@ -153,7 +153,8 @@
 			xAxis: {
 				type: 'category',
 				data: modelNames,
-				axisLabel: { ...getAxisLabelStyle(isMobile), interval: 0 },
+				// Six model names do not fit side by side on a phone.
+				axisLabel: { ...getAxisLabelStyle(isMobile), interval: 0, rotate: isMobile ? 45 : 0 },
 				axisLine: getAxisLineStyle(),
 				axisTick: { alignWithLabel: true, lineStyle: { color: chartColors.axis.tickLine } }
 			},
