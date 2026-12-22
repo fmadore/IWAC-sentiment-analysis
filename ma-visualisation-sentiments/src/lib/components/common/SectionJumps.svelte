@@ -53,7 +53,8 @@
 
 	button {
 		min-height: var(--size-control-md);
-		padding: 0 var(--space-3);
+		padding: 0 var(--space-2);
+		white-space: nowrap;
 		background: transparent;
 		border: 1px solid transparent;
 		border-radius: var(--radius-panel);
@@ -74,6 +75,12 @@
 			position: sticky;
 			top: var(--header-height);
 			z-index: var(--z-raised);
+		}
+
+		/* One row, so what it covers never exceeds --section-jump-offset. */
+		ul {
+			flex-wrap: nowrap;
+			overflow-x: auto;
 		}
 	}
 </style>

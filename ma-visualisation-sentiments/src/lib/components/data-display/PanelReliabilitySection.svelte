@@ -155,11 +155,11 @@
 
 	{#if isArchive}
 		{@render fleissCards()}
-		<p class="chart-note mb-4">{$t.reliability.archiveAlphaNote}</p>
+		<div class="mb-4"><p class="chart-note">{$t.reliability.archiveAlphaNote}</p></div>
 		{@render alphaCards()}
 	{:else}
 		{@render alphaCards()}
-		<p class="chart-note mb-4">{$t.reliability.alphaPolarityNote}</p>
+		<div class="mb-4"><p class="chart-note">{$t.reliability.alphaPolarityNote}</p></div>
 		{@render fleissCards()}
 	{/if}
 

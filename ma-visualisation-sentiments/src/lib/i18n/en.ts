@@ -596,16 +596,16 @@ export const en = {
 		// Panel-wide consensus section
 		jumpLabel: 'Sections of this view',
 		jumpReliability: 'Reliability',
-		jumpApplicability: 'About Islam or not',
+		jumpApplicability: 'Applicability',
 		jumpPairs: 'Model pairs',
 		jumpCalibration: 'Use of the scale',
 		jumpConsensus: 'Disagreements',
 		jumpDirection: 'Direction',
 		jumpNewspapers: 'Newspapers',
-		jumpDissent: 'Who breaks ranks',
+		jumpDissent: 'Dissenters',
 		jumpPatterns: 'Label patterns',
 		jumpFlow: 'Label flow',
-		jumpScatter: 'Extreme or ambiguous',
+		jumpScatter: 'Kind of coverage',
 		scopeLabel: 'Comparison scope',
 		scopePair: 'Two models',
 		scopePanel: 'All models',
@@ -719,7 +719,7 @@ export const en = {
 		shareMode: 'Share',
 		pie: 'Pie chart',
 		polaritySubjectivityDistribution: 'Polarity × subjectivity distribution',
-		subtitle: 'How the corpus spreads across the polarity and subjectivity scales.'
+		subtitle: 'How the corpus spreads across the polarity, subjectivity and centrality scales.'
 	},
 
 	// Trends view

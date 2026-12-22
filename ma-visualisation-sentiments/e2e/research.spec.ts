@@ -461,3 +461,21 @@ test('the subject view answers the filter rail and names every model', async ({ 
 	await expect(page).toHaveURL(/subjectMinCount=600/);
 	expect(await table.locator('tbody tr').count()).toBeLessThan(all);
 });
+
+test('the panel view jumps to a section clear of the header', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto('?view=agreement&dataset=luna&scope=panel&lang=en');
+	const jumps = page.getByRole('navigation', { name: 'Sections of this view' });
+	await expect(jumps.getByRole('button')).toHaveCount(11);
+	for (const button of await jumps.getByRole('button').all()) {
+		await button.click();
+		// Every button leads somewhere: a renamed or missing id would do nothing.
+		const top = await page.evaluate(() => {
+			const focused = document.activeElement!;
+			return { id: focused.id, top: focused.getBoundingClientRect().top };
+		});
+		expect(top.id).toMatch(/^agreement-/);
+		const row = (await jumps.boundingBox())!;
+		expect(top.top).toBeGreaterThanOrEqual(row.y + row.height - 1);
+	}
+});

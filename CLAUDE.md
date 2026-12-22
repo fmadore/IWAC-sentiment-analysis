@@ -155,7 +155,8 @@ it now reads the sizes from the contracts.
 - **`--rule`, `--dimensions` and `--threshold` are resumed like the revisions**
   (`plan_selection`): left out, they take the published file's
   `metadata.selection`; a different value is refused without
-  `--allow-selection-change`, since it would relabel that file. `--limit` is
+  `--allow-selection-change`, since it would relabel that file. The second
+  judge resumes its `--frame` the same way (`plan_frame`). `--limit` is
   never resumed
 - **Within a run, three breakers stop the paid loop.** `--max-consecutive-errors`
   counts API errors; `--max-consecutive-failures` (default 5) counts billed
@@ -464,7 +465,10 @@ overlap. The **newspaper rank matrix** (`rankAcrossModels`) reads the country an
 newspaper filters only, like the history, and ranks only newspapers every model
 rated enough, so a rank means the same in each column. Dot plots of means use
 `fittedScale()`, which always keeps the neutral point in view; volume and a mean
-never share a plot area.
+never share a plot area. The Agreement view's panel scope is long on purpose:
+`SectionJumps` moves between its sections, because tabs would hide part of what
+published `scope=panel` links show. A year chart ends with `PartialYearNote`,
+which reads the collection's cut-off from the corpus.
 
 ## State
 

@@ -206,6 +206,10 @@ never carried by hue alone (glyphs and words always accompany it).
 `chartTheme.ts`, each value annotated with the `// oklch(...)` it mirrors, and
 `chartTheme.palette.test.ts` fails the build if the copies drift.
 
+**The Readable Cell Rule.** A figure printed on a heatmap cell goes through
+`heatmapCell()` (`utils/heatmapChart.ts`), which picks the dark or the light ink
+from the cell's shade. One ink for the whole ramp is unreadable at one end.
+
 ## Typography
 
 **Display Font:** Source Serif 4 (with Georgia fallback)
