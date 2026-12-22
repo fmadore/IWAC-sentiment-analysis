@@ -447,3 +447,17 @@ test('arbiter table headers announce their sort direction', async ({ page }) => 
 		'none'
 	);
 });
+
+test('the subject view answers the filter rail and names every model', async ({ page }) => {
+	await page.goto('?view=subjects&dataset=luna&subjectRows=all&lang=en');
+	await page.getByRole('button', { name: 'Data', exact: true }).click();
+	const table = page.getByRole('table');
+	const all = await table.locator('tbody tr').count();
+	expect(all).toBeGreaterThan(80);
+	await expect(table.locator('tbody tr', { hasText: 'Djihadisme' })).toBeVisible();
+	await expect(table.locator('thead')).toContainText('Mistral');
+	await page.getByRole('spinbutton', { name: 'Minimum articles' }).fill('600');
+	await page.getByRole('spinbutton', { name: 'Minimum articles' }).press('Enter');
+	await expect(page).toHaveURL(/subjectMinCount=600/);
+	expect(await table.locator('tbody tr').count()).toBeLessThan(all);
+});

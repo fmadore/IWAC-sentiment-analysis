@@ -16,6 +16,7 @@ import { datasetIdsOf } from '#lib/domain/sentimentContract.js';
 import { loadCurrentDataset, loadSpecificDataset } from './articles.svelte';
 import { loadComparisonDatasets } from './comparison.svelte';
 import { loadExtremeAnalysis } from './extreme-analysis.svelte';
+import { loadKeywords } from './keywords.svelte';
 import { loadArbiterEvaluations } from './arbiter.svelte';
 import { loadArbiterV2Evaluations } from './arbiterV2.svelte';
 import type { DataRequirement } from './dataRequirements';
@@ -32,6 +33,8 @@ function satisfy(requirement: DataRequirement, fetchFunction: typeof fetch): Pro
 					loadSpecificDataset(id, fetchFunction, { showLoading: false })
 				)
 			);
+		case 'keywords':
+			return loadKeywords(fetchFunction);
 		case 'extremes':
 			return loadExtremeAnalysis(requirement.id, fetchFunction);
 		case 'arbiter':

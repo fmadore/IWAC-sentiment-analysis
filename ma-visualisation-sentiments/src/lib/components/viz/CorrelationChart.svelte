@@ -1,7 +1,7 @@
 <script lang="ts">
 	import ChartDataTable from '../common/ChartDataTable.svelte';
 	import Chart from './CitableChart.svelte';
-	import { articleCount, dec, num } from '#lib/i18n/utils.js';
+	import { articleCount, dec, num, pct } from '#lib/i18n/utils.js';
 	import { init } from '#lib/utils/echartsSetup.js';
 	import type { EChartsOption } from 'echarts';
 	import { isCompactWidth } from '#lib/utils/viewport.svelte.js';
@@ -13,7 +13,17 @@
 	import { t, currentLanguage } from '#lib/i18n/index.js';
 	import { sentimentLabel } from '#lib/i18n/utils.js';
 	import DatasetBadge from '../ui/DatasetBadge.svelte';
-	import { createStackedBarTooltipFormatter } from '#lib/utils/chartFormatters.js';
+	import {
+		createStackedBarTooltipFormatter,
+		tooltipHeader,
+		tooltipPanel,
+		tooltipRow
+	} from '#lib/utils/chartFormatters.js';
+	import { heatmapCell, labelledCells } from '#lib/utils/heatmapChart.js';
+	import { viewOptionsState } from '#lib/stores/view-options.svelte.js';
+	import ChartTypeToggle from './ChartTypeToggle.svelte';
+	import BarChart3Icon from '@lucide/svelte/icons/bar-chart-3';
+	import GridIcon from '@lucide/svelte/icons/grid-3x3';
 	import { spearman, spearmanInterval, interpretRho } from '#lib/utils/correlation.js';
 
 	// Import centralized chart theme
@@ -27,6 +37,7 @@
 		getGridConfig,
 		getEmphasisConfig,
 		getStaggeredAnimationDelay,
+		sequentialShareRamp,
 		chartColors
 	} from '#lib/utils/chartTheme.js';
 
@@ -146,6 +157,95 @@
 		title: $t.charts.polaritySubjectivityDistribution,
 		subtitle: headingSubtitle
 	}));
+	const polarityTotals = $derived(
+		polarityOrder.map((polarity) =>
+			subjectivityOrder.reduce((sum, score) => sum + aggregate.data[polarity][score], 0)
+		)
+	);
+
+	const layoutOptions = $derived([
+		{ value: 'bar', label: $t.correlation.countsLayout, icon: BarChart3Icon },
+		{ value: 'heatmap', label: $t.correlation.sharesLayout, icon: GridIcon }
+	]);
+
+	/**
+	 * Column shares rather than counts: two polarities hold most of the corpus,
+	 * so on the count axis every other column, and with it the relation the view
+	 * is about, is a sliver.
+	 */
+	const shareOptions = $derived.by(() => {
+		const currentT = $t;
+		const { data } = aggregate;
+		// A polarity no article has takes no column: it would have no shares.
+		const columns = polarityOrder.flatMap((_, i) => (polarityTotals[i] > 0 ? [i] : []));
+		return {
+			backgroundColor: 'transparent',
+			tooltip: {
+				...getTooltipConfig(isMobile),
+				trigger: 'item',
+				formatter: (params: unknown) => {
+					const [column, y, share] = (params as { value: [number, number, number] }).value;
+					const x = columns[column];
+					const score = subjectivityOrder[y];
+					return tooltipPanel(
+						240,
+						tooltipHeader(translatedPolarityLabels[x]),
+						tooltipRow(
+							currentT.filters.subjectivity,
+							subjectivityLabels[score as keyof typeof subjectivityLabels]
+						),
+						tooltipRow(currentT.correlation.shareOfPolarity, $pct(share, 1)),
+						tooltipRow(
+							currentT.common.articles,
+							`${$num(data[polarityOrder[x]][score])} / ${$num(polarityTotals[x])}`
+						)
+					);
+				}
+			},
+			grid: { top: 8, bottom: 8, left: 8, right: 8, containLabel: true },
+			xAxis: {
+				type: 'category',
+				data: columns.map((i) => `${translatedPolarityLabels[i]}\nn = ${$num(polarityTotals[i])}`),
+				axisLabel: { ...getAxisLabelStyle(isMobile), interval: 0, rotate: isMobile ? 60 : 0 },
+				axisLine: getAxisLineStyle(),
+				axisTick: { show: false }
+			},
+			yAxis: {
+				type: 'category',
+				data: subjectivityOrder.map(
+					(score) => subjectivityLabels[score as keyof typeof subjectivityLabels]
+				),
+				axisLabel: {
+					...getAxisLabelStyle(isMobile),
+					interval: 0,
+					width: isMobile ? 84 : 160,
+					overflow: 'break'
+				},
+				axisLine: getAxisLineStyle(),
+				axisTick: { show: false }
+			},
+			visualMap: {
+				show: false,
+				min: 0,
+				max: 1,
+				dimension: 2,
+				inRange: { color: [...sequentialShareRamp] }
+			},
+			series: [
+				{
+					...labelledCells(([, , share]) => $pct(share, 0)),
+					name: currentT.correlation.shareOfPolarity,
+					data: columns.flatMap((column, x) =>
+						subjectivityOrder.map((score, y) => {
+							const share = data[polarityOrder[column]][score] / polarityTotals[column];
+							return heatmapCell([x, y, share], share);
+						})
+					)
+				}
+			]
+		} as EChartsOption;
+	});
+
 	let options = $derived.by(() => {
 		const { data } = aggregate;
 		const series = subjectivityOrder.map((subjScore) => ({
@@ -208,12 +308,15 @@
 				name: $t.filters.numberOfArticles,
 				nameLocation: 'middle',
 				nameGap: 50,
-				axisLabel: getAxisLabelStyle(isMobile),
+				axisLabel: {
+					...getAxisLabelStyle(isMobile),
+					formatter: (value: number) => $num(value)
+				},
 				axisLine: getAxisLineStyle(),
 				splitLine: getSplitLineStyle(),
 				nameTextStyle: {
 					color: chartColors.text.secondary,
-					fontSize: isMobile ? 10 : 12,
+					fontSize: isMobile ? 11 : 12,
 					fontFamily:
 						'"Public Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
 				}
@@ -227,8 +330,14 @@
 	<ChartHeading title={$t.charts.polaritySubjectivityDistribution} subtitle={headingSubtitle} />
 {/if}
 {#if articleState.filtered.length > 0}
-	<div class="mb-4">
+	<div class="chart-toolbar">
 		<DatasetBadge size="sm" />
+		<ChartTypeToggle
+			options={layoutOptions}
+			value={viewOptionsState.correlationChart}
+			onChange={(value) => (viewOptionsState.correlationChart = value as 'bar' | 'heatmap')}
+			ariaLabel={$t.charts.polaritySubjectivityDistribution}
+		/>
 	</div>
 
 	<div
@@ -238,8 +347,18 @@
 		role="img"
 		aria-label={$t.charts.polaritySubjectivityDistribution}
 	>
-		<Chart chartId="correlation-chart" {init} {options} />
+		<!-- Keyed for the same reason as the Hijri chart: ECharts merges options. -->
+		{#key viewOptionsState.correlationChart}
+			<Chart
+				chartId="correlation-chart"
+				{init}
+				options={viewOptionsState.correlationChart === 'heatmap' ? shareOptions : options}
+			/>
+		{/key}
 	</div>
+	{#if viewOptionsState.correlationChart === 'heatmap'}
+		<p class="chart-note">{$t.correlation.sharesNote}</p>
+	{/if}
 
 	{#if !Number.isNaN(correlation.rho)}
 		<!-- The coefficient the chart implies but never stated. Sits below the

@@ -185,9 +185,9 @@ test('every ranking measure restores its pressed toggle from a citable URL', asy
 		['polarity', 'Polarity'],
 		['subjectivity', 'Subjectivity'],
 		['centrality', 'Centrality'],
-		['positive', 'Share positive'],
-		['negative', 'Share negative'],
-		['net', 'Net share (positive − negative)']
+		['positive', '% positive'],
+		['negative', '% negative'],
+		['net', 'Net %']
 	]) {
 		await page.goto(`?view=ranking&dataset=luna&lang=en&rankingMeasure=${measure}`);
 		const toggles = page.locator('.chart-type-toggle button');

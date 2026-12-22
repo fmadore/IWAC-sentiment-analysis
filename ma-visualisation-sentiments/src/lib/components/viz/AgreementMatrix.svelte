@@ -13,6 +13,7 @@
 	import Chart from './CitableChart.svelte';
 	import { num, pct } from '#lib/i18n/utils.js';
 	import { init } from '#lib/utils/echartsSetup.js';
+	import { heatmapCell, labelledCells } from '#lib/utils/heatmapChart.js';
 	import type { EChartsOption } from 'echarts';
 	import { isCompactWidth } from '#lib/utils/viewport.svelte.js';
 	import { useChartCardHeading } from '#lib/components/ui/chartCardHeading.svelte.js';
@@ -80,11 +81,9 @@
 		// ECharts heatmap wants [x, y, value]; y is inverted so the first
 		// category sits at the TOP-left, matching how the table above reads.
 		const k = matrix.categories.length;
-		const data = matrix.cells.map((cell) => [
-			cell.columnIndex,
-			k - 1 - cell.rowIndex,
-			cell.rowPercent
-		]);
+		const data = matrix.cells.map((cell) =>
+			heatmapCell([cell.columnIndex, k - 1 - cell.rowIndex, cell.rowPercent], cell.rowPercent / 100)
+		);
 
 		const countByKey = new Map(
 			matrix.cells.map((cell) => [`${cell.columnIndex}:${k - 1 - cell.rowIndex}`, cell.count])
@@ -98,10 +97,10 @@
 				...tooltipConfig,
 				position: 'top',
 				formatter: (params: unknown) => {
-					const p = params as { data?: [number, number, number] };
-					if (!p.data) return '';
+					const { value } = params as { value?: [number, number, number] };
+					if (!value) return '';
 
-					const [x, y, percent] = p.data;
+					const [x, y, percent] = value;
 					const count = countByKey.get(`${x}:${y}`) ?? 0;
 					const rowLabel = labels[k - 1 - y];
 					const columnLabel = labels[x];
@@ -190,31 +189,11 @@
 			series: [
 				{
 					name: currentT.agreement.matrixTitle,
-					type: 'heatmap',
-					data,
-					label: {
-						show: !isMobile,
-						formatter: (params: { data: [number, number, number] }) => {
-							const percent = params.data[2];
-							// Sub-1% cells would be visual noise at this density.
-							return percent >= 1 ? `${Math.round(percent)}%` : '';
-						},
-						fontFamily: '"JetBrains Mono", ui-monospace, monospace',
-						fontSize: CHART_FONT_FLOOR,
-						color: chartColors.text.primary,
-						textBorderColor: 'rgba(0,0,0,0.55)',
-						textBorderWidth: 2
-					},
-					itemStyle: {
-						borderColor: chartColors.background.dark,
-						borderWidth: 1
-					},
-					emphasis: {
-						itemStyle: {
-							borderColor: chartColors.border.strong,
-							borderWidth: 2
-						}
-					}
+					// Sub-1% cells would be visual noise at this density.
+					...labelledCells(([, , percent]) => (percent >= 1 ? `${Math.round(percent)}%` : ''), {
+						show: !isMobile
+					}),
+					data
 				},
 				{
 					// Diagonal reference: a second, transparent series drawing only the

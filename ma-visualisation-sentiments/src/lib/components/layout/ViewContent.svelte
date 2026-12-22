@@ -224,6 +224,10 @@
 			title: $t.ranking.title,
 			lede: $t.ranking.subtitle
 		},
+		subjects: {
+			title: $t.subjects.title,
+			lede: $t.subjects.subtitle
+		},
 		map: {
 			title: $t.map.title,
 			lede: $t.map.subtitle
@@ -317,6 +321,13 @@
 		{@render header('ranking')}
 		{#await chartViews()}<LoadingState />{:then module}
 			{@const ChartViews = module.default}<ChartViews view="ranking" />
+		{:catch}<ViewLoadError />{/await}
+	</div>
+{:else if activeView === 'subjects'}
+	<div class="view mb-6">
+		{@render header('subjects')}
+		{#await chartViews()}<LoadingState />{:then module}
+			{@const ChartViews = module.default}<ChartViews view="subjects" />
 		{:catch}<ViewLoadError />{/await}
 	</div>
 {:else if activeView === 'map'}

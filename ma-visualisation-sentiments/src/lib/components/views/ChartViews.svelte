@@ -11,10 +11,19 @@
 	import CentralityHeatmap from '#lib/components/viz/CentralityHeatmap.svelte';
 	import HijriSeasonalityChart from '#lib/components/viz/HijriSeasonalityChart.svelte';
 	import NewspaperRankingChart from '#lib/components/viz/NewspaperRankingChart.svelte';
+	import NewspaperRankMatrix from '#lib/components/viz/NewspaperRankMatrix.svelte';
+	import SubjectSentimentChart from '#lib/components/viz/SubjectSentimentChart.svelte';
 	import ChartCard from '#lib/components/ui/ChartCard.svelte';
 
 	type ChartView =
-		'charts' | 'trends' | 'correlation' | 'volume' | 'seasonality' | 'heatmap' | 'ranking';
+		| 'charts'
+		| 'trends'
+		| 'correlation'
+		| 'volume'
+		| 'seasonality'
+		| 'heatmap'
+		| 'ranking'
+		| 'subjects';
 	let { view }: { view: ChartView } = $props();
 </script>
 
@@ -38,5 +47,8 @@
 {:else if view === 'heatmap'}
 	<ChartCard><CentralityHeatmap /></ChartCard>
 {:else if view === 'ranking'}
-	<ChartCard><NewspaperRankingChart /></ChartCard>
+	<ChartCard class="mb-6"><NewspaperRankingChart /></ChartCard>
+	<ChartCard><NewspaperRankMatrix /></ChartCard>
+{:else if view === 'subjects'}
+	<ChartCard><SubjectSentimentChart /></ChartCard>
 {/if}

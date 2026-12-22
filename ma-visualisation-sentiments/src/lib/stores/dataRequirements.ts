@@ -24,12 +24,17 @@ export type DataRequirement =
 	| { kind: 'pair'; pair: ModelPair }
 	/** Every model of a generation (agreement; the panel arbiter). */
 	| { kind: 'panel'; generation: GenerationId }
+	/** The subject and place keywords every model shares. */
+	| { kind: 'keywords' }
 	/** One model's extreme-keyword analysis. */
 	| { kind: 'extremes'; id: DatasetId }
 	/** A generation-1 pair's arbiter file. */
 	| { kind: 'arbiter'; pair: ModelPair }
 	/** The generation-2 panel arbiter file. */
 	| { kind: 'arbiterPanel' };
+
+/** Views that set every model of the generation side by side. */
+const PANEL_VIEWS: ReadonlySet<ViewId> = new Set(['agreement', 'trends', 'ranking', 'subjects']);
 
 export interface DataContext {
 	view: ViewId;
@@ -53,9 +58,10 @@ export function dataRequirements(context: DataContext): DataRequirement[] {
 		);
 	}
 
-	if (context.view === 'agreement' || context.view === 'trends') {
+	if (PANEL_VIEWS.has(context.view)) {
 		needs.push({ kind: 'panel', generation: context.generation });
 	}
+	if (context.view === 'subjects') needs.push({ kind: 'keywords' });
 	if (context.view === 'extremes') {
 		needs.push({ kind: 'extremes', id: context.dataset });
 	}

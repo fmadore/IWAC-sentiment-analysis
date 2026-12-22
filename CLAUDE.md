@@ -441,6 +441,15 @@ non-random missingness also affects this common cohort. The newspaper timeline
 uses collected metadata independently of ratings. Missing means remain `null`;
 never coerce them to zero or connect their chart gaps.
 
+Two views join the models over keywords and newspapers. **Subjects**
+(`subjectSentiment.ts`) sets every model's mean over the articles on screen, so
+it follows the whole filter rail; a subject is an item-level tag, and its rows
+overlap. The **newspaper rank matrix** (`rankAcrossModels`) reads the country and
+newspaper filters only, like the history, and ranks only newspapers every model
+rated enough, so a rank means the same in each column. Dot plots of means use
+`fittedScale()`, which always keeps the neutral point in view; volume and a mean
+never share a plot area.
+
 ## State
 
 - Stores are runes accessor objects only — no legacy writable layer (the only

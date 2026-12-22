@@ -11,7 +11,7 @@
 
 import type { Article } from '#lib/types/data.js';
 import { getJournalName } from '#lib/utils/format.js';
-import { countGroupsBelow, summarizeMean, wilsonInterval } from '#lib/utils/stats.js';
+import { countGroupsBelow, median, summarizeMean, wilsonInterval } from '#lib/utils/stats.js';
 
 /**
  * Which measure to rank newspapers by.
@@ -101,9 +101,9 @@ export function getMeasureValue(article: Article, measure: RankingMeasure): numb
 	}
 }
 
-export interface NewspaperRank {
-	newspaper: string;
-	/** Mean of the measure across this newspaper's rated articles (a share for `positive`/`negative`). */
+/** A mean of the measure with its 95% interval. */
+export interface MeasureSummary {
+	/** Mean of the measure across the rated articles (a share for `positive`/`negative`). */
 	mean: number;
 	/** Half-width of the normal 95% interval; 0 when n < 2. Symmetric measures only. */
 	confidence: number;
@@ -111,10 +111,34 @@ export interface NewspaperRank {
 	low: number;
 	/** Upper bound of the 95% interval. */
 	high: number;
-	/** Rated articles (the CI's n, not the newspaper's total). */
+	/** Rated articles (the CI's n, not the group's total). */
 	n: number;
 	/** Sample standard deviation; 0 when n < 2. */
 	standardDeviation: number;
+}
+
+export interface NewspaperRank extends MeasureSummary {
+	newspaper: string;
+}
+
+/** Summarise `getMeasureValue` results with the interval the measure calls for. */
+export function summarizeMeasure(
+	values: readonly number[],
+	measure: RankingMeasure
+): MeasureSummary {
+	const summary = summarizeMean(values);
+	const share =
+		measure === 'positive' || measure === 'negative'
+			? wilsonInterval(
+					values.reduce((sum, value) => sum + value, 0),
+					values.length
+				)
+			: null;
+	return {
+		...summary,
+		low: share ? share.low : summary.mean - summary.confidence,
+		high: share ? share.high : summary.mean + summary.confidence
+	};
 }
 
 /**
@@ -158,20 +182,7 @@ export function rankNewspapers(
 	for (const [newspaper, values] of groups) {
 		if (values.length < minArticles) continue;
 
-		const summary = summarizeMean(values);
-		const share =
-			measure === 'positive' || measure === 'negative'
-				? wilsonInterval(
-						values.reduce((sum, value) => sum + value, 0),
-						values.length
-					)
-				: null;
-		ranks.push({
-			newspaper,
-			...summary,
-			low: share ? share.low : summary.mean - summary.confidence,
-			high: share ? share.high : summary.mean + summary.confidence
-		});
+		ranks.push({ newspaper, ...summarizeMeasure(values, measure) });
 	}
 
 	return ranks.sort((a, b) => a.mean - b.mean);
@@ -190,4 +201,67 @@ export function countExcludedNewspapers(
 		if (newspaper) newspapers.push(newspaper);
 	}
 	return countGroupsBelow(newspapers, minArticles);
+}
+
+export interface PanelRankRow {
+	newspaper: string;
+	/** One rank per model, in panel order; 1 is the highest mean, ties share the better rank. */
+	ranks: number[];
+	/** The means behind the ranks, in the same order. */
+	means: number[];
+	/** Rated articles behind each mean. */
+	counts: number[];
+	median: number;
+	/** Highest rank minus lowest: how many places the newspaper moves with the model. */
+	range: number;
+}
+
+export interface PanelRanking {
+	/** Ordered by median rank, then range, then name. */
+	rows: PanelRankRow[];
+	/** Newspapers some model ranks and some model does not, left out of every column. */
+	excluded: number;
+}
+
+/**
+ * The same ranking under every model of a panel.
+ *
+ * Only newspapers with enough articles rated by *every* model are ranked, so
+ * all columns order the same set and a rank means the same thing in each. The
+ * ranks carry no interval: neighbouring ranks often rest on overlapping means,
+ * which is why the range across models is the figure to read.
+ */
+export function rankAcrossModels(
+	panel: ReadonlyArray<Article[]>,
+	measure: RankingMeasure,
+	minArticles = 30
+): PanelRanking {
+	const perModel = panel.map(
+		(articles) =>
+			new Map(rankNewspapers(articles, measure, minArticles).map((row) => [row.newspaper, row]))
+	);
+	const candidates = new Set(perModel.flatMap((ranks) => [...ranks.keys()]));
+	const shared = [...candidates].filter((name) => perModel.every((ranks) => ranks.has(name)));
+
+	const ranksByModel = perModel.map((ranks) => {
+		const means = shared.map((name) => ranks.get(name)!.mean);
+		return means.map((value) => 1 + means.filter((other) => other > value).length);
+	});
+
+	const rows = shared.map((newspaper, index): PanelRankRow => {
+		const ranks = ranksByModel.map((column) => column[index]);
+		return {
+			newspaper,
+			ranks,
+			means: perModel.map((model) => model.get(newspaper)!.mean),
+			counts: perModel.map((model) => model.get(newspaper)!.n),
+			median: median(ranks) ?? 0,
+			range: Math.max(...ranks) - Math.min(...ranks)
+		};
+	});
+	rows.sort(
+		(a, b) =>
+			a.median - b.median || a.range - b.range || a.newspaper.localeCompare(b.newspaper, 'fr')
+	);
+	return { rows, excluded: candidates.size - shared.length };
 }

@@ -8,7 +8,9 @@
 import { yearRange } from './periods';
 import type { Article } from '#lib/types/data.js';
 import { getJournalName } from '#lib/utils/format.js';
+import { getMeasureValue } from '#lib/utils/newspaperRanking.js';
 import { publicationDateToHijri } from '#lib/utils/hijri.js';
+import { summarizeMean } from '#lib/utils/stats.js';
 
 export interface JournalDimensionAggregation {
 	/** journal -> { frenchLabel -> count }, every label pre-seeded to 0 */
@@ -246,10 +248,25 @@ export interface HijriMonthBucket {
 	 * what makes "Ramadan carries 1.7x its share" legible.
 	 */
 	index: number;
-	/** Mean centrality on the 1-5 scale, or null when nothing was analysed. */
-	meanCentrality: number | null;
-	/** Articles contributing to meanCentrality. */
-	analyzed: number;
+	/** Mean centrality on the 1-5 scale. */
+	centrality: HijriMonthMean;
+	/** Mean polarity on the −2 to +2 scale (`Non applicable` is not a rating). */
+	polarity: HijriMonthMean;
+}
+
+/** A month's mean with its 95% interval; `mean` is null when nothing was rated. */
+export interface HijriMonthMean {
+	mean: number | null;
+	low: number | null;
+	high: number | null;
+	/** Rated articles behind the mean. */
+	n: number;
+}
+
+function monthMean(values: number[]): HijriMonthMean {
+	if (values.length === 0) return { mean: null, low: null, high: null, n: 0 };
+	const { mean, confidence, n } = summarizeMean(values);
+	return { mean, low: mean - confidence, high: mean + confidence, n };
 }
 
 export interface HijriSeasonality {
@@ -261,7 +278,8 @@ export interface HijriSeasonality {
 }
 
 /**
- * Bucket articles by Hijri month, with a coverage index and mean centrality.
+ * Bucket articles by Hijri month, with a coverage index, mean centrality and
+ * mean polarity.
  *
  * Mean centrality rides along because the interesting result is not just that
  * more gets published in Ramadan — it is that what gets published is also more
@@ -273,8 +291,8 @@ export function aggregateByHijriMonth(
 	centralityScores: Record<string, number>
 ): HijriSeasonality {
 	const counts = new Array<number>(12).fill(0);
-	const centralitySums = new Array<number>(12).fill(0);
-	const centralityCounts = new Array<number>(12).fill(0);
+	const centralities = Array.from({ length: 12 }, (): number[] => []);
+	const polarities = Array.from({ length: 12 }, (): number[] => []);
 	let total = 0;
 	let undated = 0;
 
@@ -305,9 +323,11 @@ export function aggregateByHijriMonth(
 		// Non applicable (0) is a verdict outside the 1–5 centrality scale.
 		// It counts toward coverage volume, but cannot lower the rank mean.
 		if (score !== undefined && score >= 1 && score <= 5) {
-			centralitySums[i] += score;
-			centralityCounts[i]++;
+			centralities[i].push(score);
 		}
+
+		const polarity = getMeasureValue(article, 'polarity');
+		if (polarity !== null) polarities[i].push(polarity);
 	}
 
 	const evenShare = total / 12;
@@ -317,8 +337,8 @@ export function aggregateByHijriMonth(
 			month: i + 1,
 			count,
 			index: evenShare > 0 ? count / evenShare : 0,
-			meanCentrality: centralityCounts[i] > 0 ? centralitySums[i] / centralityCounts[i] : null,
-			analyzed: centralityCounts[i]
+			centrality: monthMean(centralities[i]),
+			polarity: monthMean(polarities[i])
 		})),
 		total,
 		undated

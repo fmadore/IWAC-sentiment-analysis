@@ -399,13 +399,13 @@ describe('aggregateByHijriMonth', () => {
 		);
 
 		expect(result.buckets[8].count).toBe(3);
-		expect(result.buckets[8].analyzed).toBe(2);
-		expect(result.buckets[8].meanCentrality).toBeCloseTo(3);
+		expect(result.buckets[8].centrality.n).toBe(2);
+		expect(result.buckets[8].centrality.mean).toBeCloseTo(3);
 	});
 
 	it('reports null centrality rather than 0 for a month with nothing analysed', () => {
 		const result = aggregateByHijriMonth([dated('2024-03-11')], CENTRALITY);
-		expect(result.buckets[8].meanCentrality).toBeNull();
+		expect(result.buckets[8].centrality.mean).toBeNull();
 	});
 
 	it('uses stored Umm al-Qura months before the arithmetic fallback', () => {
@@ -417,7 +417,7 @@ describe('aggregateByHijriMonth', () => {
 		};
 		const result = aggregateByHijriMonth([canonical, dated('2024-03-10', 'Marginal')], CENTRALITY);
 		expect(result.buckets[8].count).toBe(1);
-		expect(result.buckets[8].meanCentrality).toBe(4);
+		expect(result.buckets[8].centrality.mean).toBe(4);
 		expect(result.buckets[7].count).toBe(1);
 	});
 
@@ -426,7 +426,7 @@ describe('aggregateByHijriMonth', () => {
 			[dated('2024-03-11', 'Non applicable'), dated('2024-03-12', 'Non abordé')],
 			{ ...CENTRALITY, 'Non applicable': 0 }
 		);
-		expect(result.buckets[8]).toMatchObject({ count: 2, analyzed: 1, meanCentrality: 1 });
+		expect(result.buckets[8]).toMatchObject({ count: 2, centrality: { n: 1, mean: 1 } });
 	});
 
 	it('rejects impossible publication dates instead of moving them to another month', () => {

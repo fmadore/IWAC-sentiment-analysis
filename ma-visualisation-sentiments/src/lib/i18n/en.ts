@@ -266,6 +266,7 @@ export const en = {
 		comparison: 'Comparison',
 		seasonality: 'Seasonality',
 		ranking: 'Newspapers',
+		subjects: 'Subjects',
 		map: 'Map',
 		agreement: 'Agreement',
 		extremes: 'Extremes',
@@ -462,7 +463,49 @@ export const en = {
 			'Share with 95% CI (Wilson; net: normal approximation) · newspapers with at least {min} rated articles',
 		measureGroup: 'Measure',
 		readingNote:
-			'Newspapers whose intervals overlap cannot be put in order: their order within the overlap is not interpretable. The ranking is also one model’s: the other models of this generation order the same newspapers differently. The mean measures treat the ordinal codes (−2 to +2, or 1 to 5) as evenly spaced measurements, which they are not; the share measures avoid that assumption.'
+			'Newspapers whose intervals overlap cannot be put in order: their order within the overlap is not interpretable. The ranking is also one model’s: the other models of this generation order the same newspapers differently. The mean measures treat the ordinal codes (−2 to +2, or 1 to 5) as evenly spaced measurements, which they are not; the share measures avoid that assumption.',
+		matrixTitle: 'The same ranking under each model',
+		matrixSubtitle:
+			'Rank out of {count} newspapers · 1 is the highest mean · newspapers with at least {min} articles rated by every model',
+		rank: 'Rank',
+		medianRank: 'Median rank',
+		rankRange: 'Places moved',
+		matrixReading:
+			'The brighter the cell, the higher the model ranks the newspaper. Rows run by median rank, so a cell that breaks the shading of its row is a model that reads that newspaper unlike the others. Half of these newspapers move {range} places or more from one model to another. Ranks carry no confidence interval, and neighbouring ranks often rest on means that cannot be told apart.',
+		matrixFilters:
+			'Only the country and newspaper filters apply here: filtering by one model’s labels would choose the articles by the ratings being compared.',
+		matrixEmpty:
+			'Fewer than two newspapers have at least {min} articles rated by every model under the current filters.',
+		matrixCaption: 'Rank, mean and rated articles of each newspaper under each model'
+	},
+
+	// Sentiment by subject
+	subjects: {
+		title: 'Subjects',
+		subtitle:
+			'How articles are rated according to the subjects the collection’s cataloguers gave them. The dot is the selected model’s average, with its 95% confidence interval; the small marks are the other models’ averages over the same articles.',
+		chartTitle: 'Sentiment by subject',
+		chartSubtitle: 'Subjects with at least {min} rated articles · {shown} of {total} shown',
+		order: 'Order by',
+		orderMean: 'Average',
+		orderSpread: 'Gap between models',
+		orderCount: 'Articles',
+		rows: 'Show',
+		rowsShort: '{count} highest, {count} lowest',
+		rowsTop: 'First {count}',
+		rowsAll: 'All',
+		minimum: 'Minimum articles',
+		otherModels: 'Other models',
+		spread: 'Gap between models',
+		subject: 'Subject',
+		readingNote:
+			'A subject is a tag on the whole article, not a judgement on that subject: an article tagged Terrorism may be a call for peace. An article carries several subjects and counts under each, so the rows overlap and do not add up. Subjects whose intervals overlap cannot be put in order.',
+		panelNote:
+			'The gap is the distance between the highest and the lowest model average. It is given only when every model rated at least {min} of the articles.',
+		excludedNote: '{count} rarer subjects left out: fewer than {min} rated articles.',
+		noneAboveThreshold:
+			'No subject has at least {min} rated articles under the current filters. Lower the minimum to see more.',
+		caption: 'Subjects with the selected model’s average, its interval and every model’s average'
 	},
 
 	// Place map
@@ -496,14 +539,17 @@ export const en = {
 		subtitle:
 			'Coverage across the Islamic lunar calendar. The Hijri year is about eleven days shorter than the Gregorian one, so a religious observance moves slowly through all twelve Gregorian months and this pattern cannot be seen in any view organised by year or month.',
 		chartTitle: 'Coverage by Hijri month',
-		chartSubtitle: 'Article volume and mean centrality across the lunar year',
+		chartSubtitle: 'Article volume, mean centrality and mean polarity across the lunar year',
+		measure: 'Average shown under the volume',
+		averagePolarity: 'Average polarity',
+		ratedPolarity: 'Rated for polarity (n)',
 		cycleLayout: 'Cycle',
 		coverageIndex: 'Coverage index',
 		calendarNote:
 			'Stored Umm al-Qura dates provide the IWAC chronology. A tabular civil conversion is used only when stored Hijri fields are unavailable. Neither calendar establishes the date of a locally observed religious event.',
 		undatedNote: '{count} articles left out: no full publication date.',
 		ordinalNote:
-			'Mean centrality is a mean of ordinal ranks (1–5), not a measured unit; n is the number of rated articles in each month. Hollow points rest on fewer than {min} rated articles.',
+			'The averages treat ordinal codes (centrality 1 to 5, polarity −2 to +2) as measured units, which they are not. Error bars are 95% intervals. Hollow points rest on fewer than {min} rated articles.',
 		ratedArticles: 'Rated articles (n)',
 		months: {
 			muharram: 'Muharram',
@@ -692,6 +738,11 @@ export const en = {
 	// Correlation/Distribution view
 	correlation: {
 		subtitle: 'How the polarity and subjectivity ratings relate to each other.',
+		countsLayout: 'Counts',
+		sharesLayout: 'Shares',
+		sharesNote:
+			'Each column adds up to 100%: it shows how the articles of one polarity divide over the five subjectivity ratings, whatever their number. The count under each label says how many articles the column rests on.',
+		shareOfPolarity: 'Share of this polarity',
 		spearman: 'Spearman’s ρ',
 		strengthLabel: 'Strength',
 		rhoNote:
@@ -1387,6 +1438,11 @@ export const en = {
 				title: 'Newspapers ranked',
 				description: 'newspapers ranked by their average rating, with confidence intervals',
 				keywords: 'newspapers, ranking, confidence intervals, press titles, mean sentiment'
+			},
+			subjects: {
+				title: 'Sentiment by subject',
+				description: 'how articles are rated according to their catalogued subjects',
+				keywords: 'subjects, keywords, topics, mean sentiment, confidence intervals'
 			},
 			map: {
 				title: 'Places mentioned',

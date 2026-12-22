@@ -63,4 +63,14 @@ describe('dataRequirements', () => {
 		expect(needs).toContainEqual({ kind: 'arbiterPanel' });
 		expect(needs).toContainEqual({ kind: 'panel', generation: 'v2' });
 	});
+
+	it('asks for the shared keywords and the whole panel on the subject view', () => {
+		const needs = dataRequirements({ ...base, view: 'subjects' });
+		expect(needs).toContainEqual({ kind: 'keywords' });
+		expect(needs).toContainEqual({ kind: 'panel', generation: 'v2' });
+		expect(dataRequirements({ ...base, view: 'ranking' })).toContainEqual({
+			kind: 'panel',
+			generation: 'v2'
+		});
+	});
 });

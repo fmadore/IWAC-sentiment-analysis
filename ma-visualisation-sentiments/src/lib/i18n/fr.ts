@@ -270,6 +270,7 @@ export const fr: Translations = {
 		comparison: 'Comparaison',
 		seasonality: 'Saisonnalité',
 		ranking: 'Journaux',
+		subjects: 'Sujets',
 		map: 'Carte',
 		agreement: 'Accord',
 		extremes: 'Extrêmes',
@@ -469,7 +470,50 @@ export const fr: Translations = {
 			'Part et IC à 95 % (Wilson ; part nette : approximation normale) · journaux comptant au moins {min} articles évalués',
 		measureGroup: 'Mesure',
 		readingNote:
-			'Les journaux dont les intervalles se chevauchent ne peuvent pas être ordonnés : leur ordre à l’intérieur du chevauchement n’est pas interprétable. Le classement est aussi celui d’un seul modèle : les autres modèles de cette génération ordonnent les mêmes titres autrement. Les mesures moyennes traitent les codes ordinaux (−2 à +2, ou 1 à 5) comme des mesures également espacées, ce qu’ils ne sont pas ; les mesures en parts évitent cette hypothèse.'
+			'Les journaux dont les intervalles se chevauchent ne peuvent pas être ordonnés : leur ordre à l’intérieur du chevauchement n’est pas interprétable. Le classement est aussi celui d’un seul modèle : les autres modèles de cette génération ordonnent les mêmes titres autrement. Les mesures moyennes traitent les codes ordinaux (−2 à +2, ou 1 à 5) comme des mesures également espacées, ce qu’ils ne sont pas ; les mesures en parts évitent cette hypothèse.',
+		matrixTitle: 'Le même classement selon chaque modèle',
+		matrixSubtitle:
+			'Rang sur {count} journaux · 1 correspond à la moyenne la plus haute · journaux comptant au moins {min} articles évalués par chaque modèle',
+		rank: 'Rang',
+		medianRank: 'Rang médian',
+		rankRange: 'Écart de rang',
+		matrixReading:
+			'Plus la case est claire, plus le modèle classe le journal haut. Les lignes suivent le rang médian : une case qui rompt la teinte de sa ligne signale un modèle qui lit ce journal autrement que les autres. La moitié de ces journaux changent d’au moins {range} places d’un modèle à l’autre. Les rangs n’ont pas d’intervalle de confiance, et des rangs voisins reposent souvent sur des moyennes impossibles à départager.',
+		matrixFilters:
+			'Seuls les filtres par pays et par journal s’appliquent ici : filtrer selon les étiquettes d’un modèle reviendrait à choisir les articles d’après les notes comparées.',
+		matrixEmpty:
+			'Moins de deux journaux comptent au moins {min} articles évalués par chaque modèle avec les filtres actuels.',
+		matrixCaption: 'Rang, moyenne et articles évalués de chaque journal selon chaque modèle'
+	},
+
+	// Sentiment par sujet
+	subjects: {
+		title: 'Sujets',
+		subtitle:
+			'Comment les articles sont évalués selon les sujets que leur ont attribués les catalogueurs de la collection. Le point est la moyenne du modèle choisi, avec son intervalle de confiance à 95 % ; les petites marques sont les moyennes des autres modèles sur les mêmes articles.',
+		chartTitle: 'Sentiment par sujet',
+		chartSubtitle: 'Sujets comptant au moins {min} articles évalués · {shown} affichés sur {total}',
+		order: 'Trier par',
+		orderMean: 'Moyenne',
+		orderSpread: 'Écart entre modèles',
+		orderCount: 'Articles',
+		rows: 'Afficher',
+		rowsShort: 'Les {count} plus hauts, les {count} plus bas',
+		rowsTop: 'Les {count} premiers',
+		rowsAll: 'Tous',
+		minimum: 'Minimum d’articles',
+		otherModels: 'Autres modèles',
+		spread: 'Écart entre modèles',
+		subject: 'Sujet',
+		readingNote:
+			'Un sujet est une étiquette posée sur l’article entier, pas un jugement sur ce sujet : un article étiqueté Terrorisme peut être un appel à la paix. Un article porte plusieurs sujets et compte pour chacun ; les lignes se recoupent et ne s’additionnent pas. Les sujets dont les intervalles se chevauchent ne peuvent pas être ordonnés.',
+		panelNote:
+			'L’écart est la distance entre la moyenne la plus haute et la plus basse des modèles. Il n’est donné que si chaque modèle a évalué au moins {min} des articles.',
+		excludedNote: '{count} sujets plus rares écartés : moins de {min} articles évalués.',
+		noneAboveThreshold:
+			'Aucun sujet ne compte au moins {min} articles évalués avec les filtres actuels. Baissez le minimum pour en voir davantage.',
+		caption:
+			'Sujets avec la moyenne du modèle choisi, son intervalle et la moyenne de chaque modèle'
 	},
 
 	// Carte des lieux
@@ -504,14 +548,18 @@ export const fr: Translations = {
 		subtitle:
 			'La couverture au fil du calendrier lunaire islamique. L’année hégirienne compte environ onze jours de moins que l’année grégorienne : une fête religieuse traverse donc lentement les douze mois grégoriens, et ce motif reste invisible dans toute vue organisée par année ou par mois.',
 		chartTitle: 'Couverture par mois hégirien',
-		chartSubtitle: 'Volume d’articles et centralité moyenne au fil de l’année lunaire',
+		chartSubtitle:
+			'Volume d’articles, centralité moyenne et polarité moyenne au fil de l’année lunaire',
+		measure: 'Moyenne affichée sous le volume',
+		averagePolarity: 'Polarité moyenne',
+		ratedPolarity: 'Évalués pour la polarité (n)',
 		cycleLayout: 'Cycle',
 		coverageIndex: 'Indice de couverture',
 		calendarNote:
 			'Les dates enregistrées selon le calendrier Umm al-Qura constituent la chronologie de la CIAO. La conversion tabulaire civile intervient uniquement en l’absence de champs hégiriens enregistrés. Aucun de ces calendriers n’établit la date d’une observance religieuse locale.',
 		undatedNote: '{count} articles écartés : date de publication incomplète.',
 		ordinalNote:
-			'La centralité moyenne est une moyenne de rangs ordinaux (1 à 5), non une unité mesurée ; n est le nombre d’articles évalués dans chaque mois. Les points creux reposent sur moins de {min} articles évalués.',
+			'Les moyennes traitent des codes ordinaux (centralité de 1 à 5, polarité de −2 à +2) comme des unités mesurées, ce qu’ils ne sont pas. Les barres d’erreur sont des intervalles à 95 %. Les points creux reposent sur moins de {min} articles évalués.',
 		ratedArticles: 'Articles évalués (n)',
 		months: {
 			muharram: 'Mouharram',
@@ -702,6 +750,11 @@ export const fr: Translations = {
 	// Correlation/Distribution view
 	correlation: {
 		subtitle: 'Comment les notes de polarité et de subjectivité se répondent.',
+		countsLayout: 'Effectifs',
+		sharesLayout: 'Parts',
+		sharesNote:
+			'Chaque colonne totalise 100 % : elle montre comment les articles d’une même polarité se répartissent entre les cinq notes de subjectivité, quel que soit leur nombre. L’effectif sous chaque libellé indique sur combien d’articles repose la colonne.',
+		shareOfPolarity: 'Part de cette polarité',
 		spearman: 'ρ de Spearman',
 		strengthLabel: 'Force',
 		rhoNote:
@@ -1389,6 +1442,11 @@ export const fr: Translations = {
 				description: 'les journaux classés selon leur note moyenne, avec intervalles de confiance',
 				keywords:
 					'journaux, classement, intervalles de confiance, titres de presse, sentiment moyen'
+			},
+			subjects: {
+				title: 'Sentiment par sujet',
+				description: 'l’évaluation des articles selon les sujets de leur notice',
+				keywords: 'sujets, mots-clés, thèmes, sentiment moyen, intervalles de confiance'
 			},
 			map: {
 				title: 'Lieux mentionnés',

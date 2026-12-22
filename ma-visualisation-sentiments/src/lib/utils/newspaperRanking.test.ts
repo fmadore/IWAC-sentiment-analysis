@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { Article, PolarityValue } from '#lib/types/data.js';
 import {
 	getMeasureValue,
+	rankAcrossModels,
 	rankNewspapers,
 	countExcludedNewspapers,
 	isProportionMeasure,
@@ -214,5 +215,46 @@ describe('proportion measures', () => {
 			'polarity'
 		);
 		expect(rank.high - rank.mean).toBeCloseTo(rank.confidence, 10);
+	});
+});
+
+describe('rankAcrossModels', () => {
+	const model = (a: PolarityValue, b: PolarityValue, c: PolarityValue) => [
+		...repeat('A', a, 30),
+		...repeat('B', b, 30),
+		...repeat('C', c, 30)
+	];
+
+	it('ranks the same newspapers in every column, 1 being the highest mean', () => {
+		const { rows } = rankAcrossModels(
+			[model('Positif', 'Neutre', 'Négatif'), model('Négatif', 'Positif', 'Neutre')],
+			'polarity'
+		);
+		expect(
+			rows.map(({ newspaper, ranks, median, range }) => [newspaper, ranks, median, range])
+		).toEqual([
+			['B', [2, 1], 1.5, 1],
+			['A', [1, 3], 2, 2],
+			['C', [3, 2], 2.5, 1]
+		]);
+	});
+
+	it('lets tied means share the better rank', () => {
+		const { rows } = rankAcrossModels([model('Positif', 'Positif', 'Neutre')], 'polarity');
+		expect(rows.map((row) => row.ranks[0])).toEqual([1, 1, 3]);
+	});
+
+	it('leaves out a newspaper one model did not rate enough', () => {
+		const { rows, excluded } = rankAcrossModels(
+			[
+				model('Positif', 'Neutre', 'Négatif'),
+				[...repeat('A', 'Neutre', 30), ...repeat('B', 'Neutre', 30), ...repeat('C', 'Neutre', 29)]
+			],
+			'polarity'
+		);
+		expect(rows.map((row) => row.newspaper).sort()).toEqual(['A', 'B']);
+		// The ranks are recomputed over the shared set, not kept with a hole.
+		expect(rows.map((row) => row.ranks[0]).sort()).toEqual([1, 2]);
+		expect(excluded).toBe(1);
 	});
 });
