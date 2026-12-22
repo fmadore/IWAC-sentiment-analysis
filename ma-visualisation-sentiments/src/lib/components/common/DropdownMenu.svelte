@@ -524,7 +524,7 @@
 	}
 
 	/* High contrast mode support */
-	@media (prefers-contrast: high) {
+	@media (prefers-contrast: more) {
 		.dropdown-trigger {
 			border-width: 2px;
 			border-color: var(--border-strong);
@@ -549,6 +549,10 @@
 
 		.chevron {
 			transition: none;
+		}
+
+		.dropdown-menu {
+			animation: none;
 		}
 	}
 </style>
