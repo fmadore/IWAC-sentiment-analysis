@@ -3,7 +3,8 @@ import { fetchDataFile } from '#lib/data/fetchData.js';
  * Utility functions for extreme analysis data management
  */
 
-import type { DatasetId } from '#lib/types/data.js';
+import type { Article, DatasetId, KeywordsPayload, SentimentAnalysis } from '#lib/types/data.js';
+import { getJournalName } from './format';
 import { polarityColors, subjectivityColors, centralityColors } from './chartTheme';
 import type {
 	ExtremeAnalysisData,
@@ -31,14 +32,22 @@ interface RawExtremeAnalysisData extends Omit<ExtremeAnalysisData, 'analysis'> {
 	analysis: Record<ExtremeCategory, RawExtremeCategoryAnalysis>;
 }
 
-const EXTREME_CATEGORIES: ExtremeCategory[] = [
-	'subjectivity_extreme_high',
-	'subjectivity_extreme_low',
-	'polarity_very_negative',
-	'polarity_very_positive',
-	'centrality_very_central',
-	'centrality_not_central'
-];
+/**
+ * Which articles fall in each category. The Python twin is `CATEGORIES` in
+ * `iwac_preprocess/extremes.py`; `extremesDerivation.test.ts` rebuilds the
+ * frozen v1 files from these rules, so the two cannot drift apart.
+ */
+const CATEGORY_RULES: Record<ExtremeCategory, (analysis: SentimentAnalysis) => boolean> = {
+	subjectivity_extreme_high: ({ subjectivite_score: score }) => score !== null && score >= 4,
+	subjectivity_extreme_low: ({ subjectivite_score: score }) =>
+		score !== null && score > 0 && score <= 2,
+	polarity_very_negative: ({ polarite }) => polarite === 'Très négatif',
+	polarity_very_positive: ({ polarite }) => polarite === 'Très positif',
+	centrality_very_central: ({ centralite_islam_musulmans: c }) => c === 'Très central',
+	centrality_not_central: ({ centralite_islam_musulmans: c }) => c === 'Marginal'
+};
+
+const EXTREME_CATEGORIES = Object.keys(CATEGORY_RULES) as ExtremeCategory[];
 
 function validateRawExtremeAnalysis(
 	raw: unknown,
@@ -84,24 +93,75 @@ export function denormalizeExtremeAnalysis(
 	const index = raw.articles_index ?? {};
 	const analysis = {} as ExtremeAnalysisData['analysis'];
 	for (const key of Object.keys(raw.analysis) as ExtremeCategory[]) {
-		const { article_ids, ...rest } = raw.analysis[key];
-		const articles = (article_ids ?? []).map((id) => index[id]).filter(Boolean);
+		const articles = raw.analysis[key].article_ids.map((id) => index[id]).filter(Boolean);
 		// The file's `subject` / `spatial` maps keep only each category's top 50
 		// keywords, so a keyword outside one pole's top 50 read as zero
 		// occurrences there and its distinctiveness was inflated (Luna,
 		// Intégrisme: 154 high-subjectivity articles against 97 low, scored as
 		// 154 against 0). Every article record carries its full keyword lists,
-		// so the full counts are recovered here, for both generations, without
-		// touching the frozen files. They equal the exporter's counts
-		// (`Counter.update` over each article's list) wherever both exist.
-		analysis[key] = { ...rest, ...countKeywords(articles), articles };
+		// so the full counts are recovered here, without
+		// touching the frozen files.
+		analysis[key] = { ...countKeywords(articles), articles };
 	}
 	return { model: raw.model, analysis, statistics: raw.statistics, facets: raw.facets };
 }
 
 /**
- * Load extreme analysis data for a specific model
+ * The same shape, computed from the scores and keywords already in memory.
+ *
+ * Every per-model file held the titles, dates and keywords of nearly the whole
+ * corpus again (7.7 MB each, 1.2 MB compressed). They depend on nothing but the
+ * scores and the shared keyword file, so generation 2 no longer ships them.
  */
+export function buildExtremeAnalysis(
+	model: DatasetId,
+	articles: readonly Article[],
+	keywords: KeywordsPayload
+): ExtremeAnalysisData {
+	const members = Object.fromEntries(
+		EXTREME_CATEGORIES.map((category) => [category, [] as ExtremeArticle[]])
+	) as Record<ExtremeCategory, ExtremeArticle[]>;
+	const facets: ExtremeAnalysisData['facets'] = { countries: {}, newspapers: {} };
+
+	for (const article of articles) {
+		const country = article.Country ?? '';
+		const newspaper = getJournalName(article);
+		facets.countries[country] = (facets.countries[country] ?? 0) + 1;
+		facets.newspapers[newspaper] = (facets.newspapers[newspaper] ?? 0) + 1;
+
+		const analysis = article.sentiment_analysis;
+		if (!analysis) continue;
+		const categories = EXTREME_CATEGORIES.filter((category) => CATEGORY_RULES[category](analysis));
+		if (categories.length === 0) continue;
+
+		const [subjects, spatial] = keywords.articles[article['o:id']] ?? [[], []];
+		const entry: ExtremeArticle = {
+			id: String(article['o:id']),
+			title: article['o:title'] ?? '',
+			country,
+			newspaper,
+			pub_date: article.publication_date ?? '',
+			subject_keywords: subjects.map((index) => keywords.subjects[index]),
+			spatial_keywords: spatial.map((index) => keywords.spatial[index])
+		};
+		for (const category of categories) members[category].push(entry);
+	}
+
+	const analysis = Object.fromEntries(
+		EXTREME_CATEGORIES.map((category) => [
+			category,
+			{ ...countKeywords(members[category]), articles: members[category] }
+		])
+	) as ExtremeAnalysisData['analysis'];
+	return {
+		model,
+		analysis,
+		statistics: calculateFilteredStatistics(analysis, articles.length),
+		facets
+	};
+}
+
+/** Load one archived model's frozen extreme-analysis file. */
 export async function loadExtremeAnalysisData(
 	model: DatasetId,
 	fetchFunction: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
@@ -391,69 +451,7 @@ function filterCategoryAnalysis(
 		return true;
 	});
 
-	// Recalculate keyword frequencies based on filtered articles
-	const { subject: subjectKeywords, spatial: spatialKeywords } = countKeywords(filteredArticles);
-
-	// Recalculate facet distributions
-	const byCountry: Record<string, number> = {};
-	const byNewspaper: Record<string, number> = {};
-
-	filteredArticles.forEach((article: ExtremeArticle) => {
-		byCountry[article.country] = (byCountry[article.country] || 0) + 1;
-		byNewspaper[article.newspaper] = (byNewspaper[article.newspaper] || 0) + 1;
-	});
-
-	// Recalculate keywords by facet
-	const keywordsByCountry: Record<
-		string,
-		{ subject: Record<string, number>; spatial: Record<string, number> }
-	> = {};
-	const keywordsByNewspaper: Record<
-		string,
-		{ subject: Record<string, number>; spatial: Record<string, number> }
-	> = {};
-
-	filteredArticles.forEach((article: ExtremeArticle) => {
-		// Initialize country entry if needed
-		if (!keywordsByCountry[article.country]) {
-			keywordsByCountry[article.country] = { subject: {}, spatial: {} };
-		}
-
-		// Initialize newspaper entry if needed
-		if (!keywordsByNewspaper[article.newspaper]) {
-			keywordsByNewspaper[article.newspaper] = { subject: {}, spatial: {} };
-		}
-
-		// Count keywords by country
-		article.subject_keywords.forEach((keyword: string) => {
-			keywordsByCountry[article.country].subject[keyword] =
-				(keywordsByCountry[article.country].subject[keyword] || 0) + 1;
-		});
-		article.spatial_keywords.forEach((keyword: string) => {
-			keywordsByCountry[article.country].spatial[keyword] =
-				(keywordsByCountry[article.country].spatial[keyword] || 0) + 1;
-		});
-
-		// Count keywords by newspaper
-		article.subject_keywords.forEach((keyword: string) => {
-			keywordsByNewspaper[article.newspaper].subject[keyword] =
-				(keywordsByNewspaper[article.newspaper].subject[keyword] || 0) + 1;
-		});
-		article.spatial_keywords.forEach((keyword: string) => {
-			keywordsByNewspaper[article.newspaper].spatial[keyword] =
-				(keywordsByNewspaper[article.newspaper].spatial[keyword] || 0) + 1;
-		});
-	});
-
-	return {
-		subject: subjectKeywords,
-		spatial: spatialKeywords,
-		by_country: byCountry,
-		by_newspaper: byNewspaper,
-		keywords_by_country: keywordsByCountry,
-		keywords_by_newspaper: keywordsByNewspaper,
-		articles: filteredArticles
-	};
+	return { ...countKeywords(filteredArticles), articles: filteredArticles };
 }
 
 /**

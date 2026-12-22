@@ -87,10 +87,6 @@ function fixture(): ExtremeAnalysisData {
 	const category = (articleIds: string[], subject: Record<string, number>) => ({
 		subject,
 		spatial: {},
-		by_country: {},
-		by_newspaper: {},
-		keywords_by_country: {},
-		keywords_by_newspaper: {},
 		article_ids: articleIds
 	});
 	const empty = category([], {});

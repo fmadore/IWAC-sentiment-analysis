@@ -57,21 +57,21 @@ Four further caveats specific to v2:
 
 Thirteen views, all sharing one filter rail (country → newspaper → polarity → subjectivity → centrality) except the three self-contained ones. Filter state round-trips through the URL, so any view is shareable.
 
-| View             | What it answers                                                                           |
-| ---------------- | ----------------------------------------------------------------------------------------- |
-| **Charts**       | Polarity, subjectivity and centrality distributions — bars or pie, overall or per newspaper |
-| **Trends**       | Cross-model historical shares with common or available cohorts; single-model counts/shares                                   |
-| **Distribution** | Polarity × subjectivity cross-tabulation, with Spearman's ρ, p and n                      |
-| **Volume**       | Newspaper-by-period collection timeline; publication volume per country                         |
-| **Heatmap**      | Centrality by country and year, with sample counts and a minimum-count threshold                                                            |
-| **Seasonality**  | Coverage across the twelve Hijri months — polar cycle or bars                             |
-| **Newspapers**   | Newspapers ranked by mean rating or by share positive, negative or net, with 95% CIs      |
-| **Map**          | Bubble map of geocoded places cited by the corpus, coloured by any dimension              |
-| **Table**        | The article list, sortable, searchable by title and paginated; the detail carries the model's justifications and the whole panel's ratings |
-| **Comparison**★  | Two models side by side, with per-dimension discrepancies and where they diverge          |
+| View             | What it answers                                                                                                                                       |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Charts**       | Polarity, subjectivity and centrality distributions — bars or pie, overall or per newspaper                                                           |
+| **Trends**       | Cross-model historical shares with common or available cohorts; single-model counts/shares                                                            |
+| **Distribution** | Polarity × subjectivity cross-tabulation, with Spearman's ρ, p and n                                                                                  |
+| **Volume**       | Newspaper-by-period collection timeline; publication volume per country                                                                               |
+| **Heatmap**      | Centrality by country and year, with sample counts and a minimum-count threshold                                                                      |
+| **Seasonality**  | Coverage across the twelve Hijri months — polar cycle or bars                                                                                         |
+| **Newspapers**   | Newspapers ranked by mean rating or by share positive, negative or net, with 95% CIs                                                                  |
+| **Map**          | Bubble map of geocoded places cited by the corpus, coloured by any dimension                                                                          |
+| **Table**        | The article list, sortable, searchable by title and paginated; the detail carries the model's justifications and the whole panel's ratings            |
+| **Comparison**★  | Two models side by side, with per-dimension discrepancies and where they diverge                                                                      |
 | **Agreement**★   | Panel reliability (Krippendorff's α, Fleiss' κ, leave-one-out, applicability), pair overview, full label patterns, confusion matrices and calibration |
-| **Extremes**     | Keywords characterising the most extreme cases per category and model, by frequency or distinctiveness |
-| **Arbiter**★     | Blind third-party verdicts on articles the models disagreed about most                    |
+| **Extremes**     | Keywords characterising the most extreme cases per category and model, by frequency or distinctiveness                                                |
+| **Arbiter**★     | Blind third-party verdicts on articles the models disagreed about most                                                                                |
 
 ★ self-contained: full-width, own internal filters, no shared rail.
 
@@ -123,7 +123,8 @@ Everything ships as static JSON under `ma-visualisation-sentiments/static/data/`
 | `iwac_articles_base.json`                   | Shared article metadata, stored once for **both** generations (3.8 MiB, 598 KiB gzip)         |
 | `iwac_sentiment_{model}.json`               | One model's scores keyed by article id (~58 KiB gzip)                                         |
 | `iwac_justifications_{model}_{00..31}.json` | The ~90% prose portion, deterministically sharded by article id                               |
-| `iwac_extreme_analysis_{model}.json`        | Keyword analysis of extreme cases, normalised (index + per-category id lists)                 |
+| `iwac_keywords.json`                        | Subject and place keywords, one vocabulary each, plus an article → keyword **edge list**      |
+| `iwac_extreme_analysis_{model}.json`        | v1 only: the archive's frozen keyword analysis of extreme cases                               |
 | `iwac_arbiter_evaluations_{pair}.json`      | v1 pairwise arbiter verdicts (Gemini 3 Pro)                                                   |
 | `iwac_arbiter_evaluations_v2.json`          | v2 panel arbiter verdicts (Claude Opus 5) — **see below**                                     |
 | `iwac_places.json`                          | Geocoded `Lieux` authority records plus an article → place **edge list**                      |
@@ -132,7 +133,7 @@ Everything ships as static JSON under `ma-visualisation-sentiments/static/data/`
 
 The frontend validates each JSON boundary at runtime, joins base metadata to the selected model's score map by article id, and exposes a retryable error state on failure. Only the selected model's scores load at startup; prose loads when an article detail opens (one shard) or a CSV is exported (all shards, in bounded batches); other models load when comparison mode activates or the panel arbiter view opens; the map, arbiter and extremes data load with their views.
 
-Places ship as edges rather than pre-computed averages so the map answers to the same filter rail as every other view; aggregation happens in the browser.
+Places and keywords ship as edges rather than pre-computed averages so their views answer to the same filter rail as every other one; aggregation happens in the browser. The v2 Extremes view is computed there too: `buildExtremeAnalysis()` joins the scores in memory to `iwac_keywords.json` (239 KiB gzip for the whole panel, where each per-model file was about 1.2 MiB), and `extremesDerivation.test.ts` rebuilds the frozen v1 files with the same rules.
 
 ### The generation-2 panel arbiter
 
@@ -141,7 +142,7 @@ Places ship as edges rather than pre-computed averages so the map answers to the
 Two things to keep in mind when reading the verdicts:
 
 - **The frame is the panel's dissenter's frame.** Mistral Small 4 is the only model across the valence line in 189 of the 301 articles (162 as the sole negative reader); the strict four-against-one exact-label split is 56. The arbiter's polarity coincides with Mistral's in 40 articles, against 175–206 for each of the other four. Per-model tallies therefore measure how often the dissenter was upheld on the articles where it dissented, not the models' general quality.
-- **Claude Haiku 5.5 is recused, because the judge is also Anthropic's.** Haiku joined the panel after the original run, and a judge reading a same-developer analysis is not a neutral judge: blind labels hide a model's name but not its house style, and LLM judges measurably favour their own output and that of related models (Panickssery et al., 2024; Wataoka et al., 2024; Goel et al., 2025). The contract's `arbiter.recusal` therefore keeps Haiku out of the arbiter's panel altogether — selection, prompt, blind labels and fingerprints run over the other five, the panel the original run judged and the v2.3.0 re-run kept. Haiku is compared with the verdicts afterwards: the verdict panel shows its rating beside the arbiter's, unlettered and marked *Recused*. On the 301 articles its polarity coincides with the arbiter's in 188, inside the 175–206 of the four members other than Mistral Small 4, so there is no sign of a reading the two Anthropic models share. What recusal cannot do is hear Haiku's own dissents: with six models the panel has 346 valence flips, and the 45 that exist only because of Haiku (38 as the sole negative reader, 7 as the sole positive one) are outside the frame. Settling those needs a judge from another developer — and since every frontier developer now has a model on the panel (OpenAI, Google, Anthropic, Mistral, DeepSeek, Alibaba), that judge must recuse its own developer's member in turn.
+- **Claude Haiku 5.5 is recused, because the judge is also Anthropic's.** Haiku joined the panel after the original run, and a judge reading a same-developer analysis is not a neutral judge: blind labels hide a model's name but not its house style, and LLM judges measurably favour their own output and that of related models (Panickssery et al., 2024; Wataoka et al., 2024; Goel et al., 2025). The contract's `arbiter.recusal` therefore keeps Haiku out of the arbiter's panel altogether — selection, prompt, blind labels and fingerprints run over the other five, the panel the original run judged and the v2.3.0 re-run kept. Haiku is compared with the verdicts afterwards: the verdict panel shows its rating beside the arbiter's, unlettered and marked _Recused_. On the 301 articles its polarity coincides with the arbiter's in 188, inside the 175–206 of the four members other than Mistral Small 4, so there is no sign of a reading the two Anthropic models share. What recusal cannot do is hear Haiku's own dissents: with six models the panel has 346 valence flips, and the 45 that exist only because of Haiku (38 as the sole negative reader, 7 as the sole positive one) are outside the frame. Settling those needs a judge from another developer — and since every frontier developer now has a model on the panel (OpenAI, Google, Anthropic, Mistral, DeepSeek, Alibaba), that judge must recuse its own developer's member in turn.
 - **Recusal is derived from the judge's developer, never listed.** Every model in `sentiment-v2.json` names its `developer`, the arbiter names its own, and `arbiter.recusal.rule` is `same-developer`; `SentimentContract.recused_for()` / `recusedFor()` compute the recused set in both languages. An unregistered developer raises an error rather than recusing nobody. The published fingerprints are unchanged (a test pins one).
 - **A second judge is built but has not run.** `data-preprocess/arbiter-evaluation-v2-second-judge.py` runs a judge from another developer — Gemini 4 Argon by default, recusing Gemma — over the six-model valence-flip frame, with the same prompt, labels, presentation order and schema as the published run, and its own output file (`iwac_arbiter_evaluations_v2_<judge>.json`), durable cache and lock. `--frame recused` judges only Haiku's 45; `--frame full` judges all 346, so the 301 shared with the published run give a judge-agreement figure and a difference-in-differences estimate of each judge's affinity for its own developer's model. The panel arbiter view compares the two judges on their own ratings once that file is published; until then the section stays hidden.
 - **Position bias was checked, with little power.** The five blocks are reshuffled per article, seeded on the article id. Over the 228 single-winner verdicts the winning analysis had been shown first, second, third, fourth and fifth 34, 50, 49, 44 and 51 times. Against a uniform 45.6 per slot that is χ² = 4.33 on 4 df (p = 0.36). Allowing for the realised seating — computed from each model's overall share of wins and where it sat on each article — the expected counts are 40.0, 51.7, 45.7, 45.2 and 45.5, and against those χ² = 1.89 (permutation p = 0.66, holding every article's seating and every model's number of wins fixed). Neither test rejects, but 228 verdicts could not detect a modest bias, and the first slot still won slightly fewer verdicts than its seating predicts (34 against 40). The v2.2.0 verdicts gave χ² = 8.94 (p = 0.06) naively and 3.83 (permutation p = 0.33) adjusted, also driven by the first slot. `data-preprocess/arbiter-position-check.py` recomputes these figures offline from the published file and the prompt's own `display_order`.
@@ -178,10 +179,10 @@ Every export — scores and prose, extreme analysis, places, basemap and the pan
 
 **The base is the corpus, and it never grows by itself.** Every export is scoped to the base's article ids: articles ingested upstream since the panel ran are excluded and logged, because only part of the panel has read them — in October 2026 the collection gained 4,367 Burkina Faso articles that carry Claude Haiku 5.5's ratings and no other model's. A `--generation v1` run drops articles deleted upstream and admits new ones only with `--admit-new-articles`, which gives every model that has not annotated them null rows.
 
-**Refresh with `refresh-all.py`.** It is the preferred path for any refresh: it stages every regenerated file — each requested generation's scores, prose shards and manifest, their extremes, and the places map — over a copy of the published set, runs the full `validate_generated_data.validate_all` on the result, and publishes once under the writer lock. Nothing is published unless the whole set validates, so the dashboard never sees the half-refreshed states the individual commands pass through (a v1 run alone leaves v2's coverage, v2's manifest checksum of the base and every extremes denominator stale until the rest have run). The safeguards are the individual commands' own code: v1 and the base are regenerated only with `--include-v1`, which is what an upstream deletion needs (the 2026-10-27 refresh that dropped article 78587 was v1, then v2, then extremes and places, by hand); new upstream articles are admitted only with `--include-v1 --admit-new-articles`; v2 still fails on an article deleted upstream when v1 is not included. One process resolves one Hugging Face revision, recorded in both manifests and in the optional `source` block now stamped on extremes and places payloads.
+**Refresh with `refresh-all.py`.** It is the preferred path for any refresh: it stages every regenerated file — each requested generation's scores, prose shards and manifest, the v1 extremes when v1 is included, the keywords and the places map — over a copy of the published set, runs the full `validate_generated_data.validate_all` on the result, and publishes once under the writer lock. Nothing is published unless the whole set validates, so the dashboard never sees the half-refreshed states the individual commands pass through (a v1 run alone leaves v2's coverage, v2's manifest checksum of the base and every extremes denominator stale until the rest have run). The safeguards are the individual commands' own code: v1 and the base are regenerated only with `--include-v1`, which is what an upstream deletion needs (the 2026-10-27 refresh that dropped article 78587 was v1, then v2, then extremes and places, by hand); new upstream articles are admitted only with `--include-v1 --admit-new-articles`; v2 still fails on an article deleted upstream when v1 is not included. One process resolves one Hugging Face revision, recorded in both manifests and in the optional `source` block stamped on extremes, keywords and places payloads.
 
 ```bash
-# v2 scores, prose, manifest and extremes, plus places; v1 and the base untouched
+# v2 scores, prose and manifest, plus keywords and places; v1 and the base untouched
 python data-preprocess/refresh-all.py --dry-run   # stage and validate only
 python data-preprocess/refresh-all.py
 
@@ -196,8 +197,11 @@ The individual commands still work and publish only their own files:
 # Scores, prose shards and the per-generation manifest
 python data-preprocess/data-fetch.py --generation v2
 
-# Keyword analysis of extreme cases
-python data-preprocess/extreme-analysis.py --generation v2
+# Subject and place keywords (generation-independent)
+python data-preprocess/keywords-export.py
+
+# The archive's frozen extremes files; v2 has none and is refused
+python data-preprocess/extreme-analysis.py --generation v1
 
 # Map payload (generation-independent)
 python data-preprocess/places-export.py
@@ -247,7 +251,7 @@ python data-preprocess/arbiter-evaluation.py --unfreeze --prune-cache-only
 
 **The shrink guard.** No arbiter script replaces a published file with fewer evaluations than it holds unless `--allow-shrink` is passed. The refusal says how many verdicts would be lost and why: outside the selection (rule, frame or `--limit`), another source revision, or another prompt version (with the `--prompt-version` that republishes them). The durable cache is still checkpointed.
 
-**Failures are remembered.** A paid call that ends in a refusal, or in an invalid or truncated response, is recorded under its input fingerprint in the durable cache and is not billed again by a later run; `--retry-failed` re-attempts them. They are never published as verdicts, and the published `failed_evaluations` / `refused_evaluations` are derived from that record, so a run that makes no call keeps them. Transport errors are not remembered; `--max-consecutive-errors K` (default 5) stops the loop, after a checkpoint, when K calls in a row fail. A second breaker, `--max-consecutive-failures K` (default 5), stops it when K *billed* calls in a row come back truncated or invalid — an output ceiling too low for the effort, or a schema the judge keeps missing, would otherwise be paid for on every remaining article. Refusals neither count towards that streak nor reset it; a verdict resets it. Once the cause is fixed, `--retry-failed` re-attempts the remembered failures. The durable cache is checkpointed every ten billed calls, failures included, so a hard kill loses at most ten calls' failure memory and usage. Either breaker exits with status 1, and so does a run whose evaluated articles produced no verdict and at least one failure (truncated, invalid, API error); a run of refusals alone exits 0. A public export that fails mid-run is logged and the run continues; a failed final export exits non-zero with the verdicts durable. Runs that spend record the installed SDK version under `metadata.sdk_versions`.
+**Failures are remembered.** A paid call that ends in a refusal, or in an invalid or truncated response, is recorded under its input fingerprint in the durable cache and is not billed again by a later run; `--retry-failed` re-attempts them. They are never published as verdicts, and the published `failed_evaluations` / `refused_evaluations` are derived from that record, so a run that makes no call keeps them. Transport errors are not remembered; `--max-consecutive-errors K` (default 5) stops the loop, after a checkpoint, when K calls in a row fail. A second breaker, `--max-consecutive-failures K` (default 5), stops it when K _billed_ calls in a row come back truncated or invalid — an output ceiling too low for the effort, or a schema the judge keeps missing, would otherwise be paid for on every remaining article. Refusals neither count towards that streak nor reset it; a verdict resets it. Once the cause is fixed, `--retry-failed` re-attempts the remembered failures. The durable cache is checkpointed every ten billed calls, failures included, so a hard kill loses at most ten calls' failure memory and usage. Either breaker exits with status 1, and so does a run whose evaluated articles produced no verdict and at least one failure (truncated, invalid, API error); a run of refusals alone exits 0. A public export that fails mid-run is logged and the run continues; a failed final export exits non-zero with the verdicts durable. Runs that spend record the installed SDK version under `metadata.sdk_versions`.
 
 The v2 arbiter bootstraps its durable cache from the existing published file and retains it at `ma-visualisation-sentiments/.data-staging/arbiter-v2/evaluations.json`. Each input fingerprint retains its verdict and source/model/prompt/effort provenance, including evaluations omitted by a later selection or belonging to an earlier source revision or prompt version. Re-expanding a narrowed selection reuses matching paid work. `--prune-cache-only` makes no paid calls and never prunes this durable history. Recorded usage remains cumulative, rather than becoming the cost of the narrower selection. A republish that changes nothing does not rewrite the file, so its `generated` stamp stays; new stamps are UTC. A selection holding exactly the published verdicts keeps the public file's order (the order they were judged in); any other selection follows the selection order. So `--prompt-version v2.2.0 --prune-cache-only` at the recorded revisions leaves the published file byte-identical.
 
@@ -280,15 +284,15 @@ component suite uses jsdom 31, which requires this minimum patch level.
 cd ma-visualisation-sentiments && npm install && npm run dev
 ```
 
-| Script             | What it does                                                                |
-| ------------------ | --------------------------------------------------------------------------- |
-| `npm run dev`      | Dev server at `localhost:5173`                                              |
-| `npm run build`    | Production build, then nesting, service-worker stamping and artifact checks |
-| `npm run preview`  | Serve the final Pages artifact (including postbuild releases)               |
+| Script             | What it does                                                                              |
+| ------------------ | ----------------------------------------------------------------------------------------- |
+| `npm run dev`      | Dev server at `localhost:5173`                                                            |
+| `npm run build`    | Production build, then nesting, service-worker stamping and artifact checks               |
+| `npm run preview`  | Serve the final Pages artifact (including postbuild releases)                             |
 | `npm run check`    | `svelte-check --fail-on-warnings`, then `tsc` on both node configs — 0 errors, 0 warnings |
-| `npm run lint`     | Prettier, ESLint, store-cycle detection, design-token validation, strict i18n key check |
-| `npm run test:run` | Vitest 5 unit and integration tests                                         |
-| `npm run test:e2e` | Playwright deep-link, failure-state and axe accessibility smoke tests       |
+| `npm run lint`     | Prettier, ESLint, store-cycle detection, design-token validation, strict i18n key check   |
+| `npm run test:run` | Vitest 5 unit and integration tests                                                       |
+| `npm run test:e2e` | Playwright deep-link, failure-state and axe accessibility smoke tests                     |
 
 Run the checks in [`.claude/skills/verify/SKILL.md`](.claude/skills/verify/SKILL.md) before committing anything that ships through CI — the ordering and pass criteria are not guessable. CSS and component rules are in [DESIGN.md](DESIGN.md), and `npm run lint` enforces most of them.
 
@@ -348,7 +352,7 @@ Cite the underlying corpus separately — the _Islam West Africa Collection_ ([i
 
 ## Acknowledgements
 
-Eight of the nine panel members across the two generations ran at a vendor's API. Qwen3.8 27B did not: it was self-hosted with vLLM on *festus*, the cluster of the Bayreuth Centre for High Performance Computing, which is why its column in the panel carries no invoice. The centre states that its funding acknowledgement is mandatory rather than a courtesy, so any publication reporting generation-2 results carries it verbatim:
+Eight of the nine panel members across the two generations ran at a vendor's API. Qwen3.8 27B did not: it was self-hosted with vLLM on _festus_, the cluster of the Bayreuth Centre for High Performance Computing, which is why its column in the panel carries no invoice. The centre states that its funding acknowledgement is mandatory rather than a courtesy, so any publication reporting generation-2 results carries it verbatim:
 
 > Calculations were performed using the festus-cluster of the Bayreuth Centre for High Performance Computing (https://www.bzhpc.uni-bayreuth.de), funded by the Deutsche Forschungsgemeinschaft (DFG, German Research Foundation) - 523317330.
 

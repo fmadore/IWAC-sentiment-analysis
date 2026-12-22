@@ -327,7 +327,7 @@ test('a failed extremes payload is an error with a working retry, not an endless
 	page
 }) => {
 	let fail = true;
-	await page.route('**/iwac_extreme_analysis_luna.json', (route) =>
+	await page.route('**/iwac_keywords.json', (route) =>
 		fail ? route.fulfill({ status: 500, body: 'down' }) : route.continue()
 	);
 	await page.goto('?view=extremes&dataset=luna&lang=en');

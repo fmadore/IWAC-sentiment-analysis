@@ -3,6 +3,7 @@ import type {
 	ArbiterEvaluationData,
 	ArbiterV2EvaluationData,
 	ArbiterV2Judge,
+	KeywordsPayload,
 	PlacesPayload,
 	SentimentAnalysis
 } from '#lib/types/data.js';
@@ -221,6 +222,37 @@ export function parsePlacesPayload(data: unknown): PlacesPayload {
 		}
 	}
 	return { places, articles: edges as Record<string, number[]> };
+}
+
+export function parseKeywordsPayload(data: unknown): KeywordsPayload {
+	const root = requireRecord(data, 'Keyword file');
+	const vocabulary = (key: 'subjects' | 'spatial'): string[] => {
+		const terms = root[key];
+		if (!Array.isArray(terms) || terms.some((term) => typeof term !== 'string')) {
+			throw new Error(`Keyword file.${key} must be an array of strings`);
+		}
+		return terms as string[];
+	};
+	const vocabularies = [vocabulary('subjects'), vocabulary('spatial')];
+	const articles = requireRecord(root.articles, 'Keyword file.articles');
+	for (const [articleId, lists] of Object.entries(articles)) {
+		const valid =
+			Array.isArray(lists) &&
+			lists.length === 2 &&
+			lists.every(
+				(indexes, kind) =>
+					Array.isArray(indexes) &&
+					indexes.every(
+						(index) => Number.isInteger(index) && index >= 0 && index < vocabularies[kind].length
+					)
+			);
+		if (!valid) throw new Error(`Keyword file entry for article ${articleId} is malformed`);
+	}
+	return {
+		subjects: vocabularies[0],
+		spatial: vocabularies[1],
+		articles: articles as KeywordsPayload['articles']
+	};
 }
 
 export function parseArbiterEvaluationData(

@@ -27,6 +27,7 @@ REVISION = "0123456789abcdef0123456789abcdef01234567"
 def upstream_row(article_id: int) -> dict:
     row = {**fake_record(article_id, CONTRACT_V1), **fake_record(article_id, CONTRACT_V2)}
     row["spatial"] = "Lomé" if article_id % 2 else "Bamako|Lomé"
+    row["subject"] = "Hadj"
     return row
 
 
@@ -131,9 +132,11 @@ def test_a_first_full_refresh_publishes_a_set_that_validates(published):
     assert base_ids(target) == [1, 2, 3]
     manifest = json.loads((target / "iwac_data_manifest_v2.json").read_text("utf-8"))
     assert manifest["source"] == {"repository": "example/corpus", "revision": REVISION}
-    for name in ("iwac_places.json", "iwac_extreme_analysis_luna.json"):
+    for name in ("iwac_places.json", "iwac_keywords.json", "iwac_extreme_analysis_gemini.json"):
         source = json.loads((target / name).read_text("utf-8"))["source"]
         assert source["revision"] == REVISION
+    # v2's extremes are derived in the browser from the scores and the keywords.
+    assert not (target / "iwac_extreme_analysis_luna.json").exists()
     assert not (target / JOURNAL).exists()
 
 
@@ -146,7 +149,7 @@ def test_the_default_refresh_leaves_v1_and_the_base_untouched(published):
     assert upstream.loads == ["v2"]
     frozen = [name for name in before if "v2" not in name and not _is_v2_model_file(name)]
     for name in frozen:
-        if name in {"iwac_places.json"}:
+        if name in {"iwac_places.json", "iwac_keywords.json"}:
             continue  # regenerated: generation-independent, re-stamped
         assert after[name] == before[name], name
     assert base_ids(target) == [1, 2, 3]  # the new article stays out

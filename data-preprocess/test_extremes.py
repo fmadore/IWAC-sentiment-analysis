@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import importlib.util
+import json
+from pathlib import Path
+
 import pytest
 from iwac_preprocess import CONTRACT_V1, CONTRACT_V2
 from iwac_preprocess.extremes import (
@@ -9,6 +13,7 @@ from iwac_preprocess.extremes import (
     analyze_extreme_keywords,
     clean_and_split_keywords,
 )
+from test_generation import fake_record
 from validate_generated_data import EXTREME_CATEGORIES
 
 
@@ -132,3 +137,58 @@ def test_the_provenance_block_is_published_only_when_given():
         f"iwac_extreme_analysis_{model_id}.json" for model_id in CONTRACT_V1.model_names
     }
     assert all(payload["source"] == source for payload in payloads.values())
+
+
+@pytest.fixture
+def script(tmp_path, monkeypatch):
+    """``extreme-analysis.py`` on a two-article corpus, publishing to a temporary folder."""
+    path = Path(__file__).with_name("extreme-analysis.py")
+    spec = importlib.util.spec_from_file_location("iwac_extreme_analysis", path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    # Article 3 was ingested upstream after the base was written.
+    records = [fake_record(i, CONTRACT_V1, subject="Hadj") for i in (1, 2, 3)]
+    (data_dir / "iwac_articles_base.json").write_text(
+        json.dumps([{"o:id": 1}, {"o:id": 2}]), encoding="utf-8"
+    )
+    score = {
+        "polarite": "Neutre",
+        "subjectivite_score": 3,
+        "centralite_islam_musulmans": "Central",
+    }
+    monkeypatch.setattr(module, "get_webapp_data_dir", lambda: str(data_dir))
+    monkeypatch.setattr(module, "get_staging_dir", lambda: str(tmp_path / "staging"))
+    monkeypatch.setattr(module, "load_iwac_records", lambda contract: records)
+    monkeypatch.setattr(module, "get_source_revision", lambda repo: "b" * 40)
+    monkeypatch.setattr(
+        module,
+        "read_scores",
+        lambda contract, directory: {
+            model_id: {"1": score, "2": score} for model_id in contract.model_names
+        },
+    )
+    return module, data_dir
+
+
+def test_the_generation_is_required_and_v2_publishes_no_extremes(script, capsys):
+    module, data_dir = script
+    for argv, message in (([], "--generation"), (["--generation", "v2"], "keywords-export.py")):
+        with pytest.raises(SystemExit):
+            module.main(argv)
+        assert message in capsys.readouterr().err
+    assert [path.name for path in data_dir.iterdir()] == ["iwac_articles_base.json"]
+
+
+def test_a_v1_run_publishes_one_scoped_file_per_model(script):
+    module, data_dir = script
+    module.main(["--generation", "v1"])
+    names = {path.name for path in data_dir.glob("iwac_extreme_analysis_*.json")}
+    assert names == {f"iwac_extreme_analysis_{m}.json" for m in CONTRACT_V1.model_names}
+    payload = json.loads(
+        (data_dir / "iwac_extreme_analysis_chatgpt.json").read_text(encoding="utf-8")
+    )
+    assert payload["statistics"]["total_articles"] == 2
+    assert payload["source"]["revision"] == "b" * 40

@@ -2,12 +2,12 @@
 Refresh the published corpus in one staged, validated publication.
 
 Regenerates every generation-dependent payload — scores, prose shards and
-manifest per generation, the extremes per generation, and the places map —
+manifest per generation, the archive's extremes, the keywords and the places —
 into one stage, runs the repository's full validator on the result, and
 promotes it under one writer lock. Nothing is published unless the whole set
 validates, so the dashboard never sees a half-refreshed corpus.
 
-    # v2 scores, prose, manifest and extremes, plus places; v1 untouched
+    # v2 scores, prose and manifest, plus keywords and places; v1 untouched
     python data-preprocess/refresh-all.py
 
     # also v1 and the shared base: needed when an article was deleted upstream
@@ -19,8 +19,8 @@ validates, so the dashboard never sees a half-refreshed corpus.
     # stage and validate only
     python data-preprocess/refresh-all.py --dry-run
 
-The individual commands (data-fetch.py, extreme-analysis.py, places-export.py)
-still work and publish their own files; this is the preferred path for any
+The individual commands (data-fetch.py, extreme-analysis.py,
+keywords-export.py, places-export.py) still work and publish their own files; this is the preferred path for any
 refresh that changes the corpus. The basemap and the arbiters are not part of
 a refresh: the basemap only changes with Natural Earth, and the arbiters cost
 money and are run deliberately.

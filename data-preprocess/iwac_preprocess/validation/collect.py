@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from ..contract import CONTRACTS
-from ..extremes import check_category_labels
+from ..extremes import EXTREMES_GENERATIONS, check_category_labels
 from .arbiter import (
     PANEL_ARBITER_MODES,
     validate_arbiter,
@@ -23,7 +23,7 @@ from .core import (
     validate_base,
     validate_core_model,
 )
-from .derived import validate_basemap, validate_extremes_model, validate_places
+from .derived import validate_basemap, validate_extremes_model, validate_keywords, validate_places
 from .manifest import validate_manifest
 
 
@@ -54,6 +54,7 @@ def collect_violations(data_dir: Path = DATA_DIR) -> list[str]:
     if base_ids is None:
         return violations
     _attempt(violations, "places", partial(validate_places, base_ids, data_dir))
+    _attempt(violations, "keywords", partial(validate_keywords, base_ids, data_dir))
     for contract in CONTRACTS.values():
         version = contract.analysis_version
         sentiments: Sentiments = {}
@@ -67,6 +68,8 @@ def collect_violations(data_dir: Path = DATA_DIR) -> list[str]:
                 sentiments[model_id] = scores
         _attempt(violations, f"{version}/extremes", partial(check_category_labels, contract))
         for model_id in contract.model_names:
+            if version not in EXTREMES_GENERATIONS:
+                continue
             _attempt(
                 violations,
                 f"{version}/extremes/{model_id}",

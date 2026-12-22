@@ -8,6 +8,7 @@ from typing import Any
 
 from ..contract import SentimentContract
 from ..extremes import CATEGORIES, check_category_labels
+from ..keywords import KEYWORDS_FILENAME
 from .core import DATA_DIR, read_json, require, validate_source_block
 
 EXTREME_CATEGORIES = {category.key for category in CATEGORIES}
@@ -140,6 +141,44 @@ def validate_places(base_ids: set[str], data_dir: Path = DATA_DIR) -> None:
         require(
             set(references).issubset(place_ids), f"article {article_id} references an unknown place"
         )
+
+
+def validate_keywords(base_ids: set[str], data_dir: Path = DATA_DIR) -> None:
+    """Two duplicate-free vocabularies, and edges that stay inside them.
+
+    A repeated index on one article would count that article twice, which is the
+    defect the payload exists to rule out.
+    """
+    payload = read_json(KEYWORDS_FILENAME, data_dir)
+    validate_source_block(payload, KEYWORDS_FILENAME)
+    vocabularies = [payload.get("subjects"), payload.get("spatial")]
+    for terms in vocabularies:
+        require(isinstance(terms, list) and bool(terms), "a keyword vocabulary is empty")
+        require(
+            all(isinstance(term, str) and bool(term.strip()) for term in terms),
+            "a keyword is not a non-empty string",
+        )
+        require(len(set(terms)) == len(terms), "keywords must be unique")
+    edges = payload.get("articles")
+    require(isinstance(edges, dict) and bool(edges), "the keyword file maps no article")
+    used: list[set[int]] = [set(), set()]
+    for article_id, lists in edges.items():
+        require(article_id in base_ids, f"keyword edges contain unknown article {article_id}")
+        require(
+            isinstance(lists, list) and len(lists) == 2,
+            f"article {article_id} must list its subjects and its places",
+        )
+        for kind, indexes in enumerate(lists):
+            require(
+                all(type(i) is int and 0 <= i < len(vocabularies[kind]) for i in indexes),
+                f"article {article_id} references an unknown keyword",
+            )
+            require(len(set(indexes)) == len(indexes), f"article {article_id} repeats a keyword")
+            used[kind].update(indexes)
+    require(
+        all(len(seen) == len(terms) for seen, terms in zip(used, vocabularies, strict=True)),
+        "a keyword vocabulary lists a term no article carries",
+    )
 
 
 def validate_basemap_payload(payload: Any, name: str = BASEMAP_FILENAME) -> None:

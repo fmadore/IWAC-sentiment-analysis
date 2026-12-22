@@ -178,7 +178,7 @@ it now reads the sizes from the contracts.
 `--generation` is required on `data-fetch.py` and `extreme-analysis.py`,
 deliberately without a default: an unflagged re-run would rewrite the frozen v1
 files. **Prefer `refresh-all.py`** (`iwac_preprocess.refresh`) for any refresh:
-it stages every generation's fetch, the extremes and the places in one stage,
+it stages every generation's fetch, v1's extremes, the keywords and the places,
 runs `validate_all` on the whole set and publishes once, where the separate
 commands pass through states that fail validation. It regenerates v1 and the
 base only with `--include-v1`, admits new articles only with `--include-v1
@@ -292,8 +292,12 @@ erroring anywhere.
 Two load-time shapes worth knowing before you "simplify" them: `iwac_places.json`
 is an **edge list** (article id → place ids) plus a registry, not pre-computed
 averages, so the map answers to the shared filter rail; and
-`iwac_extreme_analysis_{model}.json` is normalized, denormalized at load in
-`utils/extremeAnalysis.ts`. `world-110m.geojson` is **written minified on
+`iwac_keywords.json` is the same idea for subjects and places. **v2 publishes no
+extremes files**: `buildExtremeAnalysis()` derives them from the scores and the
+keywords. Only v1's frozen `iwac_extreme_analysis_{model}.json` remain, and
+`extremesDerivation.test.ts` rebuilds them to keep `CATEGORY_RULES` equal to
+Python's `CATEGORIES`. A record can list a keyword twice; count articles, not
+entries. `world-110m.geojson` is **written minified on
 purpose** and excluded in `.prettierignore` — pretty-printing costs ~700 kB of
 whitespace. Every data file, the map files included, is served from
 `data/releases/<release>/` and cached by the worker's release rule in `sw.js`,

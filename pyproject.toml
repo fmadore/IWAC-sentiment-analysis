@@ -40,6 +40,7 @@ files = [
     "data-preprocess/basemap-export.py",
     "data-preprocess/data-fetch.py",
     "data-preprocess/extreme-analysis.py",
+    "data-preprocess/keywords-export.py",
     "data-preprocess/places-export.py",
     "data-preprocess/refresh-all.py",
     "data-preprocess/significant-differences-export.py",

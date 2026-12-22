@@ -59,6 +59,7 @@ from .derived import (
     validate_basemap_payload,
     validate_extremes,
     validate_extremes_model,
+    validate_keywords,
     validate_places,
 )
 from .manifest import expected_manifest_files, validate_manifest
@@ -96,6 +97,7 @@ __all__ = [
     "validate_extremes_model",
     "validate_justification_rows",
     "validate_manifest",
+    "validate_keywords",
     "validate_places",
     "validate_second_judge_envelope",
     "validate_second_judge_rows",

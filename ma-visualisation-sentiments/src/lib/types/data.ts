@@ -163,6 +163,17 @@ export interface PlacesPayload {
 	articles: Record<string, number[]>;
 }
 
+/**
+ * The keyword payload: two vocabularies, most frequent term first, and per
+ * article the indexes of its subjects and of its places. An article with
+ * neither has no entry. See `data-preprocess/keywords-export.py`.
+ */
+export interface KeywordsPayload {
+	subjects: string[];
+	spatial: string[];
+	articles: Record<string, [subjects: number[], spatial: number[]]>;
+}
+
 // New types for multi-dataset support
 export interface DatasetOption {
 	id: DatasetId;
