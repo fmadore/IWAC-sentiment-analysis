@@ -27,6 +27,7 @@
 	import { t } from '#lib/i18n/index.js';
 	import { getJournalName } from '#lib/utils/format.js';
 	import { createPagination } from '#lib/utils/pagination.svelte.js';
+	import { resetScrollOn } from '#lib/utils/tableScroll.js';
 	import { VERDICT_ORDER, CONFIDENCE_ORDER, toPairOrderVerdict } from '#lib/utils/arbiter.js';
 	import { compareBy, dateKey, nextSort, titleKey, type SortValue } from '#lib/utils/sorting.js';
 	import { isCompact } from '#lib/utils/viewport.svelte.js';
@@ -191,7 +192,15 @@
 		</div>
 
 		{#if layout === 'table'}
-			<div class="table-container arbiter-table-wrapper">
+			<div
+				class="table-container arbiter-table-wrapper"
+				{@attach resetScrollOn(() => [
+					pagination.currentPage,
+					pagination.itemsPerPage,
+					viewOptionsState.arbiterSort,
+					viewOptionsState.arbiterOrder
+				])}
+			>
 				<table class="table">
 					<thead>
 						<tr>
