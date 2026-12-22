@@ -329,6 +329,9 @@ engaged. There is no global `.btn` — every control declares its own box
   2px padding; buttons are mono uppercase 12px, hairline radius, transparent
   at rest, `surface-hover` on hover, Wire Amber text on `--accent-soft` when
   active (`data-active`).
+  The shared classes are `.segmented` and `.segmented-btn`
+  (`styles/components.css`), 40px tall below 640px; retint the active option
+  with `--segmented-active-fg` and `--segmented-active-bg` on an ancestor.
 
 ### Filter chips
 
