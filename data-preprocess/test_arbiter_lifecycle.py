@@ -151,6 +151,35 @@ def test_head_moved_without_a_flag_keeps_every_published_row_and_calls_nothing(
     assert "fingerprinted against source revisions rev-scores/rev-text" in caplog.text
 
 
+def test_a_moved_revision_names_the_verdicts_it_would_buy_again(stub_pipeline, monkeypatch, caplog):
+    complete_run(monkeypatch)
+    monkeypatch.setitem(SOURCES, "scores_head", "head-moved")
+    resume = "--source-revision rev-scores --text-revision rev-text (2 verdict(s))"
+    move = ["--source-revision", "head"]
+
+    assert arbiter.main([*move, "--dry-run"]) == 0
+    assert "2 of the 2 article(s) left to evaluate already have a paid v2.3.0" in caplog.text
+    assert resume in caplog.text
+    caplog.clear()
+
+    complete_run(monkeypatch, *move)  # said before the calls, which still go ahead
+    assert resume in caplog.text
+    caplog.clear()
+
+    # Both sets are cached now, so neither revision has anything left to buy.
+    forbid_paid_calls(monkeypatch)
+    assert arbiter.main(["--prune-cache-only"]) == 0
+    assert "other source revisions" not in caplog.text
+
+
+def test_verdicts_from_another_prompt_are_not_offered_for_reuse(stub_pipeline, monkeypatch, caplog):
+    complete_run(monkeypatch, "--prompt-version", "v2.2.0")
+    monkeypatch.setitem(SOURCES, "scores_head", "head-moved")
+    assert arbiter.main(["--source-revision", "head", "--dry-run"]) == 0
+    assert "judged under prompt v2.2.0" in caplog.text
+    assert "other source revisions" not in caplog.text
+
+
 def test_an_explicit_environment_revision_still_wins(stub_pipeline, monkeypatch):
     complete_run(monkeypatch)
     monkeypatch.setenv("IWAC_HF_REVISION", "pinned-by-env")

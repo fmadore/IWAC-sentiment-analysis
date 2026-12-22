@@ -992,17 +992,58 @@ class PanelRun:
             "(or pass --allow-shrink)."
         )
 
+    def revision_notice(self) -> str | None:
+        """Paid verdicts this run would buy again only because it reads other revisions.
+
+        The revisions are in every fingerprint, so after a move (`--source-revision
+        head`, an environment pin) nothing matches and the run looks like new work.
+        Names the revisions that would resume each group, for the same prompt only:
+        another prompt is `transition_notice`'s business.
+        """
+        pending = {str(article.get("o:id")) for article in self.remaining}
+        current = (self.source.get("scores"), self.source.get("text"))
+        held: dict[tuple[str, str], set[str]] = {}
+        for key, evaluation in self.cache.evaluations.items():
+            article_id = str(evaluation.get("article_id"))
+            provenance = self.cache.provenance.get(key, {})
+            scores, text = _source_revisions(provenance)
+            if (
+                article_id in pending
+                and scores
+                and text
+                and (scores, text) != current
+                and provenance.get("prompt_version") == self.prompt_version
+            ):
+                held.setdefault((scores, text), set()).add(article_id)
+        if not held:
+            return None
+        groups = sorted(held.items(), key=lambda group: (-len(group[1]), group[0]))
+        return (
+            f"{len(set().union(*held.values()))} of the {len(pending)} article(s) left to "
+            f"evaluate already have a paid {self.prompt_version} verdict, judged at other source "
+            f"revisions than this run's ({current[0]}/{current[1]}). To reuse them without a "
+            "paid call, resume at: "
+            + "; ".join(
+                f"--source-revision {scores} --text-revision {text} ({len(ids)} verdict(s))"
+                for (scores, text), ids in groups
+            )
+        )
+
     def dry_run_notices(self, usd: float) -> list[str]:
         """The warnings a paid run would log before calling or publishing.
 
-        The paid path gets the transition notice from `finish` and the shrink
-        refusal from `publish` when nothing remains; a dry run must say the same
+        The paid path gets the transition and revision notices from `finish` and
+        the shrink refusal from `publish` when nothing remains; a dry run must say the same
         without doing either.
         """
-        notices = []
-        notice = self.transition_notice(len(self.remaining), usd)
-        if notice:
-            notices.append(notice)
+        notices = [
+            notice
+            for notice in (
+                self.transition_notice(len(self.remaining), usd),
+                self.revision_notice(),
+            )
+            if notice
+        ]
         refusal = self.shrink_refusal()
         if refusal and not self.remaining:
             notices.append(refusal)
@@ -1250,6 +1291,9 @@ class PanelRun:
                 "republished the selection" if code == EXIT_OK else "public file unchanged",
             )
             return code
+        moved = self.revision_notice()
+        if moved:
+            self.logger.warning("%s", moved)
         if prune_only:
             code = self.publish()
             self.logger.info(
