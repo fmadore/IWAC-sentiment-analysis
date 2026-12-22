@@ -29,7 +29,7 @@ const POLARITY: Record<string, number> = contract.scales.polarity.scores;
 const CENTRALITY: Record<string, number> = contract.scales.centrality.scores;
 const LABELS = ['Très négatif', 'Négatif', 'Neutre', 'Positif', 'Très positif'];
 
-export const SECOND_JUDGE_FILE = 'iwac_arbiter_evaluations_v2_gemini-4-argon.json';
+export const SECOND_JUDGE_FILE = 'iwac_arbiter_evaluations_v2_gemini-4-carbon.json';
 
 function spreadOf(analyses: Scores[]) {
 	const range = (values: number[]) => Math.max(...values) - Math.min(...values);
@@ -116,8 +116,8 @@ export function secondJudgePayload() {
 		metadata: {
 			...published.metadata,
 			usage: {},
-			arbiter_model: 'gemini-4-argon',
-			arbiter_name: 'Gemini 4 Argon',
+			arbiter_model: 'gemini-4-carbon',
+			arbiter_name: 'Gemini Carbon',
 			arbiter_developer: DEVELOPER,
 			recused_models: RECUSED,
 			models: PANEL,

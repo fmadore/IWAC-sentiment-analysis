@@ -27,7 +27,7 @@ from iwac_preprocess import (
     three_way_cache_fingerprint,
 )
 from iwac_preprocess.arbiter_judges import (
-    GEMINI_4_ARGON,
+    GEMINI_4_CARBON,
     JUDGES,
     PAID_PROVIDERS,
     PROVIDER_GOOGLE,
@@ -72,7 +72,7 @@ def load_module(filename: str, name: str):
 
 
 second = load_module("arbiter-evaluation-v2-second-judge.py", "iwac_arbiter_second_judge")
-JUDGE = GEMINI_4_ARGON
+JUDGE = GEMINI_4_CARBON
 FRAME = list(CONTRACT_V2.model_names)
 PANEL = judge_panel(JUDGE)
 PERMUTATION = dict(zip(arbiter_prompt.BLIND_LABELS, PANEL, strict=True))
@@ -358,7 +358,7 @@ def evaluate(client, **kwargs):
         PERMUTATION,
         judge=JUDGE,
         effort="medium",
-        rates=JUDGE.rates_on(date(2026, 11, 1)),
+        rates=JUDGE.rates_on(date(2026, 12, 22)),
         **kwargs,
     )
 
@@ -367,7 +367,7 @@ def test_the_request_is_structured_unsampled_and_not_stored():
     client = FakeClient(interaction(text=valid_json()))
     evaluate(client)
     (sent,) = client.calls
-    assert sent["model"] == "gemini-4-argon"
+    assert sent["model"] == "gemini-4-carbon"
     assert sent["system_instruction"] == arbiter_prompt.SYSTEM_INSTRUCTION
     assert sent["generation_config"] == {
         "thinking_level": "medium",
@@ -461,7 +461,7 @@ def sdk_reply(status: str, text: str | None, **extra) -> dict:
     return {
         "id": "interaction-1",
         "object": "interaction",
-        "model": "gemini-4-argon",
+        "model": "gemini-4-carbon",
         "status": status,
         "steps": [{"type": "model_output", "content": content}],
         "usage": {
@@ -550,18 +550,27 @@ def test_an_article_without_text_is_never_sent():
 
 
 def test_the_rates_follow_the_announced_schedule():
-    assert JUDGE.rates_on(date(2026, 11, 30)) == Rates(2.00, 10.00, 0.10)
-    assert JUDGE.rates_on(date(2026, 12, 1)) == Rates(4.00, 20.00, 0.20)
-    assert JUDGE.rates_on(date(2026, 11, 1), TIER_FLEX).output == 5.00
-    assert JUDGE.next_rate_change(date(2026, 10, 27))[0] == date(2026, 12, 1)
-    assert JUDGE.next_rate_change(date(2026, 12, 2)) is None
+    assert JUDGE.rates_on(date(2027, 1, 11)) == Rates(4.00, 20.00, 0.20)
+    assert JUDGE.rates_on(date(2027, 1, 12)) == Rates(5.00, 20.00, 0.20)
+    assert JUDGE.rates_on(date(2026, 12, 22), TIER_FLEX).output == 10.00
+    assert JUDGE.next_rate_change(date(2026, 12, 22))[0] == date(2027, 1, 12)
+    assert JUDGE.next_rate_change(date(2027, 1, 12)) is None
     with pytest.raises(ValueError, match="no 'priority' tier"):
-        JUDGE.rates_on(date(2026, 11, 1), "priority")
+        JUDGE.rates_on(date(2026, 12, 22), "priority")
+    with pytest.raises(ValueError, match="No Gemini Carbon standard rates"):
+        JUDGE.rates_on(date(2026, 11, 30))
+
+
+def test_a_retired_model_id_is_not_selectable():
+    """Google serves Carbon under Argon's old id, which would mislabel the verdicts."""
+    assert "gemini-4-argon" not in JUDGES
+    with pytest.raises(SystemExit):
+        second.main(["--judge", "gemini-4-argon", "--dry-run"])
 
 
 def test_only_judges_with_an_adapter_can_spend():
     assert set(second.EVALUATORS) == set(PAID_PROVIDERS) == set(second.CLIENT_FACTORIES)
-    assert JUDGES["gemini-4-argon"].provider in PAID_PROVIDERS
+    assert JUDGES["gemini-4-carbon"].provider in PAID_PROVIDERS
     assert JUDGES["gpt-6-astra"].provider not in PAID_PROVIDERS
 
 
@@ -589,7 +598,7 @@ def test_usage_bills_thinking_once_whether_or_not_it_is_reported_apart():
 
 def test_usage_resumes_from_the_recorded_metadata():
     spent = ArbiterUsage(PROVIDER_GOOGLE)
-    spent.add_gemini(usage(), JUDGE.rates_on(date(2026, 11, 1)))
+    spent.add_gemini(usage(), JUDGE.rates_on(date(2026, 12, 22)))
     resumed = ArbiterUsage.from_metadata(spent.as_metadata(), PROVIDER_GOOGLE)
     assert resumed.calls == 1
     assert resumed.usd == pytest.approx(round(spent.usd, 2))
@@ -674,13 +683,13 @@ def test_own_developer_affinity_differences_away_general_agreement():
         ratings["haiku"][article_id] = "Négatif"
     opus = {**verdict, **dict.fromkeys(ids[5:], "Négatif")}
     result = own_developer_affinity(
-        {"claude-opus-5": ("anthropic", opus), "gemini-4-argon": ("google", google)},
+        {"claude-opus-5": ("anthropic", opus), "gemini-4-carbon": ("google", google)},
         ratings,
         CONTRACT_V2,
     )
     assert result["articles"] == 10
     assert result["controls"] == ["luna", "mistral-small", "deepseek", "qwen"]
-    google_affinity = result["affinity"]["gemini-4-argon"]
+    google_affinity = result["affinity"]["gemini-4-carbon"]
     assert google_affinity["own_models"] == ["gemma"]
     # Own gap +1.0 (Gemma matched on 10 of 10 against 0 of 10); both judges
     # match the controls on five articles each, so the control gap cancels.
@@ -781,7 +790,7 @@ def test_prune_cache_only_publishes_the_envelope_the_validator_expects(stub_pipe
     payload = output_of(stub_pipeline)
     metadata = payload["metadata"]
     assert payload["evaluations"] == []
-    assert metadata["arbiter_model"] == "gemini-4-argon"
+    assert metadata["arbiter_model"] == "gemini-4-carbon"
     assert metadata["arbiter_developer"] == "google"
     assert metadata["models"] == PANEL
     assert metadata["recused_models"] == ["gemma"]

@@ -9,7 +9,7 @@ import { SECOND_JUDGE_FILE, secondJudgePayload, serveSecondJudge } from './secon
 const ARBITER = '?view=arbiter&dataset=luna&lang=en';
 const judgeButton = {
 	published: 'Claude Opus 5',
-	second: 'Gemini 4 Argon',
+	second: 'Gemini Carbon',
 	both: 'Compare the two'
 };
 

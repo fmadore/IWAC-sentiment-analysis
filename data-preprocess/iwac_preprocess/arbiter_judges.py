@@ -39,7 +39,7 @@ from .arbiter_usage import (
 from .contract import CONTRACT_V2, SentimentContract
 from .published_comparison import compare_with_published, format_estimate, model_polarities
 
-PRICES_CHECKED = date(2026, 10, 27)
+PRICES_CHECKED = date(2026, 12, 22)
 
 # Measured on the published arbiter's tokenizer (1,463 tokens for the 3,540
 # characters of the v2.2.0 French system instruction). Other tokenizers are
@@ -97,28 +97,34 @@ class JudgeSpec:
         return later[0] if later else None
 
 
-GEMINI_4_ARGON = JudgeSpec(
-    id="gemini-4-argon",
-    model="gemini-4-argon",
-    display_name="Gemini 4 Argon",
+# Replaces Gemini 4 Argon, deprecated upstream. Google routes requests for the
+# old id to this model since 15 December 2026, so keeping it registered would
+# publish Carbon's verdicts under Argon's name.
+GEMINI_4_CARBON = JudgeSpec(
+    id="gemini-4-carbon",
+    model="gemini-4-carbon",
+    display_name="Gemini Carbon",
     developer="google",
     provider=PROVIDER_GOOGLE,
     # `thinking_level`; Google's default is medium.
     effort_levels=("low", "medium", "high"),
     default_effort="medium",
-    # Introductory pricing until 30 November 2026, doubling on 1 December.
     # Explicit caching is not offered; implicit caching starts at 4,096 tokens.
+    # From 12 January 2027 an implicit cache write costs 1.25x the input rate.
+    # Every prompt is different, so a run gains nothing from those writes, and
+    # the reported usage does not count them: the rate below assumes all input
+    # is written, so estimates and `--max-usd` err high rather than low.
     rates={
         TIER_STANDARD: (
-            (date(2026, 10, 1), Rates(input=2.00, output=10.00, cached_input=0.10)),
             (date(2026, 12, 1), Rates(input=4.00, output=20.00, cached_input=0.20)),
+            (date(2027, 1, 12), Rates(input=5.00, output=20.00, cached_input=0.20)),
         ),
         TIER_FLEX: (
-            (date(2026, 10, 1), Rates(input=1.00, output=5.00, cached_input=0.05)),
             (date(2026, 12, 1), Rates(input=2.00, output=10.00, cached_input=0.10)),
+            (date(2027, 1, 12), Rates(input=2.50, output=10.00, cached_input=0.10)),
         ),
     },
-    pricing_source="https://ai.google.dev/gemini-api/docs/pricing",
+    pricing_source="https://aistudio.google.com/docs/pricing",
 )
 
 GPT_6_ASTRA = JudgeSpec(
@@ -149,8 +155,8 @@ GPT_6_1_SOL = JudgeSpec(
     pricing_source="https://developers.openai.com/api/docs/pricing",
 )
 
-JUDGES = {judge.id: judge for judge in (GEMINI_4_ARGON, GPT_6_ASTRA, GPT_6_1_SOL)}
-DEFAULT_JUDGE = GEMINI_4_ARGON.id
+JUDGES = {judge.id: judge for judge in (GEMINI_4_CARBON, GPT_6_ASTRA, GPT_6_1_SOL)}
+DEFAULT_JUDGE = GEMINI_4_CARBON.id
 
 
 def estimate_judge_cost(
@@ -280,7 +286,7 @@ __all__ = [
     "DEFAULT_JUDGE",
     "ESTIMATE_CHARS_PER_TOKEN",
     "ESTIMATE_OUTPUT_TOKENS",
-    "GEMINI_4_ARGON",
+    "GEMINI_4_CARBON",
     "GPT_6_1_SOL",
     "GPT_6_ASTRA",
     "JUDGES",

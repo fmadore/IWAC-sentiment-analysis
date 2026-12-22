@@ -71,12 +71,16 @@ it now reads the sizes from the contracts.
 - **The second judge (`arbiter-evaluation-v2-second-judge.py`) selects over the
   whole generation and shows each row to its own panel.** Its frame is the six-
   model valence flips (346); its panel is the generation minus its developer's
-  member (Gemma for the default Gemini 4 Argon), so on 27 rows it sees no flip.
+  member (Gemma for the default Gemini Carbon), so on 27 rows it sees no flip.
   It shares prompt, labels, `display_order` and `arbiter_schema` with the
   published run, but its blind labels are its own: compare the two judges on
   their own scores (`judge_comparison.py`), never on `preferred`. Each judge
   recuses the member the other one read, so the affinity
   difference-in-differences is conservative by construction
+- **Remove a retired judge id, never leave it registered.** Google reroutes
+  `gemini-4-argon` to `gemini-4-carbon`, so a run under the old id would publish
+  one model's verdicts under another's name. The judge id also names the output
+  file and the durable cache, and `SECOND_JUDGE_IDS` in the dashboard must match
 - **The dashboard's second-judge views read a `PanelJudge`, never a store.**
   `publishedJudge` and `secondJudge` (`stores/arbiterV2.svelte.ts`) each carry
   their own legend, recusal, rows and name; a component that takes a verdict row

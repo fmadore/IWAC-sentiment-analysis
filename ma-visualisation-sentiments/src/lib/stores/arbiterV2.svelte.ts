@@ -333,7 +333,7 @@ export const retryArbiterV2Evaluations = (fetchFunction: typeof fetch = fetch): 
  * The id names the file only; the panel the file must list is derived from
  * the developer it records, in `parseArbiterV2EvaluationData(…, 'second')`.
  */
-export const SECOND_JUDGE_IDS = ['gemini-4-argon'] as const;
+export const SECOND_JUDGE_IDS = ['gemini-4-carbon'] as const;
 export type SecondJudgeId = (typeof SECOND_JUDGE_IDS)[number];
 
 /** The published filename for a second judge (`OUTPUT_TEMPLATE` in the script). */

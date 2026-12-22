@@ -117,13 +117,13 @@ def test_affinity_reports_an_interval_for_the_difference_in_differences():
     google = {**dict.fromkeys(ids, "Positif"), **dict.fromkeys(ids[:10], "Négatif")}
     opus = dict.fromkeys(ids, "Positif")
     result = own_developer_affinity(
-        {"claude-opus-5": ("anthropic", opus), "gemini-4-argon": ("google", google)},
+        {"claude-opus-5": ("anthropic", opus), "gemini-4-carbon": ("google", google)},
         ratings,
         CONTRACT_V2,
         bootstrap_samples=300,
         seed=3,
     )
-    google_affinity = result["affinity"]["gemini-4-argon"]
+    google_affinity = result["affinity"]["gemini-4-carbon"]
     low, high = google_affinity["intervals"]["difference_in_differences"]
     assert low <= google_affinity["difference_in_differences"] <= high
     assert set(google_affinity["intervals"]) == {
@@ -131,7 +131,7 @@ def test_affinity_reports_an_interval_for_the_difference_in_differences():
         "control_gap",
         "difference_in_differences",
     }
-    gemma = result["match_rates"]["gemini-4-argon"]["gemma"]
+    gemma = result["match_rates"]["gemini-4-carbon"]["gemma"]
     assert gemma["interval"][0] <= gemma["rate"] <= gemma["interval"][1]
     assert result["bootstrap"] == {"samples": 300, "seed": 3, "confidence": 0.95}
 
