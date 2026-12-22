@@ -17,6 +17,7 @@
 	import { viewOptionsState } from '#lib/stores/view-options.svelte.js';
 	import { t } from '#lib/i18n/index.js';
 	import { dec, num, sentimentLabel } from '#lib/i18n/utils.js';
+	import { isLowN, LOW_N_THRESHOLD } from '#lib/utils/stats.js';
 	import DatasetBadge from '../ui/DatasetBadge.svelte';
 	import {
 		aggregateCentralityHeatmap,
@@ -45,6 +46,8 @@
 	const aggregate = $derived(
 		aggregateCentralityHeatmap(articleState.filtered, viewOptionsState.heatmapMinCount)
 	);
+	/** Cells resting on few ratings, marked rather than hidden: one article can recolour them. */
+	const thinCells = $derived(aggregate.heatmapData.filter(([, , , count]) => isLowN(count)));
 	const headingSubtitle = $derived(
 		`${$num(aggregate.articlesAnalyzed)} ${$t.charts.articlesAnalyzed}`
 	);
@@ -134,6 +137,7 @@
 					heatmapColors
 				),
 				dimension: 2,
+				seriesIndex: 0,
 				text: [centralityLabels.at(-1), centralityLabels[0]]
 			},
 			series: [
@@ -157,6 +161,20 @@
 						borderWidth: 1,
 						borderRadius: 2
 					}
+				},
+				{
+					id: 'low-n',
+					type: 'scatter',
+					data: thinCells.map(([x, y]) => [x, y]),
+					symbolSize: isMobile ? 3 : 4,
+					silent: true,
+					tooltip: { show: false },
+					itemStyle: {
+						color: chartColors.text.primary,
+						borderColor: chartColors.background.dark,
+						borderWidth: 1
+					},
+					z: 3
 				}
 			]
 		} as EChartsOption;
@@ -189,6 +207,14 @@
 		</label>
 	</div>
 	<p class="heatmap-note">{$t.heatmap.scaleNote}</p>
+	{#if thinCells.length > 0}
+		<p class="heatmap-note">
+			{$t.heatmap.lowSampleNote
+				.replace('{count}', $num(thinCells.length))
+				.replace('{total}', $num(aggregate.heatmapData.length))
+				.replace('{min}', $num(LOW_N_THRESHOLD))}
+		</p>
+	{/if}
 	{#if aggregate.hiddenCellCount > 0}
 		<p class="heatmap-note" role="status">
 			{$t.heatmap.hiddenCells.replace('{count}', $num(aggregate.hiddenCellCount))}

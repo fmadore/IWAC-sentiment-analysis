@@ -63,6 +63,12 @@ it('keeps the heatmap chart and accessible table aligned when hiding small cells
 		[0, 0, 1, 2],
 		[0, 1, 5, 1]
 	]);
+	// Both cells rest on too few articles, so both carry a dot, outside the colour scale.
+	expect(options().series[1].data).toEqual([
+		[0, 0],
+		[0, 1]
+	]);
+	expect(options().visualMap.seriesIndex).toBe(0);
 	await fireEvent.click(chart.getByRole('button', { name: 'Data' }));
 	expect(chart.getByRole('table').textContent).toContain('Togo');
 	await fireEvent.change(chart.getByRole('spinbutton'), { target: { value: '2' } });

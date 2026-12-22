@@ -742,6 +742,8 @@ export const en = {
 		minimumCount: 'Minimum annotated articles per cell',
 		scaleNote:
 			'Mean centrality uses the shared 1–5 scale. Missing and Not applicable ratings are excluded; n is the number of rated articles in each cell. These are means of ordinal ranks, not measured units.',
+		lowSampleNote:
+			'A dot marks the {count} cells out of {total} that rest on fewer than {min} rated articles, where a few articles can change the colour.',
 		hiddenCells: '{count} cells are hidden below the minimum sample size.',
 
 		subtitle:

@@ -754,6 +754,8 @@ export const fr: Translations = {
 		minimumCount: 'Minimum d’articles annotés par cellule',
 		scaleNote:
 			'La centralité moyenne suit l’échelle commune de 1 à 5. Les annotations manquantes et les réponses « Non applicable » sont exclues ; n indique le nombre d’articles annotés par cellule. Il s’agit de moyennes de rangs ordinaux, pas d’unités mesurées.',
+		lowSampleNote:
+			'Un point signale les {count} cellules sur {total} qui reposent sur moins de {min} articles annotés : quelques articles suffisent à en changer la couleur.',
 		hiddenCells: '{count} cellules sont masquées car leur effectif est inférieur au seuil.',
 
 		subtitle:
