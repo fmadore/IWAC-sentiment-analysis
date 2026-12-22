@@ -2,11 +2,20 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+import re
+from collections.abc import Iterable, Iterator, Mapping
+from dataclasses import fields
 from pathlib import Path
 from typing import Any
 
 from ..arbiter_prompt import BLIND_LABELS
+from ..arbiter_schema import (
+    CONFIDENCE_LEVELS,
+    TIE_VALUES,
+    ArbiterAnalysisV2,
+    ArbiterScoreV2,
+    published_scores,
+)
 from ..arbiter_selection import (
     DIMENSIONS,
     FRAME_RECUSED,
@@ -37,6 +46,10 @@ PANEL_ARBITER_MODES = {"panel", "three-way"}
 # ARBITER_BLIND_LABELS is held to by `test_arbiter_evaluation_v2.py`. A panel of N
 # models is presented as the first N labels.
 ARBITER_BLIND_LABELS = BLIND_LABELS
+# What `_digest` writes: a SHA-256 in lowercase hexadecimal.
+FINGERPRINT_RE = re.compile(r"[0-9a-f]{64}")
+_ANALYSIS_KEYS = frozenset(field.name for field in fields(ArbiterAnalysisV2))
+_SCORE_KEYS = frozenset(field.name for field in fields(ArbiterScoreV2))
 # Distinguishes a key a row lacks from one stored as null.
 _MISSING = object()
 
@@ -117,7 +130,7 @@ def validate_arbiter_envelope(
 
     Everything that can be judged from the file and the contract alone: the
     contract binding, the model list, the blind permutation, duplicates, the
-    stored count and the fingerprints. The export runs this on its stage before
+    stored count, the fingerprints' format and each verdict's published shape. The export runs this on its stage before
     every save; `validate_arbiter_three_way` adds the eligibility frame, which
     needs the published scores.
 
@@ -168,9 +181,79 @@ def validate_arbiter_envelope(
         metadata.get("successful_evaluations") == len(evaluations),
         "panel arbiter metadata count is stale",
     )
+    validate_arbiter_verdicts(contract, evaluations, permutation)
+
+
+def _verdict_problems(
+    row: Mapping[str, Any], scores: Mapping[str, frozenset[str]], preferences: set[str]
+) -> Iterator[str]:
+    """What is wrong with one row's ``arbiter`` block, against the published shape."""
+    verdict = row.get("arbiter")
+    if not isinstance(verdict, Mapping) or set(verdict) != _ANALYSIS_KEYS:
+        yield "arbiter block does not have the published verdict's fields"
+        return
+    if verdict["article_id"] != row.get("article_id"):
+        yield f"verdict is for article {verdict['article_id']!r}"
+    if verdict["overall_winner"] not in preferences:
+        yield f"overall_winner {verdict['overall_winner']!r} is not a blind label or a tie"
+    if verdict["confidence_level"] not in CONFIDENCE_LEVELS:
+        yield f"unknown confidence_level {verdict['confidence_level']!r}"
+    if not all(isinstance(verdict[key], str) for key in ("overall_explanation", "timestamp")):
+        yield "overall_explanation or timestamp is not text"
+    for dimension, allowed in scores.items():
+        entry = verdict[dimension]
+        if not isinstance(entry, Mapping) or set(entry) != _SCORE_KEYS:
+            yield f"{dimension} does not have the published score's fields"
+            continue
+        if entry["score"] not in allowed:
+            yield f"{dimension} score {entry['score']!r} is off the contract's scale"
+        if entry["preferred"] not in preferences:
+            yield f"{dimension} preferred {entry['preferred']!r} is not a blind label or a tie"
+        if not all(isinstance(entry[key], str) for key in ("justification", "verdict_explanation")):
+            yield f"{dimension} justification or explanation is not text"
+
+
+def validate_arbiter_verdicts(
+    contract: SentimentContract,
+    evaluations: Iterable[Mapping[str, Any]],
+    permutation: Mapping[str, str],
+) -> None:
+    """Each row's fingerprint format and verdict, as published (not as answered).
+
+    A published verdict is `ArbiterAnalysisV2`: ``score`` where the judge's
+    response says ``arbiter_score``, and subjectivity as the 1-5 rank, so it
+    does not validate as `ArbiterResponseV2`. Preferences must resolve through
+    ``permutation`` or be one of the tie values.
+
+    This checks what the file says, offline. That a fingerprint is the hash of
+    the inputs the judge read needs the private text: `arbiter_verification`.
+    """
+    rows = list(evaluations)
+    fingerprints = [row.get("cache_fingerprint") for row in rows]
+    malformed = [
+        str(row.get("article_id"))
+        for row, value in zip(rows, fingerprints, strict=True)
+        if not isinstance(value, str) or not FINGERPRINT_RE.fullmatch(value)
+    ]
     require(
-        all(row.get("cache_fingerprint") for row in evaluations),
-        "panel arbiter row lacks a fingerprint",
+        not malformed,
+        f"panel arbiter has {len(malformed)} cache_fingerprint(s) that are not 64 lowercase "
+        f"hexadecimal characters (e.g. articles {malformed[:5]})",
+    )
+    require(
+        len(set(fingerprints)) == len(fingerprints),
+        "panel arbiter repeats a cache_fingerprint across rows",
+    )
+    scores = published_scores(contract)
+    preferences = {*permutation, *TIE_VALUES}
+    problems = [
+        f"article {row.get('article_id')}: {problem}"
+        for row in rows
+        for problem in _verdict_problems(row, scores, preferences)
+    ]
+    require(
+        not problems,
+        f"panel arbiter has {len(problems)} verdict problem(s): " + "; ".join(problems[:5]),
     )
 
 

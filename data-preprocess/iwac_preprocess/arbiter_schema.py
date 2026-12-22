@@ -21,7 +21,8 @@ from .contract import CONTRACT_V2, SentimentContract
 # The anonymised labels the arbiter's panel is presented under come from
 # `arbiter_prompt.BLIND_LABELS`. `resolve_blind_permutation` refuses to run if
 # the label and model counts ever disagree.
-PREFERENCE_VALUES = (*BLIND_LABELS, "multiple", "none")
+TIE_VALUES = ("multiple", "none")
+PREFERENCE_VALUES = (*BLIND_LABELS, *TIE_VALUES)
 
 
 class DimensionVerdict(BaseModel):
@@ -70,6 +71,11 @@ class ArbiterResponseV2(BaseModel):
     confidence_level: Literal["high", "medium", "low"] = Field(
         description="Niveau de confiance dans l'évaluation"
     )
+
+
+CONFIDENCE_LEVELS: tuple[str, ...] = get_args(
+    ArbiterResponseV2.model_fields["confidence_level"].annotation
+)
 
 
 def assert_schema_matches_contract(contract: SentimentContract) -> None:
@@ -155,6 +161,24 @@ class ArbiterAnalysisV2:
     confidence_level: str
     timestamp: str
     # The label -> model mapping is stored once in metadata, not per article.
+
+
+def published_scores(contract: SentimentContract = CONTRACT_V2) -> dict[str, frozenset[str]]:
+    """The scores a *published* verdict may hold, per dimension.
+
+    Not the response literals: subjectivity is published as the 1-5 rank, and
+    the field is ``score`` where the response says ``arbiter_score``. The other
+    two are the literals, themselves held to the contract at import.
+    """
+    return {
+        "polarity": frozenset(get_args(PolarityVerdict.model_fields["arbiter_score"].annotation)),
+        "subjectivity": frozenset(
+            str(rank) for rank in contract.subjectivity_label_scores.values()
+        ),
+        "centrality": frozenset(
+            get_args(CentralityVerdict.model_fields["arbiter_score"].annotation)
+        ),
+    }
 
 
 def convert_response(

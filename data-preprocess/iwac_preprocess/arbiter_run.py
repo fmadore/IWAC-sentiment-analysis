@@ -6,7 +6,10 @@ in what they select and which provider they call. Everything after that is the
 same, and used to be copied between them until the copies drifted. It lives
 here once:
 
-* the session lock and `.env` loading;
+* the session lock, `.env` loading and the mapping of a refused run to exit 2;
+* the source reads (`load_run_scores`, `load_run_texts`), the fingerprint
+  binding (`panel_fingerprint`), the published envelope (`panel_metadata`) and
+  the staged public write (`publish_arbiter_file`);
 * **which source revisions to read** (`plan_revisions`): a run resuming a
   populated file reads the revisions recorded in it unless another revision is
   explicitly requested, because the fingerprints hash them and upstream HEAD
@@ -29,18 +32,21 @@ metadata builder.
 from __future__ import annotations
 
 import argparse
+import json
 import logging
+import math
 import os
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import partial
 from importlib import metadata as importlib_metadata
 from pathlib import Path
 from typing import Any
 
 from tqdm import tqdm
 
-from .arbiter_judges import ArbiterUsage
+from .arbiter_cache import three_way_cache_fingerprint
 from .arbiter_lifecycle import (
     CacheUnreadableError,
     PanelCache,
@@ -48,10 +54,23 @@ from .arbiter_lifecycle import (
     load_recorded_failures,
     resolve_blind_permutation,
 )
-from .arbiter_prompt import DEFAULT_PROMPT_VERSION, PROMPT_VERSIONS
+from .arbiter_prompt import ARBITER_MAX_INPUT_CHARS, DEFAULT_PROMPT_VERSION, PROMPT_VERSIONS
+from .arbiter_selection import (
+    DEFAULT_RULE,
+    DIMENSIONS,
+    RULES,
+    SelectionError,
+    attach_full_text,
+    check_text_coverage,
+    resolve_threshold,
+)
+from .arbiter_usage import ArbiterUsage
 from .contract import SentimentContract
-from .publication import publication_lock
+from .publication import publication_lock, publish_json_files
 from .source import (
+    HF_FULL_REPO_ID,
+    HF_REPO_ID,
+    SourceScopeError,
     get_base_article_ids,
     load_iwac_dataset_source,
     load_iwac_full_text_source,
@@ -139,6 +158,15 @@ def run_locked(staging: Path, label: str, run: Callable[[], int], logger: loggin
         return EXIT_REFUSED
 
 
+def exit_code(run: Callable[[], int], logger: logging.Logger) -> int:
+    """``run()``'s exit code, or 2 with a one-line reason when it refuses to start."""
+    try:
+        return run()
+    except (ArbiterRunError, CacheUnreadableError, SelectionError, SourceScopeError) as error:
+        logger.error("%s", error)
+        return EXIT_REFUSED
+
+
 def installed_version(package: str) -> str | None:
     try:
         return importlib_metadata.version(package)
@@ -169,6 +197,16 @@ def positive_int(value: str) -> int:
     if number <= 0:
         raise argparse.ArgumentTypeError("expected a positive integer")
     return number
+
+
+def positive_usd(value: str) -> float:
+    try:
+        amount = float(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError("expected a positive amount in US dollars") from error
+    if not math.isfinite(amount) or amount <= 0:
+        raise argparse.ArgumentTypeError("expected a positive amount in US dollars")
+    return amount
 
 
 def add_run_arguments(parser: argparse.ArgumentParser) -> None:
@@ -238,6 +276,15 @@ def add_run_arguments(parser: argparse.ArgumentParser) -> None:
         f"the streak; a verdict resets it (default: {DEFAULT_MAX_CONSECUTIVE_FAILURES}).",
     )
     parser.add_argument(
+        "--max-usd",
+        type=positive_usd,
+        default=None,
+        metavar="USD",
+        help="Stop the paid loop, after checkpointing, before starting another call once this "
+        "run has spent USD. Measured from the usage the API reports, so the last call can "
+        "end above the cap; earlier runs' spend is not counted (default: no cap).",
+    )
+    parser.add_argument(
         "--yes",
         "-y",
         action="store_true",
@@ -284,8 +331,8 @@ def _source_revisions(metadata: Mapping[str, Any]) -> tuple[str | None, str | No
     return (scores or None, text or None)
 
 
-def recorded_revisions(*paths: Path) -> tuple[tuple[str | None, str | None], Path | None]:
-    """The revisions recorded in the first populated arbiter file of ``paths``.
+def recorded_run(*paths: Path) -> tuple[dict[str, Any], Path | None]:
+    """The metadata of the first populated arbiter file of ``paths``: what a run resumes.
 
     A file is populated when it holds saved verdicts **or** remembered paid
     failures. A durable cache whose only history is billed truncations, invalid
@@ -312,8 +359,14 @@ def recorded_revisions(*paths: Path) -> tuple[tuple[str | None, str | None], Pat
     for path in paths:
         rows, metadata = load_cached_evaluations(path)
         if rows or load_recorded_failures(path):
-            return _source_revisions(metadata), path
-    return (None, None), None
+            return metadata, path
+    return {}, None
+
+
+def recorded_revisions(*paths: Path) -> tuple[tuple[str | None, str | None], Path | None]:
+    """The source revisions recorded in the file `recorded_run` resumes."""
+    metadata, path = recorded_run(*paths)
+    return _source_revisions(metadata), path
 
 
 def plan_revisions(
@@ -364,6 +417,106 @@ def require_revision(value: str | None, repository: str) -> str:
 
 
 # ============================================================================
+# Selection
+# ============================================================================
+
+
+@dataclass(frozen=True)
+class SelectionPlan:
+    """Which disagreements a run selects, and where that choice came from."""
+
+    rule: str
+    dimensions: tuple[str, ...]
+    threshold: int
+    reason: str
+
+    def describe(self) -> str:
+        return f"--rule {self.rule} --dimensions {' '.join(self.dimensions)} --threshold {self.threshold}"
+
+
+def _recorded_selection(
+    metadata: Mapping[str, Any], path: Path, contract: SentimentContract
+) -> SelectionPlan | None:
+    """The selection an arbiter file records; None for one that predates the record."""
+    selection = metadata.get("selection")
+    if not isinstance(selection, Mapping) or "arbiter_rule" not in selection:
+        return None
+    rule = selection["arbiter_rule"]
+    dimensions = selection.get("dimensions", DIMENSIONS)
+    if (
+        rule not in RULES
+        or not isinstance(dimensions, list | tuple)
+        or not dimensions
+        or not set(dimensions) <= set(DIMENSIONS)
+    ):
+        raise ArbiterRunError(
+            f"{path.name} records a selection this script does not know "
+            f"(rule {rule!r}, dimensions {dimensions!r}); it cannot be resumed."
+        )
+    return SelectionPlan(
+        rule,
+        tuple(dimensions),
+        resolve_threshold(selection.get("threshold"), contract),
+        f"recorded in {path.name} (resuming it)",
+    )
+
+
+def plan_selection(
+    *,
+    rule: str | None,
+    dimensions: Sequence[str] | None,
+    threshold: int | None,
+    published: Path,
+    cache: Path,
+    contract: SentimentContract,
+    dry_run: bool = False,
+    allow_change: bool = False,
+) -> SelectionPlan:
+    """Decide what a run selects on: the flags, then the file it resumes, then the default.
+
+    Without this a plain ``--prune-cache-only`` selected on the contract's whole
+    frame and rewrote the published 301-article valence run as an incomplete
+    run of 2,270. So a flag left out keeps the recorded value, by the same
+    precedence as the source revisions (`recorded_run`).
+
+    A flag that asks for something else than the *published* file records is
+    refused unless ``allow_change``: the run would publish verdicts selected
+    under one rule as the result of another. A dry run only reads, so it is
+    allowed and is how to price such a change. When the rule itself changes,
+    the dimensions and threshold left out return to their defaults instead of
+    inheriting settings that narrowed another rule.
+    """
+    metadata, path = recorded_run(published, cache)
+    recorded = _recorded_selection(metadata, path, contract) if path else None
+    base = recorded if recorded and rule in (None, recorded.rule) else None
+    chosen = tuple(dimensions) if dimensions else (base.dimensions if base else DIMENSIONS)
+    if base and set(chosen) == set(base.dimensions):
+        chosen = base.dimensions  # the same choice in another order is not a change
+    plan = SelectionPlan(
+        rule or (base.rule if base else DEFAULT_RULE),
+        chosen,
+        base.threshold if base and threshold is None else resolve_threshold(threshold, contract),
+        "requested" if rule or dimensions or threshold is not None else "the default",
+    )
+    if recorded is None:
+        return plan
+    if (plan.rule, plan.dimensions, plan.threshold) == (
+        recorded.rule,
+        recorded.dimensions,
+        recorded.threshold,
+    ):
+        return recorded
+    if path == published and not dry_run and not allow_change:
+        raise ArbiterRunError(
+            f"{published.name} was selected with {recorded.describe()}; this run asks for "
+            f"{plan.describe()} and would publish under that label. Leave the selection flags "
+            "out to resume the published run, price the change with --dry-run, or pass "
+            "--allow-selection-change to replace it."
+        )
+    return plan
+
+
+# ============================================================================
 # Sources
 # ============================================================================
 
@@ -403,9 +556,194 @@ def load_panel_texts(revision: str | None) -> tuple[dict[str, str], str]:
     return source.texts, source.revision
 
 
+@dataclass(frozen=True)
+class RunScores:
+    """The selection's input: the scoped records and the revisions a run reads."""
+
+    records: list[dict]
+    revision: str
+    # What to ask the private mirror for, decided with the scores revision.
+    text_request: str | None
+
+
+def load_run_scores(
+    args: argparse.Namespace,
+    paths: Sequence[Path],
+    load_records: Callable[[str | None], tuple[list[dict], str]],
+    logger: logging.Logger,
+) -> RunScores:
+    """Plan both source revisions, then read the scores.
+
+    ``paths`` are the arbiter files a run may resume, the public one first (see
+    `recorded_revisions`).
+    """
+    recorded, recorded_in = recorded_revisions(*paths)
+    request = plan_revisions(
+        source_flag=args.source_revision,
+        text_flag=args.text_revision,
+        recorded=recorded,
+        recorded_in=recorded_in,
+    )
+    logger.info("Scores revision: %s — %s", request.scores or "HEAD", request.scores_reason)
+    logger.info("Text revision: %s — %s", request.text or "HEAD", request.text_reason)
+    try:
+        records, revision = load_records(request.scores)
+    except Exception as error:
+        raise ArbiterRunError(f"Failed to load dataset: {error}") from error
+    return RunScores(records, revision, request.text)
+
+
+@dataclass(frozen=True)
+class RunTexts:
+    """The framed articles joined to the private mirror's text."""
+
+    articles: list[dict]
+    missing: list[str]
+    texts: dict[str, str]
+    revision: str
+
+
+def load_run_texts(
+    framed: list[dict],
+    request: str | None,
+    load_texts: Callable[[str | None], tuple[dict[str, str], str]],
+    logger: logging.Logger,
+) -> RunTexts:
+    """Join the private text onto ``framed``; a broken join is an error, a gap a warning."""
+    try:
+        texts, revision = load_texts(request)
+    except Exception as error:
+        raise ArbiterRunError(
+            f"Failed to load article text from the private mirror: {error}"
+        ) from error
+    with_text, missing = attach_full_text(framed, texts)
+    check_text_coverage(missing, len(framed))
+    if missing:
+        logger.warning(
+            "%d framed article(s) have no text even in %s and were skipped (e.g. %s)",
+            len(missing),
+            HF_FULL_REPO_ID,
+            ", ".join(missing[:5]),
+        )
+    return RunTexts(with_text, missing, texts, revision)
+
+
+# ============================================================================
+# Fingerprint, envelope and public write
+# ============================================================================
+
+
+def panel_fingerprint(
+    contract: SentimentContract,
+    arbiter_model: str,
+    source_revision: str,
+    text_revision: str,
+    prompt_version: str = DEFAULT_PROMPT_VERSION,
+) -> Callable[[dict], str]:
+    """The v2 hasher bound to one judge, one prompt and both source revisions.
+
+    Same function and key set for every judge: the judge's model and panel are
+    inside the digest, so two judges' fingerprints can never collide.
+    """
+    return partial(
+        three_way_cache_fingerprint,
+        arbiter_model=arbiter_model,
+        source_revision=require_revision(source_revision, HF_REPO_ID),
+        text_revision=require_revision(text_revision, HF_FULL_REPO_ID),
+        max_input_chars=ARBITER_MAX_INPUT_CHARS,
+        contract=contract,
+        prompt_version=prompt_version,
+    )
+
+
+def panel_metadata(
+    contract: SentimentContract,
+    *,
+    arbiter_model: str,
+    panel: Sequence[str],
+    permutation: Mapping[str, str],
+    note: str,
+    selection: Mapping[str, Any],
+    counts: Mapping[str, int],
+    source_revision: str,
+    text_revision: str,
+    effort: str,
+    prompt_version: str,
+    usage: ArbiterUsage | None = None,
+    judge: Mapping[str, Any] | None = None,
+) -> dict:
+    """The self-documenting envelope of a panel arbiter file (``generated`` is the runner's).
+
+    ``judge`` holds what only a second judge records (its name, developer,
+    provider, recusal). The key order is the published file's: a test rebuilds
+    that file's envelope through here and compares the serialised text.
+    """
+    return {
+        # Cumulative over every run that contributed to the file: seeded from
+        # the published record, so a resumed run adds to it and a run that
+        # makes no call leaves it as it was.
+        "usage": usage.as_metadata() if usage else {},
+        "arbiter_model": arbiter_model,
+        **(judge or {}),
+        "mode": contract.arbiter["mode"],
+        "effort": effort,
+        "blind_evaluation": True,
+        "models": list(panel),
+        "model_names": {model_id: contract.model_names[model_id] for model_id in panel},
+        # label -> model id. Verdicts are stored under the labels; this is the
+        # only place that resolves them back to a model.
+        "blind_permutation": dict(permutation),
+        "note": note,
+        "selection": dict(selection),
+        "total_articles": counts["total"],
+        "successful_evaluations": counts["successful"],
+        "failed_evaluations": counts["failed"],
+        "refused_evaluations": counts.get("refused", 0),
+        "articles_without_text": counts.get("missing_text", 0),
+        "contract_schema_version": contract.schema_version,
+        "analysis_version": contract.analysis_version,
+        "cache_schema_version": contract.arbiter["cacheSchemaVersion"],
+        "prompt_version": prompt_version,
+        # Two repositories, two revisions: scores from the public projection,
+        # article text from the private mirror.
+        "source": {
+            "scores": {"repository": HF_REPO_ID, "revision": source_revision},
+            "text": {"repository": HF_FULL_REPO_ID, "revision": text_revision},
+        },
+        "legacy_cache_adopted": 0,
+    }
+
+
+def publish_arbiter_file(
+    path: str | Path,
+    evaluations: list[dict],
+    metadata: dict,
+    *,
+    staging: Path,
+    check: Callable[[dict], None],
+) -> None:
+    """Publish one arbiter file through the shared staged path, ``check``ed first.
+
+    Waits for the writer lock rather than failing: a concurrent export must not
+    cost a run the paid verdicts it is about to save.
+    """
+    output = Path(path)
+    publish_json_files(
+        output.parent,
+        staging,
+        {output.name: {"metadata": metadata, "evaluations": evaluations}},
+        validate=lambda stage: check(json.loads((stage / output.name).read_text(encoding="utf-8"))),
+        blocking=True,
+    )
+
+
 # ============================================================================
 # The run
 # ============================================================================
+
+
+# ``(blind permutation, counts, usage) -> metadata``; ``generated`` is added later.
+MetadataBuilder = Callable[[dict[str, str], dict[str, int], ArbiterUsage], dict]
 
 
 def _now() -> str:
@@ -429,7 +767,7 @@ class PanelRun:
     prompt_version: str
     source: dict[str, str]
     save_results: Callable[[Path, list[dict], dict], None]
-    build_metadata: Callable[[dict[str, int], ArbiterUsage], dict]
+    build_metadata: MetadataBuilder
     usage: ArbiterUsage
     logger: logging.Logger
     missing_text: int = 0
@@ -458,7 +796,7 @@ class PanelRun:
         prompt_version: str,
         source: dict[str, str],
         save_results: Callable[[Path, list[dict], dict], None],
-        build_metadata: Callable[[dict[str, int], ArbiterUsage], dict],
+        build_metadata: MetadataBuilder,
         usage_provider: str,
         logger: logging.Logger,
         missing_text: int = 0,
@@ -528,6 +866,10 @@ class PanelRun:
                 "are not billed again (--retry-failed re-attempts them)",
                 run.skipped_failures,
             )
+        logger.info(
+            "Blind assignment: %s",
+            ", ".join(f"{label.upper()}={model_id}" for label, model_id in permutation.items()),
+        )
         return run
 
     # -- bookkeeping ---------------------------------------------------------
@@ -579,7 +921,7 @@ class PanelRun:
 
     def metadata(self) -> dict:
         """The envelope for the current state; ``generated`` survives a no-op."""
-        body = self.build_metadata(self.counts(), self.usage)
+        body = self.build_metadata(self.permutation, self.counts(), self.usage)
         sdk_versions = self._sdk_versions()
         if sdk_versions:
             body["sdk_versions"] = sdk_versions
@@ -650,17 +992,58 @@ class PanelRun:
             "(or pass --allow-shrink)."
         )
 
+    def revision_notice(self) -> str | None:
+        """Paid verdicts this run would buy again only because it reads other revisions.
+
+        The revisions are in every fingerprint, so after a move (`--source-revision
+        head`, an environment pin) nothing matches and the run looks like new work.
+        Names the revisions that would resume each group, for the same prompt only:
+        another prompt is `transition_notice`'s business.
+        """
+        pending = {str(article.get("o:id")) for article in self.remaining}
+        current = (self.source.get("scores"), self.source.get("text"))
+        held: dict[tuple[str, str], set[str]] = {}
+        for key, evaluation in self.cache.evaluations.items():
+            article_id = str(evaluation.get("article_id"))
+            provenance = self.cache.provenance.get(key, {})
+            scores, text = _source_revisions(provenance)
+            if (
+                article_id in pending
+                and scores
+                and text
+                and (scores, text) != current
+                and provenance.get("prompt_version") == self.prompt_version
+            ):
+                held.setdefault((scores, text), set()).add(article_id)
+        if not held:
+            return None
+        groups = sorted(held.items(), key=lambda group: (-len(group[1]), group[0]))
+        return (
+            f"{len(set().union(*held.values()))} of the {len(pending)} article(s) left to "
+            f"evaluate already have a paid {self.prompt_version} verdict, judged at other source "
+            f"revisions than this run's ({current[0]}/{current[1]}). To reuse them without a "
+            "paid call, resume at: "
+            + "; ".join(
+                f"--source-revision {scores} --text-revision {text} ({len(ids)} verdict(s))"
+                for (scores, text), ids in groups
+            )
+        )
+
     def dry_run_notices(self, usd: float) -> list[str]:
         """The warnings a paid run would log before calling or publishing.
 
-        The paid path gets the transition notice from `finish` and the shrink
-        refusal from `publish` when nothing remains; a dry run must say the same
+        The paid path gets the transition and revision notices from `finish` and
+        the shrink refusal from `publish` when nothing remains; a dry run must say the same
         without doing either.
         """
-        notices = []
-        notice = self.transition_notice(len(self.remaining), usd)
-        if notice:
-            notices.append(notice)
+        notices = [
+            notice
+            for notice in (
+                self.transition_notice(len(self.remaining), usd),
+                self.revision_notice(),
+            )
+            if notice
+        ]
         refusal = self.shrink_refusal()
         if refusal and not self.remaining:
             notices.append(refusal)
@@ -719,6 +1102,8 @@ class PanelRun:
         save_interval: int = DEFAULT_SAVE_INTERVAL,
         max_consecutive_errors: int = DEFAULT_MAX_CONSECUTIVE_ERRORS,
         max_consecutive_failures: int = DEFAULT_MAX_CONSECUTIVE_FAILURES,
+        max_usd: float | None = None,
+        estimated_call_usd: float = 0.0,
     ) -> int:
         """Evaluate every remaining article; checkpoint and publish on the way and at the end.
 
@@ -734,6 +1119,10 @@ class PanelRun:
           nor resets the streak (a frame dense with sensitive articles must not
           let refusals interleaved with truncations hide a broken ceiling). A
           verdict resets it.
+        * ``max_usd`` stops it before the next call once *this run's* measured
+          spend reaches the cap. A billed call that reported no usage counts at
+          ``estimated_call_usd``: as zero, a provider that stops metering would
+          switch the cap off.
         * The durable cache is checkpointed every ``save_interval`` *billed*
           calls (verdicts and negative outcomes alike), so a hard kill loses at
           most that many calls' failure memory and usage, even in a run that
@@ -751,8 +1140,25 @@ class PanelRun:
         successful = billed = failed = consecutive = consecutive_failures = 0
         aborted = False
         exported = False
+        usd_before, unmetered_before = self.usage.usd, self.usage.unmetered_calls
         try:
-            for article in tqdm(self.remaining, desc=desc):
+            for done, article in enumerate(tqdm(self.remaining, desc=desc)):
+                unmetered = self.usage.unmetered_calls - unmetered_before
+                spent = self.usage.usd - usd_before + unmetered * estimated_call_usd
+                if max_usd is not None and spent >= max_usd - 1e-9:  # float rounding is not a call
+                    self.logger.error(
+                        "This run has spent ~$%.2f%s; stopping after a checkpoint with %d "
+                        "article(s) not evaluated (--max-usd %g). Rerun to resume: cached "
+                        "verdicts are not billed again.",
+                        spent,
+                        f" ({unmetered} unmetered call(s) counted at the estimate)"
+                        if unmetered
+                        else "",
+                        len(self.remaining) - done,
+                        max_usd,
+                    )
+                    aborted = True
+                    break
                 article_id = str(article.get("o:id"))
                 key = self._fingerprints[article_id]
                 result = evaluate(article)
@@ -871,6 +1277,7 @@ class PanelRun:
         max_consecutive_errors: int = DEFAULT_MAX_CONSECUTIVE_ERRORS,
         max_consecutive_failures: int = DEFAULT_MAX_CONSECUTIVE_FAILURES,
         save_interval: int = DEFAULT_SAVE_INTERVAL,
+        max_usd: float | None = None,
     ) -> int:
         """Everything after selection for a non-dry run.
 
@@ -884,6 +1291,9 @@ class PanelRun:
                 "republished the selection" if code == EXIT_OK else "public file unchanged",
             )
             return code
+        moved = self.revision_notice()
+        if moved:
+            self.logger.warning("%s", moved)
         if prune_only:
             code = self.publish()
             self.logger.info(
@@ -905,6 +1315,8 @@ class PanelRun:
             save_interval=save_interval,
             max_consecutive_errors=max_consecutive_errors,
             max_consecutive_failures=max_consecutive_failures,
+            max_usd=max_usd,
+            estimated_call_usd=float(estimate.get("usd", 0.0)) / len(self.remaining),
         )
 
 
@@ -928,18 +1340,31 @@ __all__ = [
     "ArbiterRunError",
     "CacheUnreadableError",
     "EvaluationResult",
+    "MetadataBuilder",
     "PanelRun",
     "RevisionError",
     "RevisionRequest",
+    "RunScores",
+    "RunTexts",
+    "SelectionPlan",
     "add_run_arguments",
     "confirm_api_calls",
+    "exit_code",
     "load_env",
     "load_panel_records",
     "load_panel_texts",
+    "load_run_scores",
+    "load_run_texts",
+    "panel_fingerprint",
+    "panel_metadata",
     "plan_revisions",
+    "plan_selection",
     "positive_int",
     "positive_limit",
+    "positive_usd",
+    "publish_arbiter_file",
     "recorded_revisions",
+    "recorded_run",
     "require_revision",
     "run_locked",
 ]
