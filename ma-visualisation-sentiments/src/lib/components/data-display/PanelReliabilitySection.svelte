@@ -162,7 +162,7 @@
 	{#if looRows.length > 1}
 		<ChartCard variant="comparison" class="mb-6">
 			<SectionHead title={$t.reliability.looTitle} lede={$t.reliability.looNote} />
-			<div class="table-scroll">
+			<div class="scroll-shadow-x">
 				<table class="table reliability-table">
 					<caption class="sr-only">
 						{$t.reliability.looTitle} — {dimensionLabels[dimension]}
@@ -255,7 +255,7 @@
 		</StatCardGrid>
 
 		<div class="table-pair">
-			<div class="table-scroll">
+			<div class="scroll-shadow-x">
 				<table class="table reliability-table">
 					<caption class="sr-only">{$t.reliability.applicabilityTitle}</caption>
 					<thead>
@@ -278,7 +278,7 @@
 					</tbody>
 				</table>
 			</div>
-			<div class="table-scroll">
+			<div class="scroll-shadow-x">
 				<table class="table reliability-table">
 					<caption class="sr-only">{$t.reliability.applicabilityModels}</caption>
 					<thead>
@@ -318,10 +318,6 @@
 		padding: var(--space-3) var(--space-4);
 		background: var(--surface-subtle);
 		border-left: 2px solid var(--accent);
-	}
-
-	.table-scroll {
-		overflow-x: auto;
 	}
 
 	.table-pair {

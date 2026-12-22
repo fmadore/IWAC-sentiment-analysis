@@ -16,7 +16,7 @@
   </FilterCard>
 -->
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { tick, type Snippet } from 'svelte';
 	import { t } from '#lib/i18n/index.js';
 
 	interface FilterCardProps {
@@ -51,11 +51,25 @@
 		beforeChips,
 		class: className = ''
 	}: FilterCardProps = $props();
+
+	const titleId = $props.id();
+	let group = $state<HTMLElement>();
+
+	/**
+	 * Clearing removes the clear button, and focus with it: a keyboard reader
+	 * would start over from the top of the page. It goes to the group just
+	 * cleared, one Tab before its first option.
+	 */
+	async function clear() {
+		onClear?.();
+		await tick();
+		if (!showClear) group?.focus();
+	}
 </script>
 
 <div class="filter-card {className}">
 	<div class="filter-header">
-		<h3 class="filter-title">{title}</h3>
+		<h3 id={titleId} class="filter-title">{title}</h3>
 		{#if count !== undefined}
 			<span class="filter-count">({count})</span>
 		{/if}
@@ -68,12 +82,12 @@
 		{@render beforeChips()}
 	{/if}
 
-	<div class="filter-chips">
+	<div class="filter-chips" role="group" aria-labelledby={titleId} tabindex="-1" bind:this={group}>
 		{@render chips()}
 	</div>
 
 	{#if showClear && onClear}
-		<button class="clear-btn" onclick={onClear} type="button">
+		<button class="clear-btn" onclick={clear} type="button">
 			{$t.filters.clearAll}
 		</button>
 	{/if}

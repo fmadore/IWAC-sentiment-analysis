@@ -68,7 +68,7 @@
 			? null
 			: justificationStatusOf(datasetId, resolvedArticleId)}
 	{#if justification}
-		<blockquote class="justification">{justification}</blockquote>
+		<blockquote class="justification" lang="fr">{justification}</blockquote>
 	{:else if status?.status === 'error' && datasetId && resolvedArticleId !== undefined}
 		<JustificationLoadError {datasetId} articleId={resolvedArticleId} {modelName} />
 	{:else if status?.status === 'loading'}

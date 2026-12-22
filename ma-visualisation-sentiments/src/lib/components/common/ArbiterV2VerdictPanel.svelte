@@ -207,7 +207,7 @@
 				></span>
 				<strong>{verdictLabel(arbiter.overall_winner)}</strong>
 			</p>
-			<p class="verdict-body">{arbiter.overall_explanation}</p>
+			<p class="verdict-body" lang="fr">{arbiter.overall_explanation}</p>
 		</div>
 	</div>
 
@@ -301,11 +301,11 @@
 
 				<div class="field">
 					<span class="field-label">{$t.arbiter.arbiterJustification}</span>
-					<p class="field-text">{verdict.justification}</p>
+					<p class="field-text" lang="fr">{verdict.justification}</p>
 				</div>
 				<div class="field">
 					<span class="field-label">{$t.arbiter.verdictExplanation}</span>
-					<p class="field-text">{verdict.verdict_explanation}</p>
+					<p class="field-text" lang="fr">{verdict.verdict_explanation}</p>
 				</div>
 
 				{#if viewOptionsState.reasoning}
@@ -324,7 +324,7 @@
 									{/if}
 								</span>
 								{#if prose}
-									<blockquote class="justification">{prose}</blockquote>
+									<blockquote class="justification" lang="fr">{prose}</blockquote>
 								{:else if reasonStatus.status === 'error'}
 									<JustificationLoadError
 										datasetId={entry.modelId}

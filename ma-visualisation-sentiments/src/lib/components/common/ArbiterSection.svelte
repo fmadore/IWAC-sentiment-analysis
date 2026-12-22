@@ -153,11 +153,11 @@
 		<div class="space-y-2">
 			<div>
 				<span class="field-label">{$t.arbiter.arbiterJustification}</span>
-				<p class="field-text mt-1">{decodeVerdictText(verdict.justification)}</p>
+				<p class="field-text mt-1" lang="fr">{decodeVerdictText(verdict.justification)}</p>
 			</div>
 			<div>
 				<span class="field-label">{$t.arbiter.verdictExplanation}</span>
-				<p class="field-text mt-1">{decodeVerdictText(verdict.verdict_explanation)}</p>
+				<p class="field-text mt-1" lang="fr">{decodeVerdictText(verdict.verdict_explanation)}</p>
 			</div>
 		</div>
 	</div>
@@ -225,7 +225,7 @@
 								{getPreferredModelLabel(arbiterData.overall_winner)}
 							</strong>
 						</p>
-						<p class="verdict-body">
+						<p class="verdict-body" lang="fr">
 							{decodeVerdictText(arbiterData.overall_explanation)}
 						</p>
 					</div>
