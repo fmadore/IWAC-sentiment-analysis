@@ -36,11 +36,19 @@
 	import { tooltipHeader, tooltipPanel, tooltipRow } from '#lib/utils/chartFormatters.js';
 	import {
 		chartColors,
+		CHART_FONT_FLOOR,
 		getTooltipConfig,
-		getAxisLineStyle,
 		getAxisLabelStyle,
-		getSplitLineStyle
+		getHorizontalTicks
 	} from '#lib/utils/chartTheme.js';
+	import {
+		intervalChartHeight,
+		intervalDotSize,
+		intervalGrid,
+		intervalRowAxis,
+		intervalWhiskers,
+		twinValueAxes
+	} from '#lib/utils/intervalChart.js';
 
 	interface NewspaperDisagreementChartProps {
 		rows: ConsensusRow[];
@@ -82,7 +90,12 @@
 
 	let options = $derived.by(() => {
 		const currentT = $t;
-		const names = ranks.map((rank) => rank.newspaper);
+		const intervals = ranks.map((rank) => ({
+			label: rank.newspaper,
+			value: rank.mean,
+			low: rank.mean - rank.confidence,
+			high: rank.mean + rank.confidence
+		}));
 		const tooltipConfig = getTooltipConfig(isMobile);
 
 		return {
@@ -112,96 +125,34 @@
 					);
 				}
 			},
-			grid: {
-				top: isMobile ? 36 : 28,
-				bottom: isMobile ? 40 : 44,
-				left: '2%',
-				right: isMobile ? '8%' : '6%',
-				containLabel: true
-			},
-			// Twin axes top and bottom: the plot runs 30+ rows tall, so a single
-			// bottom axis scrolls out of view exactly when it is needed.
-			xAxis: [
+			grid: intervalGrid(isMobile),
+			xAxis: twinValueAxes(
 				{
-					type: 'value',
 					min: 0,
 					max: maxSpread,
-					name: isMobile ? undefined : currentT.agreement.disagreementAxis,
-					nameLocation: 'middle',
-					nameGap: 30,
-					nameTextStyle: {
-						color: chartColors.text.secondary,
-						fontSize: 11,
-						fontFamily: '"JetBrains Mono", ui-monospace, monospace'
-					},
-					axisLabel: getAxisLabelStyle(isMobile),
-					axisLine: getAxisLineStyle(),
-					splitLine: getSplitLineStyle()
+					...getHorizontalTicks(isMobile),
+					axisLabel: { ...getAxisLabelStyle(isMobile), formatter: (value: number) => $num(value) }
 				},
 				{
-					type: 'value',
-					position: 'top',
-					min: 0,
-					max: maxSpread,
-					axisLabel: getAxisLabelStyle(isMobile),
-					axisLine: getAxisLineStyle(),
-					splitLine: { show: false }
+					bottom: {
+						name: isMobile ? undefined : currentT.agreement.disagreementAxis,
+						nameLocation: 'middle',
+						nameGap: 30,
+						nameTextStyle: {
+							color: chartColors.text.secondary,
+							fontSize: CHART_FONT_FLOOR,
+							fontFamily: '"JetBrains Mono", ui-monospace, monospace'
+						}
+					}
 				}
-			],
-			yAxis: {
-				type: 'category',
-				data: names,
-				axisLabel: {
-					...getAxisLabelStyle(isMobile),
-					interval: 0,
-					fontSize: isMobile ? 8 : 10
-				},
-				axisLine: getAxisLineStyle(),
-				axisTick: { show: false }
-			},
+			),
+			yAxis: intervalRowAxis(intervals, isMobile),
 			series: [
-				{
-					// Whiskers first so the dots sit on top of them.
-					name: currentT.ranking.confidenceInterval,
-					type: 'custom',
-					renderItem: (
-						params: { dataIndex: number },
-						api: { coord: (point: [number, number]) => [number, number] }
-					) => {
-						const rank = ranks[params.dataIndex];
-						if (!rank || rank.confidence === 0) return { type: 'group', children: [] };
-
-						const y = api.coord([0, params.dataIndex])[1];
-						const left = api.coord([rank.mean - rank.confidence, params.dataIndex])[0];
-						const right = api.coord([rank.mean + rank.confidence, params.dataIndex])[0];
-						const cap = 4;
-						const stroke = { stroke: chartColors.text.faint, lineWidth: 1 };
-
-						return {
-							type: 'group',
-							children: [
-								{ type: 'line', shape: { x1: left, y1: y, x2: right, y2: y }, style: stroke },
-								{
-									type: 'line',
-									shape: { x1: left, y1: y - cap, x2: left, y2: y + cap },
-									style: stroke
-								},
-								{
-									type: 'line',
-									shape: { x1: right, y1: y - cap, x2: right, y2: y + cap },
-									style: stroke
-								}
-							]
-						};
-					},
-					data: ranks.map((rank) => [rank.mean, rank.newspaper]),
-					silent: true,
-					z: 1
-				},
+				intervalWhiskers(intervals, currentT.ranking.confidenceInterval),
 				{
 					name: currentT.agreement.spread,
 					type: 'scatter',
-					symbolSize: isMobile ? 8 : 10,
+					symbolSize: intervalDotSize(isMobile),
 					// One colour throughout: spread has no pole and no midpoint, so a
 					// diverging ramp would imply a direction the measure does not have.
 					itemStyle: { color: chartColors.chrome.accent },
@@ -212,7 +163,7 @@
 		} as EChartsOption;
 	});
 
-	let chartHeight = $derived(Math.max(280, ranks.length * (isMobile ? 20 : 24) + 72));
+	let chartHeight = $derived(intervalChartHeight(ranks.length, isMobile));
 </script>
 
 {#if !heading.inCard}

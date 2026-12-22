@@ -443,7 +443,7 @@ export const en = {
 			'Newspapers ranked by their average rating on the dimension you choose. The 95% confidence intervals describe within-sample uncertainty in those model ratings. They do not account for archival selection, missing articles or annotation error; this collection is not a random sample of all newspaper output.',
 		chartTitle: 'Newspapers ranked',
 		chartSubtitle: 'Mean with 95% CI · newspapers with at least {min} rated articles',
-		netPolarity: 'Net polarity',
+		meanPolarity: 'Mean polarity',
 		meanSubjectivity: 'Mean subjectivity',
 		meanCentrality: 'Mean centrality',
 		confidenceInterval: '95% CI',
@@ -454,6 +454,10 @@ export const en = {
 		positiveShare: 'Share positive',
 		negativeShare: 'Share negative',
 		netShare: 'Net share (positive − negative)',
+		// Toggle labels for the three share measures; the chart title spells them out.
+		positiveShort: '% positive',
+		negativeShort: '% negative',
+		netShort: 'Net %',
 		proportionSubtitle:
 			'Share with 95% CI (Wilson; net: normal approximation) · newspapers with at least {min} rated articles',
 		measureGroup: 'Measure',
@@ -665,7 +669,7 @@ export const en = {
 	trends: {
 		lowSampleBand: 'n < {min}',
 		lowSampleNote:
-			'In share mode, shaded years rest on fewer than {min} rated articles: one article moves their bands by more than three percentage points. The tooltip gives each year’s n.',
+			'In share mode, the shading marks years with fewer than {min} rated articles, where one article moves the bands by more than three percentage points. It runs to the year on each side, because the bands are drawn from one yearly point to the next. The tooltip gives each year’s n.',
 		subtitle: 'How the ratings change over the years, for the corpus and for each newspaper.'
 	},
 

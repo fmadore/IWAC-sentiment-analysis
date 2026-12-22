@@ -2,7 +2,7 @@
 	import ChartDataTable from '../common/ChartDataTable.svelte';
 	import Chart from './CitableChart.svelte';
 	import ChartHeading from './ChartHeading.svelte';
-	import { num, dec, pct } from '#lib/i18n/utils.js';
+	import { num, dec, pct, shareDigits } from '#lib/i18n/utils.js';
 	import { extremeState, retryCurrentExtremeAnalysis } from '#lib/stores/index.js';
 	import { viewOptionsState } from '#lib/stores/view-options.svelte.js';
 	import ResourceLoadError from '#lib/components/common/ResourceLoadError.svelte';
@@ -21,6 +21,7 @@
 		getTooltipConfig,
 		getAxisLineStyle,
 		getAxisLabelStyle,
+		getHorizontalTicks,
 		getSplitLineStyle,
 		chartColors
 	} from '#lib/utils/chartTheme.js';
@@ -61,6 +62,16 @@
 	});
 	const categoryLabel = (category: ExtremeCategory) => categoryLabels[category];
 
+	/** What each category gathers, spelled out for the same reason. */
+	let descriptions = $derived<Record<ExtremeCategory, string>>({
+		subjectivity_extreme_high: $t.extremeAnalysis.descriptions.subjectivityHigh,
+		subjectivity_extreme_low: $t.extremeAnalysis.descriptions.subjectivityLow,
+		polarity_very_negative: $t.extremeAnalysis.descriptions.polarityNegative,
+		polarity_very_positive: $t.extremeAnalysis.descriptions.polarityPositive,
+		centrality_very_central: $t.extremeAnalysis.descriptions.centralityHigh,
+		centrality_not_central: $t.extremeAnalysis.descriptions.centralityLow
+	});
+
 	// Derived data
 	let categoryData = $derived(extremeState.filtered?.analysis[selectedCategory] ?? null);
 	let oppositeCategory = $derived(OPPOSITE_CATEGORY[selectedCategory]);
@@ -96,7 +107,7 @@
 		$t.extremeAnalysis.categorySize
 			.replace('{category}', categoryLabel(selectedCategory))
 			.replace('{count}', $num(categorySize))
-			.replace('{share}', $pct(categoryShare, 0))
+			.replace('{share}', $pct(categoryShare, shareDigits(categoryShare)))
 			.replace('{total}', $num(corpusSize))
 	);
 	const heading = useChartCardHeading(() => ({ title: chartTitle, subtitle: chartSubtitle }));
@@ -161,7 +172,8 @@
 				nameLocation: 'middle',
 				nameGap: 28,
 				nameTextStyle: { color: chartColors.text.muted },
-				axisLabel: getAxisLabelStyle(isMobile),
+				...getHorizontalTicks(isMobile),
+				axisLabel: { ...getAxisLabelStyle(isMobile), formatter: (value: number) => $num(value) },
 				axisLine: getAxisLineStyle(),
 				splitLine: getSplitLineStyle()
 			},
@@ -235,21 +247,7 @@
 		</div>
 	</div>
 {:else if extremeState.filtered && options}
-	<!-- Category Description -->
-	{#if selectedCategory}
-		{@const descriptionKey = selectedCategory
-			.replace('_extreme', '')
-			.replace('polarity_very_', 'polarity')
-			.replace('centrality_', 'centrality') as keyof typeof $t.extremeAnalysis.descriptions}
-		{@const description = $t.extremeAnalysis.descriptions[descriptionKey]}
-		{#if description && description.trim()}
-			<div class="extreme-description-card">
-				<p class="description-text">
-					{description}
-				</p>
-			</div>
-		{/if}
-	{/if}
+	<p class="category-description">{descriptions[selectedCategory]}</p>
 
 	<!-- Chart Container -->
 	<div
@@ -273,25 +271,18 @@
 		{$t.extremeAnalysis.shareNote}
 	</p>
 
-	<!-- Statistics Card -->
-	{#if categoryData}
-		<div class="extreme-stats-card">
-			<div class="statistics-row">
-				<div class="stat-item">
-					<span class="stat-label">{$t.common.total} {$t.common.articles}:</span>
-					<span class="stat-value extreme-stat-value">{$num(categorySize)}</span>
-				</div>
-				<div class="stat-item">
-					<span class="stat-label">{$t.extremeAnalysis.shareOfCorpus}:</span>
-					<span class="stat-value extreme-stat-value">{$pct(categoryShare, 0)}</span>
-				</div>
-				<div class="stat-item">
-					<span class="stat-label">{chartTitle}:</span>
-					<span class="stat-value extreme-stat-value">{rows.length}</span>
-				</div>
-			</div>
+	<!-- The category's size, in neutral text: the figures say nothing about
+	     its pole, so they do not take a sentiment colour. -->
+	<dl class="category-size">
+		<div>
+			<dt>{$t.extremeAnalysis.articleCount}</dt>
+			<dd>{$num(categorySize)}</dd>
 		</div>
-	{/if}
+		<div>
+			<dt>{$t.extremeAnalysis.shareOfCorpus}</dt>
+			<dd>{$pct(categoryShare, shareDigits(categoryShare))}</dd>
+		</div>
+	</dl>
 {:else}
 	<p class="chart-empty">{$t.messages.noData}</p>
 {/if}
@@ -347,86 +338,43 @@
 		border-top-color: var(--sentiment-extreme);
 	}
 
-	/* Description Card */
-	.extreme-description-card {
-		background: color-mix(in oklab, var(--sentiment-extreme) 6%, transparent);
-		border: 1px solid color-mix(in oklab, var(--sentiment-extreme) 18%, transparent);
-		padding: var(--space-4);
-		margin-bottom: var(--space-4);
-	}
-
-	/* Statistics Card */
-	.extreme-stats-card {
-		background: var(--surface-subtle);
-		border: 1px solid var(--border-subtle);
-		padding: var(--space-4);
-		margin-top: var(--space-4);
-	}
-
-	/* Statistics Row */
-	.statistics-row {
-		display: flex;
-		flex-direction: column;
-		flex-wrap: wrap;
-		gap: var(--space-3);
-		align-items: center;
-		justify-content: center;
-	}
-
-	.stat-item {
-		display: flex;
-		gap: var(--space-2);
-		align-items: center;
-		text-align: center;
-	}
-
-	.stat-label {
-		color: var(--text-muted);
+	.category-description {
+		margin: 0 0 var(--space-3);
 		font-size: var(--font-size-sm);
-		font-weight: var(--font-weight-medium);
+		line-height: var(--line-height-relaxed);
+		color: var(--text-secondary);
 	}
 
-	.stat-value {
+	.category-size {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: var(--space-2) var(--space-6);
+		margin: var(--space-4) 0 0;
+		font-size: var(--font-size-sm);
+	}
+
+	.category-size div {
+		display: flex;
+		align-items: baseline;
+		gap: var(--space-2);
+	}
+
+	.category-size dt {
+		color: var(--text-muted);
+	}
+
+	.category-size dd {
+		margin: 0;
+		font-weight: var(--font-weight-semibold);
+		font-variant-numeric: tabular-nums;
 		color: var(--text-primary);
-		font-weight: var(--font-weight-bold);
-		font-size: var(--font-size-base);
-	}
-
-	.extreme-stat-value {
-		color: var(--sentiment-extreme-accent);
-	}
-
-	/* Mobile Responsiveness */
-	@media (min-width: 640px) {
-		.statistics-row {
-			flex-direction: row;
-			gap: var(--space-6);
-		}
-
-		.stat-item {
-			text-align: left;
-		}
-	}
-
-	@media (min-width: 1024px) {
-		.statistics-row {
-			gap: var(--space-8);
-		}
-
-		.stat-label {
-			font-size: var(--font-size-base);
-		}
-
-		.stat-value {
-			font-size: var(--font-size-lg);
-		}
 	}
 
 	/* Reduced motion */
 	@media (prefers-reduced-motion: reduce) {
-		.extreme-chart-container,
-		.extreme-description-card,
-		.extreme-stats-card {
+		.loading-container,
+		.extreme-chart-container {
 			animation: none;
 			transition: none;
 		}
@@ -434,12 +382,5 @@
 
 	.loading-note {
 		color: var(--text-secondary);
-	}
-
-	.description-text {
-		font-size: var(--font-size-sm);
-		line-height: var(--line-height-relaxed);
-		color: var(--text-secondary);
-		margin: 0;
 	}
 </style>

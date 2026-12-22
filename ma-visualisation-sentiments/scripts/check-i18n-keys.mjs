@@ -45,10 +45,6 @@ const DYNAMIC_KEYS = new Map([
 	['arbiterV2.centrality', 'ArbiterV2View, ArbiterV2VerdictPanel, …: $t.arbiterV2[dimension]'],
 	['correlation.strength', 'viz/CorrelationChart.svelte: $t.correlation.strength[rhoStrength]'],
 	['seasonality.months', 'viz/HijriSeasonalityChart.svelte: $t.seasonality.months[key]'],
-	[
-		'extremeAnalysis.descriptions',
-		'viz/KeywordFrequencyChart.svelte: $t.extremeAnalysis.descriptions[descriptionKey]'
-	],
 	['meta.views', 'SEOHead.svelte: const m = $t.meta; views[view] ?? m.views.default']
 ]);
 

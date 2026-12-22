@@ -155,7 +155,7 @@
 				type: 'value',
 				axisLabel: {
 					...getAxisLabelStyle(isMobile),
-					formatter: (value: number) => `${value}%`
+					formatter: (value: number) => $pct(value / 100, 0)
 				},
 				axisLine: getAxisLineStyle(),
 				splitLine: getSplitLineStyle()

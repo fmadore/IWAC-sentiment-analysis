@@ -40,6 +40,8 @@
 		getLegendConfig,
 		getAxisLineStyle,
 		getAxisLabelStyle,
+		getHorizontalTicks,
+		CHART_FONT_FLOOR,
 		getSplitLineStyle
 	} from '#lib/utils/chartTheme.js';
 
@@ -133,7 +135,8 @@
 			grid: {
 				top: isMobile ? '14%' : '10%',
 				bottom: isMobile ? '14%' : '12%',
-				left: isMobile ? '6%' : '4%',
+				// containLabel makes room for the ticks, not for the axis name beyond them.
+				left: isMobile ? 30 : '4%',
 				right: isMobile ? '8%' : '5%',
 				containLabel: true
 			},
@@ -144,15 +147,19 @@
 				// stretch that third across the whole width and hide it.
 				min: Math.min(...scale.ordinals),
 				max: Math.max(...scale.ordinals),
+				...getHorizontalTicks(isMobile),
 				name: currentT.agreement.scatterX,
 				nameLocation: 'middle',
 				nameGap: 30,
 				nameTextStyle: {
 					color: chartColors.text.secondary,
-					fontSize: isMobile ? 9 : 11,
+					fontSize: CHART_FONT_FLOOR,
 					fontFamily: '"JetBrains Mono", ui-monospace, monospace'
 				},
-				axisLabel: getAxisLabelStyle(isMobile),
+				axisLabel: {
+					...getAxisLabelStyle(isMobile),
+					formatter: (value: number) => $num(value)
+				},
 				axisLine: getAxisLineStyle(),
 				splitLine: getSplitLineStyle()
 			},
@@ -164,10 +171,13 @@
 				nameGap: 40,
 				nameTextStyle: {
 					color: chartColors.text.secondary,
-					fontSize: isMobile ? 9 : 11,
+					fontSize: CHART_FONT_FLOOR,
 					fontFamily: '"JetBrains Mono", ui-monospace, monospace'
 				},
-				axisLabel: getAxisLabelStyle(isMobile),
+				axisLabel: {
+					...getAxisLabelStyle(isMobile),
+					formatter: (value: number) => $num(value)
+				},
 				axisLine: getAxisLineStyle(),
 				splitLine: getSplitLineStyle()
 			},

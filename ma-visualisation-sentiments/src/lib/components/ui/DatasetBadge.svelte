@@ -87,6 +87,9 @@
 			box-shadow var(--timing-fast) var(--easing-default);
 		position: relative;
 		overflow: hidden;
+		/* It clips its own overflow, so a crowded toolbar would squeeze it to
+		   "GPT". The model's name is what every figure depends on: never cut. */
+		flex-shrink: 0;
 	}
 
 	.dataset-badge[data-size='sm'] {

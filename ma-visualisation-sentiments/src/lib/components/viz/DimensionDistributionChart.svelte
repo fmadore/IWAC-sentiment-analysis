@@ -86,6 +86,7 @@
 		getAxisLineStyle,
 		getAxisLabelStyle,
 		getCountYAxis,
+		getHorizontalTicks,
 		getShareYAxis,
 		getPieSeriesStyle,
 		getEmphasisConfig,
@@ -197,7 +198,7 @@
 		if (viewOptionsState[groupingKey] === 'global' && viewOptionsState[chartKey] === 'bar') {
 			return {
 				backgroundColor: 'transparent',
-				grid: { left: isMobile ? 112 : 150, right: 55, top: 20, bottom: 40 },
+				grid: { left: isMobile ? 118 : 150, right: 55, top: 20, bottom: 40 },
 				tooltip: {
 					...getTooltipConfig(isMobile),
 					trigger: 'item',
@@ -222,7 +223,7 @@
 						);
 					}
 				},
-				xAxis: getCountYAxis(isMobile),
+				xAxis: { ...getCountYAxis(isMobile, currentLang), ...getHorizontalTicks(isMobile) },
 				yAxis: {
 					type: 'category',
 					data: translatedLabels,
@@ -353,7 +354,7 @@
 					bottom: 24,
 					containLabel: true
 				},
-				xAxis: getShareYAxis(isMobile),
+				xAxis: { ...getShareYAxis(isMobile, currentLang), ...getHorizontalTicks(isMobile) },
 				yAxis: {
 					type: 'category',
 					data: profileLabels,

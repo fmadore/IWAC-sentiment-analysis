@@ -5,6 +5,8 @@
   re-implementations. Colors are themeable via CSS custom properties:
   - `--spinner-track`  ring color (default: var(--surface-active))
   - `--spinner-accent` spinning arc color (default: var(--color-primary-500))
+  Set either on the component or on any ancestor; the defaults are in
+  styles/tokens.css.
 
   Self-announcing: the ring is wrapped in a `role="status"` region with a
   visually hidden label (default: the catalogue's "Loading…"), so every
@@ -53,13 +55,6 @@
 
 	.spinner {
 		display: block;
-		/* Component API — a parent may override either on any ancestor.
-		   Declared here with its default rather than repeated as a var()
-		   fallback at each use: a fallback is also how a genuinely missing
-		   token stays silent, so this codebase does not use them. */
-		--spinner-track: var(--surface-active);
-		--spinner-accent: var(--color-primary-500);
-
 		--spinner-ring-width: 2px;
 
 		border-radius: var(--radius-circle);

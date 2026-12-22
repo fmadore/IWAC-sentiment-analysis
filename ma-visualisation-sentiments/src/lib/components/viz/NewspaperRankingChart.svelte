@@ -49,10 +49,17 @@
 		centralityColors,
 		chartColors,
 		getTooltipConfig,
-		getAxisLineStyle,
 		getAxisLabelStyle,
-		getSplitLineStyle
+		getHorizontalTicks
 	} from '#lib/utils/chartTheme.js';
+	import {
+		intervalChartHeight,
+		intervalDotSize,
+		intervalGrid,
+		intervalRowAxis,
+		intervalWhiskers,
+		twinValueAxes
+	} from '#lib/utils/intervalChart.js';
 	import SmileIcon from '@lucide/svelte/icons/smile';
 	import PenLineIcon from '@lucide/svelte/icons/pen-line';
 	import CrosshairIcon from '@lucide/svelte/icons/crosshair';
@@ -77,9 +84,9 @@
 		{ value: 'centrality', label: $t.filters.centrality, icon: CrosshairIcon }
 	]);
 	let shareOptions = $derived([
-		{ value: 'positive', label: $t.ranking.positiveShare, icon: PlusIcon },
-		{ value: 'negative', label: $t.ranking.negativeShare, icon: MinusIcon },
-		{ value: 'net', label: $t.ranking.netShare, icon: ScaleIcon }
+		{ value: 'positive', label: $t.ranking.positiveShort, icon: PlusIcon },
+		{ value: 'negative', label: $t.ranking.negativeShort, icon: MinusIcon },
+		{ value: 'net', label: $t.ranking.netShort, icon: ScaleIcon }
 	]);
 	let isShare = $derived(isProportionMeasure(viewOptionsState.rankingMeasure));
 	let valueFormat = $derived(
@@ -133,7 +140,7 @@
 
 	const measureLabel = $derived(
 		{
-			polarity: $t.ranking.netPolarity,
+			polarity: $t.ranking.meanPolarity,
 			subjectivity: $t.ranking.meanSubjectivity,
 			centrality: $t.ranking.meanCentrality,
 			positive: $t.ranking.positiveShare,
@@ -153,11 +160,20 @@
 	let options = $derived.by(() => {
 		const currentT = $t;
 		const scale = MEASURE_SCALES[viewOptionsState.rankingMeasure];
-		const names = ranks.map((r) => r.newspaper);
-		const axisLabel = {
-			...getAxisLabelStyle(isMobile),
-			formatter: (value: number) => (isShare ? $pct(value, 0) : String(value))
-		};
+		const rows = ranks.map((rank) => ({
+			label: rank.newspaper,
+			value: rank.mean,
+			low: rank.low,
+			high: rank.high
+		}));
+		const tick = (value: number) => (isShare ? $pct(value, 0) : $num(value));
+		// A one-sided share has no point that is "neither favourable nor
+		// unfavourable", so it marks none.
+		const neutral =
+			viewOptionsState.rankingMeasure === 'positive' ||
+			viewOptionsState.rankingMeasure === 'negative'
+				? null
+				: scale.neutral;
 
 		const tooltipConfig = getTooltipConfig(isMobile);
 
@@ -183,116 +199,45 @@
 					);
 				}
 			},
-			grid: {
-				top: isMobile ? 36 : 28,
-				bottom: isMobile ? 40 : 44,
-				left: '2%',
-				right: isMobile ? '8%' : '6%',
-				containLabel: true
-			},
-			// Two identical value axes, top and bottom. The plot runs 30+ rows tall,
-			// so a single bottom axis scrolls out of view exactly when the reader is
-			// looking at the titles they care about.
-			xAxis: [
+			grid: intervalGrid(isMobile),
+			xAxis: twinValueAxes(
 				{
-					type: 'value',
 					min: scale.min,
 					max: scale.max,
-					axisLabel,
-					axisLine: getAxisLineStyle(),
-					splitLine: getSplitLineStyle()
+					...getHorizontalTicks(isMobile),
+					axisLabel: { ...getAxisLabelStyle(isMobile), formatter: tick }
 				},
 				{
-					type: 'value',
-					position: 'top',
-					min: scale.min,
-					max: scale.max,
-					axisLabel,
-					axisLine: getAxisLineStyle(),
-					splitLine: { show: false }
-				}
-			],
-			yAxis: {
-				type: 'category',
-				data: names,
-				axisLabel: {
-					...getAxisLabelStyle(isMobile),
-					interval: 0,
-					fontSize: isMobile ? 8 : 10
-				},
-				axisLine: getAxisLineStyle(),
-				axisTick: { show: false }
-			},
-			series: [
-				{
-					// Whiskers first so the dots sit on top of them.
-					name: currentT.ranking.confidenceInterval,
-					type: 'custom',
-					renderItem: (
-						params: { dataIndex: number },
-						api: {
-							value: (i: number) => number;
-							coord: (p: [number, number]) => [number, number];
-							size: (p: [number, number]) => [number, number];
+					// The word sits over the neutral tick itself: as a label on the
+					// reference line it was printed on top of that number.
+					top: {
+						axisLabel: {
+							...getAxisLabelStyle(isMobile),
+							formatter: (value: number) =>
+								value === neutral ? `${currentT.ranking.neutralLine}\n${tick(value)}` : tick(value)
 						}
-					) => {
-						const rank = ranks[params.dataIndex];
-						if (!rank || rank.high - rank.low === 0) return { type: 'group', children: [] };
-
-						const y = api.coord([0, params.dataIndex])[1];
-						const left = api.coord([rank.low, params.dataIndex])[0];
-						const right = api.coord([rank.high, params.dataIndex])[0];
-						const cap = 4;
-
-						const stroke = { stroke: chartColors.text.faint, lineWidth: 1 };
-						return {
-							type: 'group',
-							children: [
-								{ type: 'line', shape: { x1: left, y1: y, x2: right, y2: y }, style: stroke },
-								{
-									type: 'line',
-									shape: { x1: left, y1: y - cap, x2: left, y2: y + cap },
-									style: stroke
-								},
-								{
-									type: 'line',
-									shape: { x1: right, y1: y - cap, x2: right, y2: y + cap },
-									style: stroke
-								}
-							]
-						};
-					},
-					data: ranks.map((r) => [r.mean, r.newspaper]),
-					silent: true,
-					z: 1
-				},
+					}
+				}
+			),
+			yAxis: intervalRowAxis(rows, isMobile),
+			series: [
+				intervalWhiskers(rows, currentT.ranking.confidenceInterval),
 				{
 					name: measureLabel,
 					type: 'scatter',
-					symbolSize: isMobile ? 8 : 10,
+					symbolSize: intervalDotSize(isMobile),
 					data: ranks.map((r) => ({
 						value: [r.mean, r.newspaper],
 						itemStyle: { color: pointColor(r.mean) }
 					})),
-					// Reference line at the scale's midpoint — the reader needs to know
-					// where "neither favourable nor unfavourable" actually is. A one-sided
-					// share has no such point, so it draws none.
+					// Reference line at the scale's midpoint: the reader needs to know
+					// where "neither favourable nor unfavourable" actually is.
 					markLine: {
 						silent: true,
 						symbol: 'none',
-						lineStyle: { color: chartColors.text.faint, type: 'dashed', width: 1 },
-						label: {
-							show: !isMobile,
-							formatter: currentT.ranking.neutralLine,
-							color: chartColors.text.muted,
-							fontFamily: '"JetBrains Mono", ui-monospace, monospace',
-							fontSize: 10
-						},
-						data:
-							viewOptionsState.rankingMeasure === 'positive' ||
-							viewOptionsState.rankingMeasure === 'negative'
-								? []
-								: [{ xAxis: scale.neutral }]
+						lineStyle: { color: chartColors.text.subtle, type: 'dashed', width: 1 },
+						label: { show: false },
+						data: neutral === null ? [] : [{ xAxis: neutral }]
 					},
 					z: 2
 				}
@@ -300,8 +245,7 @@
 		} as EChartsOption;
 	});
 
-	// Height scales with the number of titles so rows never crush together.
-	let chartHeight = $derived(Math.max(280, ranks.length * (isMobile ? 20 : 24) + 72));
+	let chartHeight = $derived(intervalChartHeight(ranks.length, isMobile));
 </script>
 
 {#if !heading.inCard}
@@ -311,18 +255,20 @@
      still offer the toggle back to one that has some. -->
 <div class="chart-toolbar">
 	<DatasetBadge size="sm" />
-	<ChartTypeToggle
-		options={measureOptions}
-		value={viewOptionsState.rankingMeasure}
-		onChange={(value) => (viewOptionsState.rankingMeasure = value as RankingMeasure)}
-		ariaLabel={$t.ranking.chartTitle}
-	/>
-	<ChartTypeToggle
-		options={shareOptions}
-		value={viewOptionsState.rankingMeasure}
-		onChange={(value) => (viewOptionsState.rankingMeasure = value as RankingMeasure)}
-		ariaLabel={`${$t.ranking.chartTitle} — ${$t.ranking.measureGroup}`}
-	/>
+	<div class="measures">
+		<ChartTypeToggle
+			options={measureOptions}
+			value={viewOptionsState.rankingMeasure}
+			onChange={(value) => (viewOptionsState.rankingMeasure = value as RankingMeasure)}
+			ariaLabel={$t.ranking.chartTitle}
+		/>
+		<ChartTypeToggle
+			options={shareOptions}
+			value={viewOptionsState.rankingMeasure}
+			onChange={(value) => (viewOptionsState.rankingMeasure = value as RankingMeasure)}
+			ariaLabel={`${$t.ranking.chartTitle} — ${$t.ranking.measureGroup}`}
+		/>
+	</div>
 </div>
 {#if ranks.length > 0}
 	<div
@@ -362,3 +308,13 @@
 {:else}
 	<p class="chart-empty">{$t.ranking.noneAboveThreshold.replace('{min}', String(minArticles))}</p>
 {/if}
+
+<style>
+	/* The two measure families stay together when the toolbar wraps. */
+	.measures {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: var(--space-2);
+	}
+</style>

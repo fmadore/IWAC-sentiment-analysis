@@ -234,6 +234,14 @@ export function formatDecimal(value: number, digits: number, lang?: Language): s
 }
 
 /**
+ * Digits for a share printed in running text: one decimal under 10%, none
+ * above. 45 articles of 12,348 are 0.4% of the corpus, not "0%".
+ */
+export function shareDigits(fraction: number): 0 | 1 {
+	return fraction > 0 && fraction < 0.1 ? 1 : 0;
+}
+
+/**
  * A percentage, from a fraction between 0 and 1: `58.1%` in English,
  * `58,1 %` in French.
  *

@@ -8,7 +8,9 @@ import {
 	getSentimentLabels,
 	pluralise,
 	translateSentimentValue,
-	translateSubjectivityScore
+	translateSubjectivityScore,
+	formatPercent,
+	shareDigits
 } from './utils';
 
 describe('the "not annotated" bucket', () => {
@@ -120,5 +122,15 @@ describe('pluralise', () => {
 		const noun = (count: number, lang: 'en' | 'fr') => pluralise(count, 'one', 'many', lang);
 		expect([0, 1, 2].map((n) => noun(n, 'en'))).toEqual(['many', 'one', 'many']);
 		expect([0, 1, 2].map((n) => noun(n, 'fr'))).toEqual(['one', 'one', 'many']);
+	});
+});
+
+describe('shareDigits', () => {
+	it('keeps one decimal under 10% so a small share is not printed as zero', () => {
+		const text = (fraction: number) => formatPercent(fraction, shareDigits(fraction), 'en');
+		expect(text(45 / 12348)).toBe('0.4%');
+		expect(text(0.0949)).toBe('9.5%');
+		expect(text(0.734)).toBe('73%');
+		expect(text(0)).toBe('0%');
 	});
 });

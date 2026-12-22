@@ -41,6 +41,7 @@
 		getLegendConfig,
 		getAxisLineStyle,
 		getAxisLabelStyle,
+		CHART_FONT_FLOOR,
 		getSplitLineStyle,
 		getEmphasisConfig
 	} from '#lib/utils/chartTheme.js';
@@ -145,7 +146,7 @@
 			grid: {
 				top: isMobile ? '18%' : '12%',
 				bottom: isMobile ? '8%' : '6%',
-				left: isMobile ? '6%' : '4%',
+				left: isMobile ? 30 : '4%',
 				right: isMobile ? '6%' : '4%',
 				containLabel: true
 			},
@@ -163,12 +164,12 @@
 				nameGap: 46,
 				nameTextStyle: {
 					color: chartColors.text.secondary,
-					fontSize: isMobile ? 9 : 11,
+					fontSize: CHART_FONT_FLOOR,
 					fontFamily: '"JetBrains Mono", ui-monospace, monospace'
 				},
 				axisLabel: {
 					...getAxisLabelStyle(isMobile),
-					formatter: (value: number) => `${Math.abs(value)}%`
+					formatter: (value: number) => $pct(Math.abs(value) / 100, 0)
 				},
 				axisLine: getAxisLineStyle(),
 				splitLine: getSplitLineStyle()

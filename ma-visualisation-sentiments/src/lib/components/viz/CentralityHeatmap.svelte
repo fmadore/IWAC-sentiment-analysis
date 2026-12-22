@@ -81,7 +81,8 @@
 					}
 
 					const centralityLabel =
-						centralityLabels[Math.round(value) - HEATMAP_CENTRALITY_MIN] || 'N/A';
+						centralityLabels[Math.round(value) - HEATMAP_CENTRALITY_MIN] ||
+						currentTranslations.messages.noData;
 
 					return tooltipPanel(
 						160,
