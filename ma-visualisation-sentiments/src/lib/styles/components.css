@@ -679,3 +679,50 @@
 		print-color-adjust: exact;
 	}
 }
+
+/* Small results table of the panel-judge views: figures right-aligned under
+   their headings, a caption line under a figure in `.detail`. */
+.judge-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: var(--font-size-sm);
+	font-variant-numeric: tabular-nums;
+	color: var(--text-primary);
+}
+
+.judge-table th,
+.judge-table td {
+	padding: var(--space-2) var(--space-1-5);
+	border-bottom: 1px solid var(--border-subtle);
+	text-align: right;
+	vertical-align: top;
+	font-weight: 400;
+}
+
+.judge-table th:first-child,
+.judge-table td.text {
+	text-align: left;
+}
+
+.judge-table thead th {
+	vertical-align: bottom;
+	font-family: var(--font-mono);
+	font-size: var(--font-size-eyebrow);
+	letter-spacing: var(--tracking-wide);
+	color: var(--text-muted);
+	background: var(--surface-card-elevated);
+}
+
+.judge-table .detail {
+	display: block;
+	font-weight: 400;
+	font-size: var(--font-size-xs);
+	color: var(--text-muted);
+}
+
+@media (min-width: 640px) {
+	.judge-table th,
+	.judge-table td {
+		padding-inline: var(--space-3);
+	}
+}

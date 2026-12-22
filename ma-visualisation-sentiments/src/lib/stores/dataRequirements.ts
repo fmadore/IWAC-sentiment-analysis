@@ -31,7 +31,9 @@ export type DataRequirement =
 	/** A generation-1 pair's arbiter file. */
 	| { kind: 'arbiter'; pair: ModelPair }
 	/** The generation-2 panel arbiter file. */
-	| { kind: 'arbiterPanel' };
+	| { kind: 'arbiterPanel' }
+	/** A second panel judge's file, absent until one has been published. */
+	| { kind: 'secondJudges' };
 
 /** Views that set every model of the generation side by side. */
 const PANEL_VIEWS: ReadonlySet<ViewId> = new Set(['agreement', 'trends', 'ranking', 'subjects']);
@@ -68,7 +70,11 @@ export function dataRequirements(context: DataContext): DataRequirement[] {
 	// The v1 arbiter view runs in comparison mode and is covered above; the
 	// panel arbiter judges all five analyses, so it needs the whole panel.
 	if (context.view === 'arbiter' && context.generation === 'v2') {
-		needs.push({ kind: 'arbiterPanel' }, { kind: 'panel', generation: 'v2' });
+		needs.push(
+			{ kind: 'arbiterPanel' },
+			{ kind: 'secondJudges' },
+			{ kind: 'panel', generation: 'v2' }
+		);
 	}
 
 	return needs;

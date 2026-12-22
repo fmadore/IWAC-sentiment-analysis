@@ -34,9 +34,11 @@
 	interface ArbiterV2CSVExportButtonProps {
 		rows: ArbiterV2Row[];
 		legend: ArbiterV2LegendEntry[];
+		/** Filename suffix for a judge other than the published arbiter. */
+		name?: string;
 	}
 
-	let { rows, legend }: ArbiterV2CSVExportButtonProps = $props();
+	let { rows, legend, name }: ArbiterV2CSVExportButtonProps = $props();
 
 	function preferenceName(preference: ArbiterV2Preference): string {
 		if (preference === 'multiple') return $t.arbiterV2.multiple;
@@ -139,7 +141,7 @@
 
 <CsvDownloadButton
 	count={rows.length}
-	filenamePrefix="iwac-panel-arbiter"
+	filenamePrefix={name ? `iwac-panel-arbiter-${name}` : 'iwac-panel-arbiter'}
 	variant="arbiter"
 	{createExport}
 />

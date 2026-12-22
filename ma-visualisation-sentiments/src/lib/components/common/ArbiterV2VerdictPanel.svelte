@@ -25,6 +25,10 @@
   Shared by the arbiter view's modal and by the comparison detail for a
   generation-2 pair, which is why it takes a joined row and a note rather
   than reading the pair from the store.
+
+  `judge` says whose verdict the row holds: its letters, its recused models and
+  its name all come from there, because a second judge reads another panel
+  under another permutation.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -32,17 +36,16 @@
 	import { t } from '#lib/i18n/index.js';
 	import {
 		datasetState,
-		arbiterV2Evaluations,
-		arbiterV2Legend,
+		publishedJudge,
 		loadJustifications,
 		justificationsOf,
-		justificationStatusOf
+		justificationStatusOf,
+		type PanelJudge
 	} from '#lib/stores/index.js';
 	import JustificationLoadError from './JustificationLoadError.svelte';
 	import SentimentBadge from '#lib/components/common/SentimentBadge.svelte';
 	import PanelRatingChip from './PanelRatingChip.svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { ARBITER_RECUSED_IDS } from '#lib/domain/sentimentContract.js';
 	import {
 		ARBITER_V2_DIMENSIONS,
 		analysisValue,
@@ -62,17 +65,19 @@
 		row: ArbiterV2Row;
 		/** A sentence placed under the header, for a host that needs to qualify the verdict. */
 		note?: string;
+		/** The judge this row comes from; the published arbiter by default. */
+		judge?: PanelJudge;
 	}
 
-	let { row, note }: ArbiterV2VerdictPanelProps = $props();
+	let { row, note, judge = publishedJudge }: ArbiterV2VerdictPanelProps = $props();
 
-	const data = $derived(arbiterV2Evaluations.current);
-	const legend = $derived(arbiterV2Legend.current);
+	const data = $derived(judge.data);
+	const legend = $derived(judge.legend);
 	const arbiter = $derived(row.evaluation.arbiter);
 
 	/** Panel members the judge never read, compared with its verdict afterwards. */
 	const recused = $derived(
-		ARBITER_RECUSED_IDS.map((modelId) => ({
+		judge.recusedIds.map((modelId) => ({
 			modelId,
 			name: datasetState.getById(modelId)?.name ?? modelId
 		}))
@@ -161,7 +166,7 @@
 			<div>
 				<h4 class="panel-title">
 					{$t.arbiter.title}
-					<span class="badge badge-model">{$t.arbiterV2.modelName}</span>
+					<span class="badge badge-model">{judge.name ?? $t.arbiterV2.modelName}</span>
 				</h4>
 				{#if note}
 					<p class="panel-note">{note}</p>
@@ -311,15 +316,16 @@
 				{#if viewOptionsState.reasoning}
 					<ul class="model-reasons">
 						{#each [...legend, ...recused] as entry (entry.modelId)}
+							{@const letter = legend.find((item) => item.modelId === entry.modelId)?.label}
 							{@const prose = justificationsOf(row.analyses[entry.modelId])[dimension]}
 							{@const reasonStatus = justificationStatusOf(entry.modelId, row.articleId)}
 							<li class="model-reason" style="--model-color: {modelColor(entry.modelId)}">
 								<span class="model-reason-head">
-									<span class="chip-letter" aria-hidden={'label' in entry ? undefined : 'true'}>
-										{'label' in entry ? entry.label.toUpperCase() : '–'}
+									<span class="chip-letter" aria-hidden={letter ? undefined : 'true'}>
+										{letter?.toUpperCase() ?? '–'}
 									</span>
 									<span class="chip-model">{entry.name}</span>
-									{#if !('label' in entry)}
+									{#if !letter}
 										<span class="chip-recused">{$t.arbiterV2.recused}</span>
 									{/if}
 								</span>

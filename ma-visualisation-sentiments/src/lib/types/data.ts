@@ -407,8 +407,8 @@ export interface ArbiterV2EvaluationData {
 		/** Label → model id. The only place a verdict can be de-anonymised. */
 		blind_permutation: Record<ArbiterBlindLabel, DatasetId>;
 		selection: {
-			/** The contract's spread rule, quoted verbatim. */
-			rule: string;
+			/** The contract's spread rule, quoted verbatim. Published run only. */
+			rule?: string;
 			/**
 			 * Which of the contract's arbiter rules this run selected on:
 			 * `spread`, `valence` or `spread-or-valence`. Absent from files written
@@ -417,12 +417,28 @@ export interface ArbiterV2EvaluationData {
 			arbiter_rule?: ArbiterV2SelectionRule;
 			contract_arbiter_rule?: string;
 			dimensions?: string[];
-			threshold: number;
+			threshold?: number;
 			contract_threshold?: number;
 			limit: number | null;
-			eligible_articles: number;
+			/** Published run only; a second judge records `frame_articles`. */
+			eligible_articles?: number;
 			selected_articles: number;
 			valence_flips_selected?: number;
+			// What only a second judge records. Its frame is the whole
+			// generation's reversals, not its own panel's.
+			/** `full`, or `recused`: only the reversals the published judge could not see. */
+			frame?: 'full' | 'recused';
+			/** Reversals over every model of the generation. */
+			frame_articles?: number;
+			/** …of which the published judge's own panel also shows. */
+			frame_in_published_arbiter?: number;
+			/** …and those that exist only because of the model it recused. */
+			recused_only_articles?: number;
+			recused_only_sole_negative?: number;
+			recused_only_sole_positive?: number;
+			framed_articles?: number;
+			/** Selected articles where this judge's own panel shows no reversal. */
+			panel_flip_hidden?: number;
 		};
 		/**
 		 * What the run actually cost, accumulated over its paid calls. Empty on a
@@ -471,6 +487,8 @@ export interface ArbiterV2Evaluation {
 	 * where the only reader across the line was its recused member.
 	 */
 	panel_valence_flip?: boolean;
+	/** Second judge only: the spread over the whole generation. */
+	frame_spread?: ArbiterV2Spread;
 }
 
 /** Which panel judge a file belongs to: the published run, or a second judge from another developer. */

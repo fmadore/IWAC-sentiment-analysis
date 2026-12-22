@@ -39,13 +39,14 @@ What differs, and why:
   gives a judge-agreement figure and a difference-in-differences estimate of
   each judge's affinity for its own developer's model
   (`iwac_preprocess.judge_comparison`).
-* **Provider.** Gemini 4 Argon runs through Google's Interactions API with
+* **Provider.** Gemini Carbon runs through Google's Interactions API with
   structured output and `store=False`: the article text comes from the private
   mirror and must not be retained server-side. Other registered judges (GPT-6
   Astra, GPT-6.1 Sol) are priced by `--dry-run` but have no paid-call adapter
   yet, and a paid run for them is refused before anything is loaded.
-* **Prices change.** Gemini 4 Argon's introductory rates double on
-  1 December 2026; `--dry-run` prints the rate in force and the next change.
+* **Prices change.** From 12 January 2027 Google bills implicit cache writes at
+  1.25x the input rate, which the registry prices as if all input were written;
+  `--dry-run` prints the rate in force and the next change.
 
 `--dry-run` makes no API call and writes nothing.
 
@@ -152,8 +153,9 @@ CONTRACT = CONTRACT_V2
 FRAME_MODEL_IDS = list(CONTRACT.model_names)
 DEFAULT_FRAME = FRAME_FULL
 
-# Thinking and the answer share this budget on Gemini 4 Argon; Google advises at
-# least 32,768. A truncated response is a wasted paid call.
+# Thinking and the answer share this budget on Gemini Carbon. Google advises at
+# least 32,768, which is also the most a non-streaming call may ask for. A
+# truncated response is a wasted paid call: lower the thinking level instead.
 JUDGE_MAX_OUTPUT_TOKENS = 32768
 # Google's guidance for long reasoning calls is a client timeout of at least 15
 # minutes; the SDK retries 408/409/429/5xx before a failure reaches this script.
@@ -247,7 +249,7 @@ def evaluate_with_gemini(
 ) -> EvaluationResult:
     """Send one article to a Gemini judge and return its structured verdict.
 
-    No temperature and no top_p: Gemini 4 Argon ignores sampling parameters.
+    No temperature and no top_p: Gemini Carbon ignores sampling parameters.
     Depth is `thinking_level`, which is also the cost lever. `store=False`
     keeps the private mirror's text out of the provider's interaction history.
 

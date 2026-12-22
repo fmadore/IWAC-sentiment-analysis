@@ -25,7 +25,7 @@ complete snapshots, including removed filters and closed details.
 | Comparison                                       | `pair`, `compare=true`, country/newspaper facets, `dimensions`, `excludeNA`, `diffMin`, `diffMax`, `breakdown`, `arbiterSummary`                                                                        |
 | Comparison table and detail                      | `comparisonSort`, `comparisonOrder`, `comparisonLayout`, `comparisonPage`, `comparisonSize`, `comparisonArticleId`                                                                                      |
 | Agreement                                        | `dataset` (generation), `pair`, country/newspaper facets, `scope`, `dimension`, `declined`, `dissent`, `agreementMetric`, `patternKind`, `patternLimit`, `labelPattern`, `patternArticles`, `articleId` |
-| Panel arbiter                                    | `view=arbiter`, a generation-2 `dataset`, `panelSort`, `panelOrder`, `panelPage`, `panelSize`, `arbiterArticleId`                                                                                       |
+| Panel arbiter                                    | `view=arbiter`, a generation-2 `dataset`, `panelJudge` (published/second/compare), `panelSort`, `panelOrder`, `panelPage`, `panelSize`, `arbiterArticleId`                                              |
 | Archived pairwise arbiter                        | `view=arbiter`, generation-1 `pair`, `arbiterDimension`, `arbiterSort`, `arbiterOrder`, `arbiterLayout`, `arbiterPage`, `arbiterSize`, `arbiterArticleId`                                               |
 | Extreme analysis                                 | `category`, `keywordType`, `topN`, `keywordRanking` (count/distinctive) and shared facets                                                                                                               |
 | Panel explanations in article/comparison details | `reasoning=true` loads and expands the models' justifications                                                                                                                                           |
@@ -48,6 +48,7 @@ responsive table/card layout without rewriting the shared URL.
 
 - Panel detail: `?view=arbiter&dataset=luna&arbiterArticleId=ARTICLE_ID&lang=en`
 - Expanded panel reasoning: add `&reasoning=true` to that detail link.
+- Two judges compared: `?view=arbiter&dataset=luna&panelJudge=compare&lang=en` (says so when no second judge is published)
 - Archived detail: `?view=arbiter&pair=gemini-mistral&arbiterArticleId=ARTICLE_ID&lang=fr`
 - Comparison detail: `?view=comparison&pair=luna-gemma&comparisonArticleId=ARTICLE_ID&lang=en`
 - Filtered table page: `?view=table&dataset=qwen&countries=Togo&tableSort=date&tableOrder=desc&tablePage=3`

@@ -18,6 +18,8 @@ from ..arbiter_schema import (
 )
 from ..arbiter_selection import (
     DIMENSIONS,
+    FLIP_NEGATIVE,
+    FLIP_POSITIVE,
     FRAME_RECUSED,
     FRAMES,
     RULES,
@@ -517,6 +519,17 @@ def validate_second_judge_rows(
         if not has_polarity_valence_flip(ratings(article_id, published_panel), contract)
     }
     framed = recused_only if selection["frame"] == FRAME_RECUSED else framed_ids
+    # Which side the published judge's recused model stands on, where it alone
+    # makes the reversal: the dashboard prints both counts.
+    recused_sides = [
+        {
+            flip_dissenters(
+                dict(zip(frame_models, ratings(article_id, frame_models), strict=True)), contract
+            ).get(model_id)
+            for model_id in contract.arbiter_recused_ids
+        }
+        for article_id in recused_only
+    ]
     outside = sorted(
         (
             str(row.get("article_id"))
@@ -534,6 +547,8 @@ def validate_second_judge_rows(
         ("frame_articles", len(framed_ids)),
         ("frame_in_published_arbiter", len(framed_ids) - len(recused_only)),
         ("recused_only_articles", len(recused_only)),
+        ("recused_only_sole_negative", sum(FLIP_NEGATIVE in sides for sides in recused_sides)),
+        ("recused_only_sole_positive", sum(FLIP_POSITIVE in sides for sides in recused_sides)),
         ("framed_articles", len(framed)),
     ):
         if key in selection:
@@ -546,4 +561,14 @@ def validate_second_judge_rows(
             len(evaluations) <= selection["selected_articles"] <= len(framed),
             f"{name} records {selection['selected_articles']!r} selected articles for "
             f"{len(evaluations)} verdict(s) out of a frame of {len(framed)}",
+        )
+    if "panel_flip_hidden" in selection:
+        # Counted over the selection, which holds the verdicts plus any article
+        # the run got no usable answer for.
+        hidden = sum(not row.get("panel_valence_flip") for row in evaluations)
+        unanswered = selection.get("selected_articles", len(evaluations)) - len(evaluations)
+        require(
+            hidden <= selection["panel_flip_hidden"] <= hidden + unanswered,
+            f"{name} records panel_flip_hidden = {selection['panel_flip_hidden']!r}; its verdicts "
+            f"give {hidden}, with {unanswered} article(s) unanswered",
         )

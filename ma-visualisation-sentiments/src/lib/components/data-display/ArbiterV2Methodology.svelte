@@ -43,7 +43,8 @@
 		arbiterV2Rows,
 		arbiterV2Statistics,
 		articleState,
-		datasetState
+		datasetState,
+		secondJudge
 	} from '#lib/stores/index.js';
 	import { ARBITER_BLIND_LABELS, type DatasetId } from '#lib/types/data.js';
 	import {
@@ -53,6 +54,7 @@
 		recusedOnlyFlips,
 		strictLoneSplits
 	} from '#lib/utils/arbiterV2.js';
+	import { fillTemplate as fill } from '#lib/utils/fillTemplate.js';
 	import { subjectivityScaleItems } from '#lib/utils/scaleItems.js';
 	import { createAccordion } from '#lib/utils/accordion.svelte.js';
 	import GavelIcon from '@lucide/svelte/icons/gavel';
@@ -189,13 +191,6 @@
 			: $t.arbiterV2.caveatFiguresPending
 	);
 
-	function fill(template: string, values: Record<string, string>): string {
-		return Object.entries(values).reduce(
-			(text, [key, value]) => text.replaceAll(`{${key}}`, value),
-			template
-		);
-	}
-
 	const frameCaveatText = $derived(
 		figures
 			? fill($t.arbiterV2.frameCaveatDesc, {
@@ -210,6 +205,17 @@
 					othersHigh: $num(figures.othersHigh)
 				})
 			: $t.arbiterV2.caveatFiguresPending
+	);
+
+	/** Once a second judge has read the recused model, the caveat is no longer open. */
+	const recusalHeard = $derived(
+		secondJudge.data
+			? fill($t.judges.recusalHeard, {
+					judge: secondJudge.name ?? '',
+					developer: SENTIMENT_CONTRACT_V2.developers[secondJudge.developer].displayName,
+					recused: ARBITER_RECUSED_IDS.map((id) => nameOf(id)).join(', ')
+				})
+			: ''
 	);
 
 	const recusalText = $derived(
@@ -255,7 +261,10 @@
 				<MethodologySection title={$t.arbiterV2.whyPolarity} text={whyPolarityText} />
 				<MethodologySection title={$t.arbiterV2.frameCaveat} text={frameCaveatText} />
 				{#if ARBITER_RECUSED_IDS.length}
-					<MethodologySection title={$t.arbiterV2.recusal} text={recusalText} />
+					<MethodologySection
+						title={$t.arbiterV2.recusal}
+						text={recusalHeard ? `${recusalText} ${recusalHeard}` : recusalText}
+					/>
 				{/if}
 				<MethodologySection
 					title={$t.arbiterV2.blindEvaluation}

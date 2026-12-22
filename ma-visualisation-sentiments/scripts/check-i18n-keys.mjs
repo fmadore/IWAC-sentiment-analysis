@@ -40,9 +40,9 @@ const DYNAMIC_KEYS = new Map([
 	['historyResearch.negative', 'viz/HistoricalModelTrends.svelte: $t.historyResearch[measure]'],
 	['historyResearch.central', 'viz/HistoricalModelTrends.svelte: $t.historyResearch[measure]'],
 	['historyResearch.subjective', 'viz/HistoricalModelTrends.svelte: $t.historyResearch[measure]'],
-	['arbiterV2.polarity', 'ArbiterV2View, ArbiterV2VerdictPanel, …: $t.arbiterV2[dimension]'],
-	['arbiterV2.subjectivity', 'ArbiterV2View, ArbiterV2VerdictPanel, …: $t.arbiterV2[dimension]'],
-	['arbiterV2.centrality', 'ArbiterV2View, ArbiterV2VerdictPanel, …: $t.arbiterV2[dimension]'],
+	['arbiterV2.polarity', 'ArbiterV2VerdictPanel, JudgeComparison, …: $t.arbiterV2[dimension]'],
+	['arbiterV2.subjectivity', 'ArbiterV2VerdictPanel, JudgeComparison, …: $t.arbiterV2[dimension]'],
+	['arbiterV2.centrality', 'ArbiterV2VerdictPanel, JudgeComparison, …: $t.arbiterV2[dimension]'],
 	['correlation.strength', 'viz/CorrelationChart.svelte: $t.correlation.strength[rhoStrength]'],
 	['seasonality.months', 'viz/HijriSeasonalityChart.svelte: $t.seasonality.months[key]'],
 	['meta.views', 'SEOHead.svelte: const m = $t.meta; views[view] ?? m.views.default']

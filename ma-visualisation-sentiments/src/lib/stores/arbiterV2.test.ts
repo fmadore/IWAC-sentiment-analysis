@@ -4,7 +4,7 @@ import {
 	secondJudgeFilename,
 	SECOND_JUDGE_IDS
 } from './arbiterV2.svelte';
-import { compareJudges } from '#lib/utils/arbiterV2.js';
+import { compareJudges } from '#lib/utils/judgeComparison.js';
 import { parseArbiterV2EvaluationData } from '#lib/data/validation.js';
 import {
 	ARBITER_PANEL_IDS,
@@ -263,8 +263,8 @@ function secondJudgePayload(developer: 'google' | 'openai' = 'google') {
 			payload([evaluation('1', ['a', 'b', 'c'], 'b'), evaluation('7', ['a', 'b', 'c'], 'c')])
 		)
 	) as ArbiterV2EvaluationData;
-	base.metadata.arbiter_model = 'gemini-4-argon';
-	base.metadata.arbiter_name = 'Gemini 4 Argon';
+	base.metadata.arbiter_model = 'gemini-4-carbon';
+	base.metadata.arbiter_name = 'Gemini Carbon';
 	base.metadata.arbiter_developer = developer;
 	base.metadata.recused_models = [...recusedFor(developer)];
 	base.metadata.models = panel;
@@ -277,9 +277,9 @@ function secondJudgePayload(developer: 'google' | 'openai' = 'google') {
 
 describe('second judge', () => {
 	it('reads the file the script publishes', () => {
-		expect(SECOND_JUDGE_IDS).toContain('gemini-4-argon');
-		expect(secondJudgeFilename('gemini-4-argon')).toBe(
-			'/data/iwac_arbiter_evaluations_v2_gemini-4-argon.json'
+		expect(SECOND_JUDGE_IDS).toContain('gemini-4-carbon');
+		expect(secondJudgeFilename('gemini-4-carbon')).toBe(
+			'/data/iwac_arbiter_evaluations_v2_gemini-4-carbon.json'
 		);
 	});
 

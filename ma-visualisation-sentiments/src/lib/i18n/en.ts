@@ -1216,6 +1216,89 @@ export const en = {
 	// almost every string differs: the whole panel instead of two models,
 	// "multiple" and "none" instead of "both"/"neither", spread instead of
 	// pairwise gap.
+	judges: {
+		label: 'Judge',
+		second: 'Second judge',
+		compare: 'Compare the two',
+		secondTitle: 'The second judge',
+		secondSubtitle:
+			'The same articles and the same questions, put to a judge from another developer so that the model the first judge could not read is heard too',
+		compareTitle: 'Two judges compared',
+		compareSubtitle: 'Where two judges from different developers agree, and where they part',
+		absentTitle: 'No second judge yet',
+		absentLede:
+			'This version of the dashboard does not include a second judge’s verdicts. They come from a paid run launched by hand. The first judge’s verdicts are complete without them.',
+		loading: 'Loading the second judge…',
+		frameFull:
+			'The second judge did not review the whole corpus either. Its selection is every article where one model of the panel reads the coverage as favourable and another as hostile: {frame} articles, {judged} of them judged. {shared} of the {frame} are also in the first judge’s selection. The other {only} are there only because of {model}, which was withheld from the first judge. Every percentage below holds only for these articles.',
+		frameRecused:
+			'The second judge reviewed only the reversals of direction that exist because of {model}, which was withheld from the first judge: {judged} of {only} articles. {model} stands alone on its side in all of them ({negative} as the only negative reading, {positive} as the only positive one). Every percentage below holds only for these articles.',
+		frameHidden:
+			'In {hidden} of the selected articles this judge was shown no reversal: the only model on one side is {recused}, which comes from the same developer and was withheld. It rated those articles like the others.',
+		frameLimited:
+			'This is a partial run. It covers only the {count} widest disagreements on polarity, so its figures lean towards the sharpest cases.',
+		frameCoverage:
+			'An article is eligible only if every model rated it. Qwen3.8 27B declined some articles, mostly ones where Islam is peripheral, so the selection leans towards articles centrally about Islam.',
+		frameShare:
+			'The reviewed articles are {share} of the corpus ({evaluated} of {corpus}). This judge rated {subjective} of them ({subjectiveShare}) as rather or very subjective.',
+		winnerNote:
+			'Secondary. Which single analysis the judge named best overall, with “several equally close” and “none close” for the rest. It follows the judge’s tie-breaks, so it does not rank the models. The letters are this judge’s own and do not match the first judge’s.',
+		dissentTitle: 'When one model stood alone',
+		dissentLede:
+			'Many of these articles were selected because a single model is alone on its side of the neutral line. The table shows where the judge’s own polarity fell in those cases. It measures how often a lone dissent was upheld, not how good the model is.',
+		dissentFocus:
+			'{model} is why this judge was added: the first judge never read it. It stands alone in {total} of these articles, {negative} times as the only negative reading and {positive} times as the only positive one. The judge took its side in {upheld} of them.',
+		dissentAlone: 'Stands alone',
+		dissentSplit: '{negative} negative, {positive} positive',
+		dissentUpheld: 'Judge on its side',
+		dissentNeither: 'Judge neutral or not applicable',
+		dissentAgainst: 'Judge on the other side',
+		withheld: 'withheld from this judge',
+		scope:
+			'{first} and {second} both judged {shared} articles. They are compared on their own ratings only, never on the analysis each preferred, because each read a different set of models under its own letters.',
+		scopeOnly:
+			'{second} judged {only} more articles alone. They are in its own report and play no part here.',
+		noneShared: 'The two judges have no article in common, so there is nothing to compare yet.',
+		agreementTitle: 'How often the judges agree',
+		dimension: 'Dimension',
+		articles: 'Articles',
+		kappa: 'Cohen’s κ',
+		polarityNote:
+			'On polarity, both judges put the article on the same side of the neutral line in {share} of the {n} articles they both placed on the scale (95% CI {low}–{high}). Cohen’s κ is {kappa}; weighted by distance on the scale, it is {weighted}.',
+		estimate: '{value} (95% CI {low} to {high})',
+		undefinedEstimate: 'undefined',
+		matchTitle: 'Each model’s polarity against both judges',
+		matchNote:
+			'Share of the shared articles where the model gives the judge’s own polarity, with a Wilson 95% interval. A model withheld from a judge is compared with its verdicts afterwards.',
+		difference: 'Difference (points)',
+		affinityTitle: 'Does a judge favour its own developer’s model?',
+		affinityLede:
+			'Neither judge read the model made by its own developer, but the other judge did. The test asks whether a judge agrees with that model more often than the other judge does, once its agreement with the models both judges read ({controls}) is taken into account. Differences are in percentage points.',
+		affinityJudge: 'Judge',
+		affinityOwn: 'Its developer’s model',
+		affinityOwnGap: 'Difference on that model',
+		affinityControlGap: 'Difference on the others',
+		affinityLeft: 'What remains',
+		readingAbove: 'It agrees with its own developer’s model more than expected.',
+		readingUnclear: 'No clear preference: the interval includes zero.',
+		readingBelow: 'It agrees with its own developer’s model less than expected.',
+		affinityCaveat:
+			'The test is cautious by design. If reading an analysis pulls a judge towards it, the pull here always favours the other judge, which lowers the result. A clearly positive value would therefore mean something, while a value near zero does not rule out a small preference. That reasoning assumes judges are not put off by what they read.',
+		bootstrapNote:
+			'The intervals on κ and on these differences come from resampling the {articles} shared articles {samples} times. They say nothing about articles outside the selection.',
+		splitTitle: 'Where the judges part',
+		splitLede:
+			'The {count} shared articles where the two polarities differ, widest gap first. In {opposite} of them, one judge reads the coverage as positive and the other as negative. Open a row to read both verdicts.',
+		splitNone: 'The two judges gave the same polarity on every article they share.',
+		gap: 'Steps apart',
+		opposite: 'Opposite sides',
+		bothTitle: 'The two judges’ own ratings',
+		noReversalShown:
+			'This judge was shown no reversal here: the only model on one side is {recused}, which was withheld from it.',
+		recusalHeard:
+			'A second judge, {judge}, from {developer}, has since read {recused}: its report is in this view.'
+	},
+
 	arbiterV2: {
 		viewTitle: 'Panel arbiter',
 		viewSubtitle: 'One blind verdict per article, comparing every generation-2 analysis at once',
@@ -1245,12 +1328,6 @@ export const en = {
 			'{model} is the only model on its side of the neutral line in {count} of the {total} reviewed articles ({negative} of them as the only negative reading); no other model is alone in more than {next}. The frame is therefore largely one model’s dissents, and the rates above partly measure how often a dissent was upheld.',
 		frameShareNote:
 			'The reviewed articles are {share} of the corpus ({evaluated} of {corpus}). The arbiter rated {subjective} of them ({subjectiveShare}) as rather or very subjective: the frame is mostly opinion writing.',
-		secondJudgeTitle: 'A second judge',
-		secondJudgeNote:
-			'{judge} ({developer}) also judged {shared} of these articles, reading its own panel without its developer’s model. The two judges are compared on their own ratings only. Their preferred analyses are not compared: each judge saw a different panel under its own letters.',
-		judgeDimension: 'Dimension',
-		judgeShared: 'Articles',
-		judgeKappa: 'Cohen’s κ',
 		byDimension: 'Verdicts by dimension',
 		confidenceDistribution: 'Confidence distribution',
 		blindLabel: 'Shown as',
