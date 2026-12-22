@@ -191,9 +191,6 @@ export const datasetState = {
 		}
 		_comparisonMode = value;
 	},
-	toggleComparisonMode() {
-		this.isComparisonMode = !_comparisonMode;
-	},
 
 	/**
 	 * The active model pair, always of the generation on screen.

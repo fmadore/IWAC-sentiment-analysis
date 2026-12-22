@@ -115,6 +115,7 @@ from iwac_preprocess.arbiter_run import (
     panel_metadata,
     positive_limit,
     publish_arbiter_file,
+    recorded_run,
     run_locked,
 )
 from iwac_preprocess.arbiter_schema import ArbiterResponseV2, convert_response, inline_json_schema
@@ -491,10 +492,17 @@ Examples:
     parser.add_argument(
         "--frame",
         choices=FRAMES,
-        default=DEFAULT_FRAME,
+        default=None,
         help="'recused': only the valence flips that exist because of a model the published "
         "arbiter recused (Haiku's 45). 'full' (default): all six-model flips (346), which "
-        "also replicates the published run for a judge-agreement figure.",
+        "also replicates the published run for a judge-agreement figure. Left out, a run "
+        "resumes the frame its file records.",
+    )
+    parser.add_argument(
+        "--allow-selection-change",
+        action="store_true",
+        help="Allow --frame to differ from what the published file records. Without it such a "
+        "run is refused, because it would relabel that file; --dry-run prices the change.",
     )
     parser.add_argument(
         "--limit",
@@ -562,6 +570,35 @@ def start(args: argparse.Namespace, judge: JudgeSpec) -> int:
     )
 
 
+def plan_frame(args: argparse.Namespace, published: Path, cache: Path) -> str:
+    """The frame to run: the flag, then the one the resumed file records, then the default.
+
+    The counterpart of the Opus arbiter's ``plan_selection``. Without it, a
+    ``--frame recused`` run left out of a later command would republish as the
+    full frame, and buy every article it did not hold.
+    """
+    metadata, path = recorded_run(published, cache)
+    selection = metadata.get("selection") if path else None
+    recorded = selection.get("frame") if isinstance(selection, dict) else None
+    if recorded is None:
+        return args.frame or DEFAULT_FRAME
+    if recorded not in FRAMES:
+        raise ArbiterRunError(f"The file to resume records an unknown frame {recorded!r}")
+    chosen: str = args.frame or recorded
+    if (
+        chosen != recorded
+        and path == published
+        and not args.dry_run
+        and not args.allow_selection_change
+    ):
+        raise ArbiterRunError(
+            f"{published.name} was selected with --frame {recorded}; this run asks for "
+            f"--frame {chosen}. Leave the flag out to resume it, price the change with "
+            "--dry-run, or pass --allow-selection-change to replace it."
+        )
+    return chosen
+
+
 def run(args: argparse.Namespace, judge: JudgeSpec) -> int:
     load_env(__file__, logger)
 
@@ -586,6 +623,8 @@ def run(args: argparse.Namespace, judge: JudgeSpec) -> int:
     data_dir = get_webapp_data_dir()
     output_path = Path(data_dir) / output_filename(judge)
     cache_path = Path(get_staging_dir()) / STAGING_TEMPLATE.format(judge=judge.id) / CACHE_FILENAME
+
+    args.frame = plan_frame(args, output_path, cache_path)
 
     source = load_run_scores(args, (output_path, cache_path), load_dataset_records, logger)
     records = source.records

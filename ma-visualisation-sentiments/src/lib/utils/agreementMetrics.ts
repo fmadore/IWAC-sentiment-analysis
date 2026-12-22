@@ -1,7 +1,5 @@
 /** Generation-versioned agreement calculations shared by the pair and panel views. */
-import type { Article } from '#lib/types/data.js';
 import {
-	datasetIdsOf,
 	getPairModels,
 	pairIdsOf,
 	type GenerationId,
@@ -19,8 +17,6 @@ import {
 } from './agreement';
 import {
 	APPLICABILITY_CATEGORIES,
-	analysisLabel,
-	buildLabelPairs,
 	labelPairsAt,
 	raterItemsAt,
 	unitsAt,
@@ -34,7 +30,7 @@ import {
 	krippendorffAlpha,
 	type AlphaResult
 } from './krippendorff';
-import { allRows, buildPanelJoin } from './panelJoin';
+import {} from './panelJoin';
 
 export type WeightedAgreementMethod = 'ordinal-v1' | 'applicable-ordinal-v2';
 export type AgreementMetric = 'exact' | 'kappa' | 'weighted';
@@ -136,32 +132,6 @@ export function summarizePanelPairs(
 		const pairs = a < 0 || b < 0 ? [] : labelPairsAt(columns[a], columns[b], rows);
 		return { pair, models, ...summarizeAgreement(pairs, dimension, generation) };
 	});
-}
-
-/** The same summaries straight from datasets (one join; for callers without one). */
-export function summarizeModelPairs(
-	datasets: Partial<Record<DatasetId, Article[]>>,
-	generation: GenerationId,
-	dimension: AgreementDimension
-): PairAgreementSummary[] {
-	const modelIds = datasetIdsOf(generation);
-	const join = buildPanelJoin(datasets, modelIds);
-	if (!join) {
-		// Part of the panel is missing: pair whatever is there, one join per pair.
-		return pairIdsOf(generation).map((pair) => {
-			const models = getPairModels(pair);
-			const pairs = buildLabelPairs(
-				datasets[models[0]] ?? [],
-				datasets[models[1]] ?? [],
-				dimension
-			);
-			return { pair, models, ...summarizeAgreement(pairs, dimension, generation) };
-		});
-	}
-	const columns = join.analyses.map((column) =>
-		column.map((analysis) => analysisLabel(analysis, dimension))
-	);
-	return summarizePanelPairs(columns, modelIds, allRows(join), generation, dimension);
 }
 
 /**

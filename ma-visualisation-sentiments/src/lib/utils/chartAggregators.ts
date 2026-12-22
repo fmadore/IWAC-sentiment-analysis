@@ -408,3 +408,23 @@ export function bucketDecade(publicationDate: string | null | undefined): string
 	if (!Number.isInteger(year)) return null;
 	return `${Math.floor(year / 10) * 10}s`;
 }
+
+/**
+ * The corpus's last year, when the collection stops before its December.
+ *
+ * Read from dates precise to the month: a bare year says nothing about where
+ * the collecting stopped. `month` is `YYYY-MM`.
+ */
+export function partialFinalYear(
+	articles: readonly { publication_date?: string | null }[]
+): { year: string; month: string } | null {
+	let last = '';
+	let lastYear = '';
+	for (const { publication_date: date } of articles) {
+		if (!date) continue;
+		if (date.slice(0, 4) > lastYear) lastYear = date.slice(0, 4);
+		if (/^\d{4}-\d{2}/.test(date) && date.slice(0, 7) > last) last = date.slice(0, 7);
+	}
+	if (!last || last.slice(0, 4) !== lastYear || last.endsWith('-12')) return null;
+	return { year: lastYear, month: last };
+}

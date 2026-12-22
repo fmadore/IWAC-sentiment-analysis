@@ -15,8 +15,7 @@ export {
 	VALID_PAIRS,
 	URL_PARAMS,
 	type ValidView,
-	type ValidDataset,
-	type URLParamKey
+	type ValidDataset
 } from './constants';
 
 // Parser

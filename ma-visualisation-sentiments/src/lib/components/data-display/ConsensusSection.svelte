@@ -127,7 +127,11 @@
 	}
 </script>
 
-<SectionHead title={$t.agreement.consensusTitle} lede={$t.agreement.consensusLede} />
+<SectionHead
+	id="agreement-consensus"
+	title={$t.agreement.consensusTitle}
+	lede={$t.agreement.consensusLede}
+/>
 
 {#if datasetState.generation === 'v2'}
 	<p class="reading-note">{$t.agreementResearch.cohortNote}</p>
@@ -222,11 +226,11 @@
 	</section>
 {/if}
 
-<ChartCard variant="comparison" class="mb-6">
+<ChartCard id="agreement-direction" variant="comparison" class="mb-6">
 	<DirectionalDissentChart {profiles} {models} />
 </ChartCard>
 
-<ChartCard variant="comparison" class="mb-6">
+<ChartCard id="agreement-newspapers" variant="comparison" class="mb-6">
 	<NewspaperDisagreementChart
 		{rows}
 		ranks={ranked}
@@ -236,19 +240,19 @@
 	/>
 </ChartCard>
 
-<ChartCard variant="comparison" class="mb-6">
+<ChartCard id="agreement-dissent" variant="comparison" class="mb-6">
 	<DissentProfileChart {ranked} {models} minArticles={MIN_ARTICLES} />
 </ChartCard>
 
-<ChartCard variant="comparison" class="mb-6">
+<ChartCard id="agreement-patterns" variant="comparison" class="mb-6">
 	<LabelPatternExplorer {rows} {models} {dimension} {includeDeclined} />
 </ChartCard>
 
-<ChartCard variant="comparison" class="mb-6">
+<ChartCard id="agreement-flow" variant="comparison" class="mb-6">
 	<LabelFlowChart {rows} {models} {dimension} {includeDeclined} />
 </ChartCard>
 
-<ChartCard variant="comparison">
+<ChartCard id="agreement-scatter" variant="comparison">
 	<ConsensusScatterChart {ranked} {dimension} {includeDeclined} minArticles={MIN_ARTICLES} />
 </ChartCard>
 

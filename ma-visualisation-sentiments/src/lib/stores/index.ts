@@ -83,8 +83,7 @@ export {
 	type URLState,
 	type PendingArticleSelection,
 	type ValidView,
-	type ValidDataset,
-	type URLParamKey
+	type ValidDataset
 } from './url';
 
 // ============================================

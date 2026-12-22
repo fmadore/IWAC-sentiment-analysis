@@ -43,8 +43,8 @@ let _discrepancyFilters = $state.raw<DiscrepancyFilter>({
  * // Write state
  * filterState.countries = ['France', 'Canada'];
  *
- * // Check if filters active
- * if (filterState.hasActiveFilters) { ... }
+ * // Count the selected values
+ * const filtered = filterState.activeCount > 0;
  */
 export const filterState = {
 	// Country filters
@@ -121,17 +121,6 @@ export const filterState = {
 			_polarityFilters.length +
 			_subjectivityFilters.length +
 			_centralityFilters.length
-		);
-	},
-
-	// Utility: Check if any filters are active
-	get hasActiveFilters() {
-		return (
-			_countryFilters.length > 0 ||
-			_journalFilters.length > 0 ||
-			_polarityFilters.length > 0 ||
-			_subjectivityFilters.length > 0 ||
-			_centralityFilters.length > 0
 		);
 	}
 };

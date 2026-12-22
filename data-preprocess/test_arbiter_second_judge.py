@@ -1149,3 +1149,45 @@ def test_a_recused_frame_may_not_publish_a_flip_the_published_panel_sees(
     rewrite(stub_pipeline, payload)
     with pytest.raises(ContractError, match="'recused' frame"):
         validate_second_judges(CONTRACT_V2, base_ids, sentiments, stub_pipeline)
+
+
+# --- The frame a run resumes -----------------------------------------------
+
+
+def frame_args(*flags: str):
+    return second.parse_args(["--yes", *flags])
+
+
+def recorded_file(path, frame):
+    path.write_text(
+        json.dumps(
+            {
+                "metadata": {"selection": {"frame": frame}},
+                "evaluations": [{"article_id": "1", "cache_fingerprint": "f"}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_the_frame_is_resumed_from_the_published_file(tmp_path):
+    published = recorded_file(tmp_path / "published.json", "recused")
+    cache = tmp_path / "cache.json"
+    assert second.plan_frame(frame_args(), published, cache) == "recused"
+    assert second.plan_frame(frame_args("--frame", "recused"), published, cache) == "recused"
+
+
+def test_without_a_file_to_resume_the_frame_is_the_flag_or_the_default(tmp_path):
+    missing = (tmp_path / "published.json", tmp_path / "cache.json")
+    assert second.plan_frame(frame_args(), *missing) == second.DEFAULT_FRAME
+    assert second.plan_frame(frame_args("--frame", "recused"), *missing) == "recused"
+
+
+def test_another_frame_is_refused_unless_it_is_asked_for(tmp_path):
+    published = recorded_file(tmp_path / "published.json", "recused")
+    cache = tmp_path / "cache.json"
+    with pytest.raises(second.ArbiterRunError, match="--allow-selection-change"):
+        second.plan_frame(frame_args("--frame", "full"), published, cache)
+    for extra in ("--dry-run", "--allow-selection-change"):
+        assert second.plan_frame(frame_args("--frame", "full", extra), published, cache) == "full"

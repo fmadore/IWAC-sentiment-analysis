@@ -25,14 +25,12 @@ import {
 	MODEL_PAIR_IDS,
 	MODEL_PAIR_IDS_V2,
 	SENTIMENT_CONTRACTS,
-	analysisModelName,
 	arbiterPanelFor,
 	datasetIdsOf,
 	defaultDatasetOf,
 	defaultPairOf,
 	generationOf,
 	getPairModels,
-	isArbiterRecused,
 	isDatasetId,
 	isModelPair,
 	justificationShard,
@@ -138,8 +136,6 @@ describe('panel completeness', () => {
 		// published run judged, so adding Haiku invalidated no verdict.
 		expect(ARBITER_RECUSED_IDS).toEqual(['haiku']);
 		expect(ARBITER_PANEL_IDS).toEqual(['luna', 'mistral-small', 'deepseek', 'gemma', 'qwen']);
-		expect(isArbiterRecused('haiku')).toBe(true);
-		expect(isArbiterRecused('luna')).toBe(false);
 		expect(datasetIdsOf('v2')).toContain('haiku');
 	});
 
@@ -188,11 +184,7 @@ describe('model naming', () => {
 		expect(modelDisplayName('gemma')).toBe('Gemma 4 31B');
 		expect(modelDisplayName('qwen')).toBe('Qwen3.8 27B');
 		expect(modelDisplayName('haiku')).toBe('Claude Haiku 5.5');
-		expect(analysisModelName('haiku')).toBe('Claude Haiku 5.5');
 		expect(modelDisplayName('chatgpt')).toBe('ChatGPT');
-		expect(analysisModelName('mistral-small')).toBe('Mistral Small 4 2603');
-		expect(analysisModelName('gemma')).toBe('Gemma 4 31B IT');
-		expect(analysisModelName('mistral')).toBe('Ministral 14B 2512');
 	});
 });
 

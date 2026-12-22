@@ -10,7 +10,8 @@ import {
 	bucketDecade,
 	aggregateByHijriMonth,
 	extractYear,
-	getSubjectivityLabel
+	getSubjectivityLabel,
+	partialFinalYear
 } from './chartAggregators';
 
 function article(
@@ -442,5 +443,23 @@ describe('aggregateByHijriMonth', () => {
 		);
 		expect(result.total).toBe(1);
 		expect(result.undated).toBe(2);
+	});
+});
+
+describe('partialFinalYear', () => {
+	const dated = (...dates: (string | null)[]) =>
+		dates.map((publication_date) => ({ publication_date }));
+
+	it('names the last year and the month the collection stops', () => {
+		expect(partialFinalYear(dated('2024-12-30', '2025-05-13', '2025-02', null))).toEqual({
+			year: '2025',
+			month: '2025-05'
+		});
+	});
+
+	it('is null for a full year, and when the last year has no month to read', () => {
+		expect(partialFinalYear(dated('2024-12-30'))).toBeNull();
+		expect(partialFinalYear(dated('2024-06-01', '2025'))).toBeNull();
+		expect(partialFinalYear([])).toBeNull();
 	});
 });

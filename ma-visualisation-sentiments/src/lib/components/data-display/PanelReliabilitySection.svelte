@@ -147,7 +147,11 @@
 {/snippet}
 
 {#if panel}
-	<SectionHead title={$t.agreement.panelTitle} lede={$t.agreement.panelLede} />
+	<SectionHead
+		id="agreement-reliability"
+		title={$t.agreement.panelTitle}
+		lede={$t.agreement.panelLede}
+	/>
 
 	{#if isArchive}
 		{@render fleissCards()}
@@ -198,7 +202,7 @@
 {/if}
 
 {#if applicability}
-	<ChartCard variant="comparison" class="mb-6">
+	<ChartCard id="agreement-applicability" variant="comparison" class="mb-6">
 		<SectionHead
 			title={$t.reliability.applicabilityTitle}
 			lede={$t.reliability.applicabilityLede}

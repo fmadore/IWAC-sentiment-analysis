@@ -298,12 +298,11 @@ export const en = {
 	/* The standing introduction above each view. */
 	intro: {
 		label: 'About this dashboard',
-		title: 'Several machine readings of one press corpus',
-		body: 'A panel of {models} language models rated the {articles} press articles of this corpus on three dimensions: polarity, subjectivity, and how central Islam and Muslims are to each article.',
+		body: 'A panel of {models} language models rated the {articles} press articles of this corpus for polarity, subjectivity and how central Islam and Muslims are to each.',
 		bodyNoCount:
-			'A panel of {models} language models rated the press articles of this corpus on three dimensions: polarity, subjectivity, and how central Islam and Muslims are to each article.',
+			'A panel of {models} language models rated the press articles of this corpus for polarity, subjectivity and how central Islam and Muslims are to each.',
 		caveat:
-			'No model is the ground truth, and no human-coded reference sample exists yet. Agreement between the models therefore measures their consistency, not their accuracy.',
+			'None of them is the ground truth, and no human-coded sample exists yet: agreement between the models measures their consistency, not their accuracy.',
 		agreementLink: 'Where the models agree and disagree',
 		dismiss: 'Hide this introduction'
 	},
@@ -595,6 +594,18 @@ export const en = {
 		calibrationSubtitle: 'How often each model uses each point on the scale',
 
 		// Panel-wide consensus section
+		jumpLabel: 'Sections of this view',
+		jumpReliability: 'Reliability',
+		jumpApplicability: 'About Islam or not',
+		jumpPairs: 'Model pairs',
+		jumpCalibration: 'Use of the scale',
+		jumpConsensus: 'Disagreements',
+		jumpDirection: 'Direction',
+		jumpNewspapers: 'Newspapers',
+		jumpDissent: 'Who breaks ranks',
+		jumpPatterns: 'Label patterns',
+		jumpFlow: 'Label flow',
+		jumpScatter: 'Extreme or ambiguous',
 		scopeLabel: 'Comparison scope',
 		scopePair: 'Two models',
 		scopePanel: 'All models',
@@ -721,6 +732,8 @@ export const en = {
 
 	// Volume view
 	volume: {
+		partialYear:
+			'The collection stops in {month}, so {year} is not a full year: its low count is not a fall in coverage.',
 		subtitle: 'How many articles the corpus holds, year by year and country by country.'
 	},
 

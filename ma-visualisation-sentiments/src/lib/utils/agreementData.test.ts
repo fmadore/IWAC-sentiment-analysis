@@ -3,7 +3,7 @@ import type { Article } from '#lib/types/data.js';
 import {
 	getDimensionLabel,
 	buildLabelPairs,
-	buildRaterItems,
+	raterItemsAt,
 	computeMarginals,
 	DIMENSION_CATEGORIES
 } from './agreementData';
@@ -84,29 +84,26 @@ describe('buildLabelPairs', () => {
 	});
 });
 
-describe('buildRaterItems', () => {
-	const datasets = {
-		chatgpt: [article(1, { polarite: 'Positif' }), article(2, { polarite: 'Neutre' })],
-		gemini: [article(1, { polarite: 'Positif' }), article(2, { polarite: 'Négatif' })],
-		mistral: [article(1, { polarite: 'Neutre' }), article(2, { polarite: 'Neutre' })]
-	};
+describe('raterItemsAt', () => {
+	const columns = [
+		['Positif', 'Neutre'],
+		['Positif', 'Négatif'],
+		['Neutre', 'Neutre']
+	];
 
 	it('groups every model label per article', () => {
-		const items = buildRaterItems(datasets, ['chatgpt', 'gemini', 'mistral'], 'polarity');
-		expect(items).toEqual([
+		expect(raterItemsAt(columns, [0, 1])).toEqual([
 			['Positif', 'Positif', 'Neutre'],
 			['Neutre', 'Négatif', 'Neutre']
 		]);
 	});
 
 	it('keeps only complete cases', () => {
-		const partial = { ...datasets, mistral: [article(1, { polarite: 'Neutre' })] };
-		const items = buildRaterItems(partial, ['chatgpt', 'gemini', 'mistral'], 'polarity');
-		expect(items).toHaveLength(1);
+		expect(raterItemsAt([...columns.slice(0, 2), ['Neutre', null]], [0, 1])).toHaveLength(1);
 	});
 
-	it('returns nothing when the first model has no articles', () => {
-		expect(buildRaterItems({}, ['chatgpt', 'gemini'], 'polarity')).toEqual([]);
+	it('returns nothing without a model', () => {
+		expect(raterItemsAt([], [0])).toEqual([]);
 	});
 });
 

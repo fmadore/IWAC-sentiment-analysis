@@ -2,7 +2,7 @@
   ViewContent Component
   
   Encapsulates the main content area that switches between different views
-  (charts, trends, correlation, volume, heatmap, table, comparison, extremes).
+  (the list is `VIEWS` in types/data.ts).
   
   This component receives the active view and renders the appropriate content,
   keeping the main page cleaner and more focused on orchestration.
@@ -34,7 +34,7 @@
 	/**
 	 * The map is the one view with a heavyweight dependency: MapLibre GL is
 	 * ~250 kB gzipped, more than the entire rest of the vendor bundle put
-	 * together. Importing it statically would make all twelve other views pay
+	 * together. Importing it statically would make every other view pay
 	 * for it, so it is pulled in on first visit to `?view=map` and the promise
 	 * memoized so switching away and back doesn't re-suspend.
 	 */

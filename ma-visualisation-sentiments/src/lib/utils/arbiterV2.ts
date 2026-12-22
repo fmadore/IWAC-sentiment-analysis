@@ -78,16 +78,6 @@ export function resolvePreference(
 	return data.metadata.blind_permutation[preference] ?? null;
 }
 
-/** The label a model was shown under, or null when the file names no such model. */
-export function labelForModel(
-	data: ArbiterV2EvaluationData | null,
-	modelId: DatasetId
-): ArbiterBlindLabel | null {
-	if (!data) return null;
-	const permutation = data.metadata.blind_permutation;
-	return ARBITER_BLIND_LABELS.find((label) => permutation[label] === modelId) ?? null;
-}
-
 /**
  * The legend a reader needs beside the arbiter's prose: the judge writes
  * "C, E et B", and only this mapping says which models those were. In label

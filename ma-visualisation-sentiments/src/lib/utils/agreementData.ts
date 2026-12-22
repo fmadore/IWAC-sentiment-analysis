@@ -152,26 +152,6 @@ export function buildLabelPairs(
 }
 
 /**
- * Group every model's label for the same article (exported for tests).
- * Only articles all models analysed contribute — see fleissKappa.
- */
-export function buildRaterItems(
-	datasets: Record<string, Article[]>,
-	modelIds: readonly string[],
-	dimension: AgreementDimension
-): string[][] {
-	const join = buildPanelJoin(datasets, modelIds);
-	if (!join) return [];
-	const columns = join.analyses.map((column) =>
-		column.map((analysis) => analysisLabel(analysis, dimension))
-	);
-	return raterItemsAt(
-		columns,
-		join.articles.map((_, i) => i)
-	);
-}
-
-/**
  * Applicability: did the model treat the article as being about Islam at all?
  *
  * The binary beneath the three scales. A model that answers `Non applicable`

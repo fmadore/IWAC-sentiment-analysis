@@ -39,18 +39,6 @@ export const HIJRI_MONTH_KEYS = [
 export type HijriMonthKey = (typeof HIJRI_MONTH_KEYS)[number];
 
 /**
- * Months that carry a major observance, for annotating the chart.
- *
- * Ramadan (fasting), Shawwal (opens with Eid al-Fitr) and Dhu al-Hijjah (hajj
- * and Eid al-Adha) are the three the corpus actually spikes in.
- */
-export const OBSERVANCE_MONTHS: Record<string, HijriMonthKey[]> = {
-	ramadan: ['ramadan'],
-	eidAlFitr: ['shawwal'],
-	hajj: ['dhuAlHijjah']
-};
-
-/**
  * Gregorian date → Julian Day Number (Fliegel & Van Flandern).
  * Proleptic Gregorian, which is fine: the corpus starts in 1961.
  */

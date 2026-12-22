@@ -302,12 +302,11 @@ export const fr: Translations = {
 	/* L'introduction permanente au-dessus de chaque vue. */
 	intro: {
 		label: 'À propos de ce tableau de bord',
-		title: 'Plusieurs lectures automatiques d’un même corpus de presse',
-		body: 'Un panel de {models} modèles de langage a noté les {articles} articles de presse de ce corpus selon trois dimensions : la polarité, la subjectivité et la place qu’occupent l’islam et les musulmans dans chaque article.',
+		body: 'Un panel de {models} modèles de langage a noté les {articles} articles de presse de ce corpus : polarité, subjectivité et place de l’islam et des musulmans.',
 		bodyNoCount:
-			'Un panel de {models} modèles de langage a noté les articles de presse de ce corpus selon trois dimensions : la polarité, la subjectivité et la place qu’occupent l’islam et les musulmans dans chaque article.',
+			'Un panel de {models} modèles de langage a noté les articles de presse de ce corpus : polarité, subjectivité et place de l’islam et des musulmans.',
 		caveat:
-			'Aucun modèle ne fait office de vérité de référence, et il n’existe pas encore d’échantillon codé à la main. L’accord entre modèles mesure donc leur cohérence, non leur exactitude.',
+			'Aucun ne fait office de vérité de référence, et il n’existe pas encore d’échantillon codé à la main : l’accord entre modèles mesure leur cohérence, non leur exactitude.',
 		agreementLink: 'Où les modèles s’accordent et divergent',
 		dismiss: 'Masquer cette introduction'
 	},
@@ -605,6 +604,18 @@ export const fr: Translations = {
 		calibrationSubtitle: 'À quelle fréquence chaque modèle emploie chaque échelon',
 
 		// Section consensus sur l'ensemble du panel
+		jumpLabel: 'Sections de cette vue',
+		jumpReliability: 'Fiabilité',
+		jumpApplicability: 'Islam ou non',
+		jumpPairs: 'Paires de modèles',
+		jumpCalibration: 'Usage de l’échelle',
+		jumpConsensus: 'Désaccords',
+		jumpDirection: 'Sens des écarts',
+		jumpNewspapers: 'Journaux',
+		jumpDissent: 'Qui fait exception',
+		jumpPatterns: 'Combinaisons',
+		jumpFlow: 'Flux des étiquettes',
+		jumpScatter: 'Extrême ou ambigu',
 		scopeLabel: 'Portée de la comparaison',
 		scopePair: 'Deux modèles',
 		scopePanel: 'Tous les modèles',
@@ -733,6 +744,8 @@ export const fr: Translations = {
 
 	// Volume view
 	volume: {
+		partialYear:
+			'La collection s’arrête en {month} : {year} n’est pas une année complète, et son faible total ne traduit pas un recul de la couverture.',
 		subtitle: 'Combien d’articles le corpus contient, année par année et pays par pays.'
 	},
 

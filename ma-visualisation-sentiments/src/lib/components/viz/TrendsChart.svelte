@@ -21,6 +21,7 @@
 	import { isLowN, LOW_N_THRESHOLD } from '#lib/utils/stats.js';
 	import { lowSampleRanges } from '#lib/utils/lowSampleRanges.js';
 	import ChartDataTable from '../common/ChartDataTable.svelte';
+	import PartialYearNote from './PartialYearNote.svelte';
 	import ChartTypeToggle from './ChartTypeToggle.svelte';
 	import { createTrendTooltipFormatter, polarityGlyphKeys } from '#lib/utils/chartFormatters.js';
 	import {
@@ -287,6 +288,7 @@
 			{$t.trends.lowSampleNote.replace('{min}', formatNumber(LOW_N_THRESHOLD, $currentLanguage))}
 		</p>
 	{/if}
+	<PartialYearNote lastYear={aggregate.years.at(-1)} />
 {:else}
 	<p class="chart-empty">{$t.table.noFilteredArticles}</p>
 {/if}

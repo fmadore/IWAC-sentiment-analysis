@@ -52,7 +52,6 @@ import {
 let _datasetArticles = $state.raw<Record<string, Article[]>>({});
 let _selectedArticle = $state.raw<Article | null>(null);
 let _loadStates = $state.raw<Partial<Record<DatasetId, LoadState<Article[]>>>>({});
-const _justificationErrors = $state<Partial<Record<DatasetId, Error>>>({});
 let _justificationVersion = $state(0);
 
 function setLoadState(datasetId: DatasetId, state: LoadState<Article[]>): void {
@@ -349,9 +348,7 @@ async function runJustificationLoad(
 		) {
 			justificationsLoaded.add(datasetId);
 		}
-		delete _justificationErrors[datasetId];
 	} catch (error) {
-		_justificationErrors[datasetId] = toError(error);
 		console.error(`Error fetching justifications for ${datasetId}:`, error);
 		throw error;
 	}
@@ -509,9 +506,6 @@ export const articleState = {
 	},
 	get currentLoadState(): LoadState<Article[]> {
 		return _loadStates[datasetState.selected] ?? { status: 'idle' };
-	},
-	get justificationErrors() {
-		return _justificationErrors;
 	},
 
 	// Update datasets

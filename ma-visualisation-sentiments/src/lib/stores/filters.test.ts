@@ -5,7 +5,7 @@
  * - per-dimension getters/setters
  * - DiscrepancyFilter operations (set + partial update)
  * - clearAll behaviour
- * - hasActiveFilters computation
+ * - activeCount computation
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import { filterState } from '#lib/stores/filters.svelte.js';
@@ -126,34 +126,34 @@ describe('filterState.discrepancy', () => {
 	});
 });
 
-describe('filterState.hasActiveFilters', () => {
-	it('returns false when no filters are active', () => {
-		expect(filterState.hasActiveFilters).toBe(false);
+describe('filterState.activeCount', () => {
+	it('is zero when no filters', () => {
+		expect(filterState.activeCount).toBe(0);
 	});
 
-	it('returns true when country filters are active', () => {
+	it('counts country filters', () => {
 		filterState.countries = ['Nigeria'];
-		expect(filterState.hasActiveFilters).toBe(true);
+		expect(filterState.activeCount).toBe(1);
 	});
 
-	it('returns true when journal filters are active', () => {
+	it('counts journal filters', () => {
 		filterState.journals = ['Guardian'];
-		expect(filterState.hasActiveFilters).toBe(true);
+		expect(filterState.activeCount).toBe(1);
 	});
 
-	it('returns true when polarity filters are active', () => {
+	it('counts polarity filters', () => {
 		filterState.polarities = ['Positif'];
-		expect(filterState.hasActiveFilters).toBe(true);
+		expect(filterState.activeCount).toBe(1);
 	});
 
-	it('returns true when subjectivity filters are active', () => {
+	it('counts subjectivity filters', () => {
 		filterState.subjectivities = ['3'];
-		expect(filterState.hasActiveFilters).toBe(true);
+		expect(filterState.activeCount).toBe(1);
 	});
 
-	it('returns true when centrality filters are active', () => {
+	it('counts centrality filters', () => {
 		filterState.centralities = ['Central'];
-		expect(filterState.hasActiveFilters).toBe(true);
+		expect(filterState.activeCount).toBe(1);
 	});
 });
 
@@ -172,7 +172,7 @@ describe('filterState.clearAll', () => {
 		};
 		filterState.discrepancy = customDiscrepancy;
 
-		expect(filterState.hasActiveFilters).toBe(true);
+		expect(filterState.activeCount).toBe(7);
 
 		filterState.clearAll();
 
@@ -181,7 +181,7 @@ describe('filterState.clearAll', () => {
 		expect(filterState.polarities).toEqual([]);
 		expect(filterState.subjectivities).toEqual([]);
 		expect(filterState.centralities).toEqual([]);
-		expect(filterState.hasActiveFilters).toBe(false);
+		expect(filterState.activeCount).toBe(0);
 		// Discrepancy is intentionally preserved across clearAll
 		expect(filterState.discrepancy).toEqual(customDiscrepancy);
 	});

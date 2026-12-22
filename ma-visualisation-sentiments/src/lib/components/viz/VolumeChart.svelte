@@ -22,6 +22,7 @@
 	import { createTrendTooltipFormatter } from '#lib/utils/chartFormatters.js';
 	import { aggregateByCountryAndYear, countryOrder } from '#lib/utils/chartAggregators.js';
 
+	import PartialYearNote from './PartialYearNote.svelte';
 	// Import centralized chart theme
 	import {
 		seriesColorPalette,
@@ -113,7 +114,7 @@
 					rotate: isMobile ? 45 : 0
 				}
 			},
-			yAxis: getCountYAxis(isMobile),
+			yAxis: getCountYAxis(isMobile, currentLang),
 			series: series,
 			dataZoom: getDataZoomConfig(isMobile)
 		} as EChartsOption;
@@ -157,9 +158,7 @@
 		caption={$t.charts.volumeByCountry}
 		filenamePrefix="volume"
 	/>
+	<PartialYearNote lastYear={aggregate.years.at(-1)} />
 {:else}
 	<p class="chart-empty">{$t.table.noFilteredArticles}</p>
 {/if}
-
-<style>
-</style>

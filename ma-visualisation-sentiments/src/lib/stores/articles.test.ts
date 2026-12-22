@@ -481,7 +481,6 @@ describe('justification load state', () => {
 		expect(shardCalls()).toBe(2);
 		expect(store.justificationStatusOf('chatgpt', 1)).toEqual({ status: 'loaded' });
 		expect(store.justificationsOf(article.sentiment_analysis).polarity).toBe('because');
-		expect(store.articleState.justificationErrors.chatgpt).toBeUndefined();
 
 		// Loaded now: neither path fetches the shard again.
 		await store.loadJustifications('chatgpt', fetch, [1]);

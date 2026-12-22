@@ -37,7 +37,8 @@
 		getAxisLineStyle,
 		getAxisLabelStyle,
 		getSplitLineStyle,
-		getEmphasisConfig
+		getEmphasisConfig,
+		CHART_FONT_FLOOR
 	} from '#lib/utils/chartTheme.js';
 	import CalendarIcon from '@lucide/svelte/icons/calendar';
 	import GlobeIcon from '@lucide/svelte/icons/globe';
@@ -137,7 +138,7 @@
 				nameGap: 42,
 				nameTextStyle: {
 					color: chartColors.text.secondary,
-					fontSize: isMobile ? 9 : 11,
+					fontSize: CHART_FONT_FLOOR,
 					fontFamily: '"JetBrains Mono", ui-monospace, monospace'
 				},
 				axisLabel: getAxisLabelStyle(isMobile),
