@@ -19,6 +19,7 @@
 	import type { ArbiterV2LegendEntry, ArbiterV2Row } from '#lib/utils/arbiterV2.js';
 	import { CONFIDENCE_ORDER } from '#lib/utils/arbiter.js';
 	import { createPagination } from '#lib/utils/pagination.svelte.js';
+	import { resetScrollOn, revealTable } from '#lib/utils/tableScroll.js';
 	import PaginationControls from '#lib/components/common/PaginationControls.svelte';
 	import ArbiterV2CSVExportButton from '#lib/components/ui/ArbiterV2CSVExportButton.svelte';
 	import { compareBy, dateKey, nextSort, titleKey, type SortValue } from '#lib/utils/sorting.js';
@@ -84,12 +85,15 @@
 		);
 	});
 
+	let tableHead = $state<HTMLElement>();
+
 	const pagination = createPagination({
 		state: paginationURLState('panel'),
 		totalItems: () => sorted.length,
 		initialItemsPerPage: 25,
 		itemsPerPageOptions: [10, 25, 50, 100],
-		maxVisiblePages: () => (wide ? 5 : 3)
+		maxVisiblePages: () => (wide ? 5 : 3),
+		onPageChange: () => revealTable(tableHead)
 	});
 
 	const page = $derived(sorted.slice(pagination.startIndex, pagination.endIndex));
@@ -146,7 +150,7 @@
 {/snippet}
 
 {#if rows.length > 0}
-	<div class="mb-4">
+	<div bind:this={tableHead} class="table-anchor mb-4">
 		<TableControls
 			{pagination}
 			total={sorted.length}
@@ -160,7 +164,15 @@
 	</div>
 
 	{#if wide}
-		<div class="table-container arbiter-table-wrapper">
+		<div
+			class="table-container arbiter-table-wrapper"
+			{@attach resetScrollOn(() => [
+				pagination.currentPage,
+				pagination.itemsPerPage,
+				viewOptionsState.panelSort,
+				viewOptionsState.panelOrder
+			])}
+		>
 			<table class="table">
 				<thead>
 					<tr>

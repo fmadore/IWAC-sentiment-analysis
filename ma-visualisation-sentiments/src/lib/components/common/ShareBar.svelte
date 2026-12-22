@@ -12,7 +12,8 @@
   - Every segment is named in a legend with its count and share, as text. The
     legend is the accessible representation; the bar itself is `aria-hidden`.
     With `legend="hidden"` the same list is still rendered, visually hidden, so
-    assistive technology never loses it.
+    assistive technology never loses it; `legend="none"` is for a caller that
+    lists the same values itself.
   - Segments wide enough to hold one carry a direct label (the count) on an
     opaque chip, legible whatever the segment's colour.
   - Colour is never the only cue: a segment can be `pattern: 'hatch'` (ties,
@@ -38,6 +39,7 @@
 
 <script lang="ts">
 	import { num, pct } from '#lib/i18n/utils.js';
+	import ShareSwatch from './ShareSwatch.svelte';
 
 	interface ShareBarProps {
 		segments: ShareSegment[];
@@ -45,8 +47,12 @@
 		total?: number;
 		/** Accessible name of the list, e.g. the dimension or the question. */
 		label: string;
-		/** `hidden` keeps the legend for assistive technology only. */
-		legend?: 'visible' | 'hidden';
+		/**
+		 * `hidden` keeps the legend for assistive technology only. `none` renders
+		 * no list at all: only for a bar whose values the caller lists beside it
+		 * as text, such as several bars sharing one table.
+		 */
+		legend?: 'visible' | 'hidden' | 'none';
 		/** Minimum share for a segment to carry its count inline. */
 		directLabelMin?: number;
 	}
@@ -83,21 +89,18 @@
 		{/each}
 	</div>
 
-	<ul class="legend" data-visibility={legend} aria-label={label}>
-		{#each segments as segment (segment.key)}
-			<li class="legend-item">
-				<span
-					class="swatch"
-					data-pattern={segment.pattern ?? 'solid'}
-					style:--segment-color={segment.color}
-					aria-hidden="true"
-				></span>
-				<span class="legend-name">{segment.label}</span>
-				<strong class="legend-value">{$num(segment.count)}</strong>
-				<span class="legend-share">({$pct(share(segment.count), 1)})</span>
-			</li>
-		{/each}
-	</ul>
+	{#if legend !== 'none'}
+		<ul class="legend" data-visibility={legend} aria-label={label}>
+			{#each segments as segment (segment.key)}
+				<li class="legend-item">
+					<ShareSwatch color={segment.color} pattern={segment.pattern} />
+					<span class="legend-name">{segment.label}</span>
+					<strong class="legend-value">{$num(segment.count)}</strong>
+					<span class="legend-share">({$pct(share(segment.count), 1)})</span>
+				</li>
+			{/each}
+		</ul>
+	{/if}
 </div>
 
 <style>
@@ -130,8 +133,7 @@
 		border-left: 1px solid var(--surface-card);
 	}
 
-	.segment[data-pattern='hatch'],
-	.swatch[data-pattern='hatch'] {
+	.segment[data-pattern='hatch'] {
 		background: repeating-linear-gradient(
 			135deg,
 			var(--surface-muted) 0 3px,
@@ -179,14 +181,6 @@
 		gap: var(--space-2);
 		font-size: var(--font-size-xs);
 		color: var(--text-muted);
-	}
-
-	.swatch {
-		width: var(--space-3);
-		height: var(--space-3);
-		flex-shrink: 0;
-		background: var(--segment-color);
-		border: 1px solid var(--border-default);
 	}
 
 	.legend-value {

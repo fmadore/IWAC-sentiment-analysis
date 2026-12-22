@@ -181,6 +181,12 @@
 /* -----------------------------------------------------------------------------
    Table Styling
    ----------------------------------------------------------------------------- */
+/* What a page change scrolls back to (utils/tableScroll.ts): the header is
+   sticky, so the browser has to stop short of it. */
+.table-anchor {
+	scroll-margin-top: calc(var(--header-height) + var(--space-3));
+}
+
 .table-container {
 	border-radius: var(--radius-panel);
 	/* `auto`, not `hidden`: when the content column is narrow (e.g. beside the

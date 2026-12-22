@@ -30,6 +30,7 @@
 	import ComparisonCSVExportButton from '#lib/components/ui/ComparisonCSVExportButton.svelte';
 	import SentimentBadge from '#lib/components/common/SentimentBadge.svelte';
 	import { createPagination } from '#lib/utils/pagination.svelte.js';
+	import { resetScrollOn } from '#lib/utils/tableScroll.js';
 
 	/** Eight columns need the large breakpoint; below it, cards only. */
 	const narrow = $derived(isBelowLarge());
@@ -211,7 +212,15 @@
 	</div>
 
 	{#if layout === 'table'}
-		<div class="table-container comparison-table-wrapper">
+		<div
+			class="table-container comparison-table-wrapper"
+			{@attach resetScrollOn(() => [
+				pagination.currentPage,
+				pagination.itemsPerPage,
+				viewOptionsState.comparisonSort,
+				viewOptionsState.comparisonOrder
+			])}
+		>
 			<table class="table">
 				<thead>
 					<!-- Row backgrounds live on the cells, not the rows: a `tr` fill sits

@@ -22,6 +22,7 @@
 	import SentimentBadge from '#lib/components/common/SentimentBadge.svelte';
 	import { updateURL } from '#lib/stores/url/index.js';
 	import { createPagination } from '#lib/utils/pagination.svelte.js';
+	import { resetScrollOn, revealTable } from '#lib/utils/tableScroll.js';
 	import {
 		compareBy,
 		dateKey,
@@ -51,7 +52,7 @@
 	/** Six columns fit from the first breakpoint up; below it, cards. */
 	const compact = $derived(isCompact());
 
-	let tableContainerRef = $state<HTMLElement | undefined>();
+	let tableHead = $state<HTMLElement>();
 
 	function selectArticle(article: Article, event?: MouseEvent) {
 		articleState.selected = article;
@@ -161,27 +162,26 @@
 		);
 	});
 
-	function scrollToTop() {
-		tableContainerRef?.scrollIntoView({
-			behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
-				? 'instant'
-				: 'smooth',
-			block: 'start'
-		});
-	}
-
 	const pagination = createPagination({
 		state: paginationURLState('table'),
 		totalItems: () => searched.length,
 		initialItemsPerPage: 50,
 		itemsPerPageOptions: [25, 50, 100, 200],
 		maxVisiblePages: () => (compact ? 3 : 7),
-		onPageChange: () => setTimeout(scrollToTop, 100)
+		onPageChange: () => revealTable(tableHead)
 	});
 
 	const paginatedArticles = $derived(
 		sortedArticles.slice(pagination.startIndex, pagination.endIndex)
 	);
+
+	/** Both layouts scroll in their own box. */
+	const scrollKey = () => [
+		pagination.currentPage,
+		pagination.itemsPerPage,
+		viewOptionsState.tableSort,
+		viewOptionsState.tableOrder
+	];
 
 	function detailLabel(article: Article): string {
 		return $t.audit.articleDetails.replace('{title}', article['o:title'] ?? '');
@@ -219,7 +219,7 @@
 	<p class="sr-only" aria-live="polite" aria-atomic="true">{searchAnnouncement}</p>
 
 	{#if searched.length > 0}
-		<div bind:this={tableContainerRef} class="mb-4">
+		<div bind:this={tableHead} class="table-anchor mb-4">
 			<TableControls
 				{pagination}
 				total={searched.length}
@@ -259,7 +259,7 @@
 				</button>
 			</div>
 
-			<ul class="card-list">
+			<ul class="card-list" {@attach resetScrollOn(scrollKey)}>
 				{#each paginatedArticles as article (article['o:id'])}
 					<ArticleCard
 						title={article['o:title'] ?? $t.table.untitled}
@@ -272,7 +272,7 @@
 				{/each}
 			</ul>
 		{:else}
-			<div class="table-container">
+			<div class="table-container" {@attach resetScrollOn(scrollKey)}>
 				<table class="table">
 					<thead>
 						<tr>

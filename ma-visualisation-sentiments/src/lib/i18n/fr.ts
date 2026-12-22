@@ -1221,7 +1221,6 @@ export const fr: Translations = {
 		arbiterRole: 'Juge tiers',
 		samplingFrameNote:
 			'L’arbitre n’a pas examiné tout le corpus. Il a examiné les articles sur lesquels le panel se contredit quant au caractère favorable ou hostile de la couverture : chaque pourcentage ci-dessous ne vaut donc que là où un tel désaccord existe déjà. Aucun ne mesure quel modèle est meilleur sur l’ensemble du corpus.',
-		articlesEvaluated: 'articles examinés',
 		multiple: 'Plusieurs aussi proches',
 		none: 'Aucune proche',
 		overallVerdictsNote: 'Un verdict par article, sur les trois dimensions à la fois',

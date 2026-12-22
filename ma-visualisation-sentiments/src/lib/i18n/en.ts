@@ -1221,7 +1221,6 @@ export const en = {
 		arbiterRole: 'Third-party judge',
 		samplingFrameNote:
 			'The arbiter did not review the whole corpus. It reviewed the articles where the panel contradicts itself about whether the coverage is favourable or hostile, so every percentage below holds only where such a disagreement already exists. None of them measures which model is better across the corpus as a whole.',
-		articlesEvaluated: 'articles reviewed',
 		multiple: 'Several equally close',
 		none: 'None close',
 		overallVerdictsNote: 'One verdict per article, across all three dimensions at once',
