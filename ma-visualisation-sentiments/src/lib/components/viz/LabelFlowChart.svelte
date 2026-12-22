@@ -36,6 +36,7 @@
 		subjectivityColors,
 		centralityColors,
 		chartColors,
+		CHART_FONT_FLOOR,
 		getTooltipConfig
 	} from '#lib/utils/chartTheme.js';
 
@@ -101,6 +102,24 @@
 		title: $t.agreement.flowTitle,
 		subtitle: headingSubtitle
 	}));
+
+	/**
+	 * The Sankey's horizontal frame, in px. The series and the column headings
+	 * above it both read this: a heading laid out on its own terms (it used to
+	 * be `justify-content: space-between`) drifts from its column.
+	 */
+	const frame = $derived(
+		isMobile ? { left: 8, right: 84, node: 10 } : { left: 24, right: 128, node: 14 }
+	);
+	/** `.chart-container` pads its canvas; the headings carry the same padding. */
+	let headingWidth = $state<number>(0);
+	const pitch = $derived(
+		(headingWidth - frame.left - frame.right - frame.node) / Math.max(1, models.length - 1)
+	);
+	/** Below this column width a model name cannot sit over its column, even wrapped. */
+	const MIN_NAME_PITCH = 76;
+	const numbered = $derived(headingWidth > 0 && pitch < MIN_NAME_PITCH);
+
 	let options = $derived.by(() => {
 		const currentT = $t;
 
@@ -134,9 +153,9 @@
 					type: 'sankey',
 					top: isMobile ? 24 : 20,
 					bottom: isMobile ? 34 : 40,
-					left: isMobile ? '4%' : '3%',
-					right: isMobile ? '18%' : '13%',
-					nodeWidth: isMobile ? 10 : 14,
+					left: frame.left,
+					right: frame.right,
+					nodeWidth: frame.node,
 					nodeGap: isMobile ? 6 : 10,
 					// Fixed layout: `justify` would let ECharts reorder the columns, and
 					// the columns are the models, in a stated order.
@@ -153,7 +172,9 @@
 							show: !isMobile || node.depth === models.length - 1,
 							formatter: () => displayCategory(node.category),
 							color: chartColors.text.muted,
-							fontSize: isMobile ? 9 : 11,
+							fontSize: CHART_FONT_FLOOR,
+							width: frame.right - 8,
+							overflow: 'truncate',
 							fontFamily: '"Public Sans", sans-serif'
 						}
 					})),
@@ -183,10 +204,28 @@
 	<ChartHeading title={$t.agreement.flowTitle} subtitle={headingSubtitle} />
 {/if}
 {#if flow.nodes.length > 0}
-	<div class="flow-columns">
-		{#each modelNames as name, index (models[index])}
-			<span class="flow-column">{name}</span>
-		{/each}
+	{#if numbered}
+		<!-- No room for names over the columns: number them, and say what the
+		     numbers are. -->
+		<ol class="flow-key">
+			{#each modelNames as name, index (models[index])}
+				<li><span class="flow-number" aria-hidden="true">{index + 1}</span> {name}</li>
+			{/each}
+		</ol>
+	{/if}
+	<div class="flow-heading" aria-hidden={numbered ? 'true' : undefined}>
+		<div
+			class="flow-columns"
+			bind:clientWidth={headingWidth}
+			style="--flow-left: {frame.left}px; --flow-right: {frame.right}px; --flow-node: {frame.node}px; --flow-gaps: {Math.max(
+				1,
+				models.length - 1
+			)}"
+		>
+			{#each modelNames as name, index (models[index])}
+				<span class="flow-column">{numbered ? index + 1 : name}</span>
+			{/each}
+		</div>
 	</div>
 
 	<div
@@ -221,15 +260,35 @@
 		no category axis, and zrender text would not be selectable or translated
 		by anything a screen reader reaches.
 	*/
+	.flow-heading {
+		padding-inline: var(--space-2);
+	}
+
+	/* One track per gap between columns, so a heading starts exactly where its
+	   column does; the last heading takes the inset where the labels go. */
 	.flow-columns {
-		display: flex;
-		justify-content: space-between;
-		gap: var(--space-2);
-		margin-bottom: var(--space-2);
-		padding: 0 var(--space-2);
+		display: grid;
+		grid-template-columns:
+			var(--flow-left)
+			repeat(
+				var(--flow-gaps),
+				calc((100% - var(--flow-left) - var(--flow-right) - var(--flow-node)) / var(--flow-gaps))
+			)
+			minmax(0, 1fr);
+		align-items: end;
+	}
+
+	.flow-column:first-child {
+		grid-column-start: 2;
 	}
 
 	.flow-column {
+		padding-right: var(--space-2);
+		overflow-wrap: anywhere;
+	}
+
+	.flow-column,
+	.flow-number {
 		font-family: var(--font-mono);
 		font-size: var(--font-size-eyebrow);
 		font-weight: var(--font-weight-semibold);
@@ -238,11 +297,20 @@
 		color: var(--text-muted);
 	}
 
-	.flow-column:first-child {
-		text-align: left;
+	.flow-key {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-1) var(--space-3);
+		margin: 0 0 var(--space-3);
+		padding: 0 var(--space-2);
+		list-style: none;
+		font-size: var(--font-size-xs);
+		color: var(--text-secondary);
 	}
 
-	.flow-column:last-child {
-		text-align: right;
+	@media (min-width: 640px) {
+		.flow-heading {
+			padding-inline: var(--space-4);
+		}
 	}
 </style>

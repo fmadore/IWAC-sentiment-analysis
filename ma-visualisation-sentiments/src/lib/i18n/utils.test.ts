@@ -7,7 +7,9 @@ import {
 	formatDate,
 	getSentimentLabels,
 	translateSentimentValue,
-	translateSubjectivityScore
+	translateSubjectivityScore,
+	formatPercent,
+	shareDigits
 } from './utils';
 
 describe('the "not annotated" bucket', () => {
@@ -111,5 +113,15 @@ describe('fmtDate', () => {
 		} finally {
 			currentLanguage.set(initial);
 		}
+	});
+});
+
+describe('shareDigits', () => {
+	it('keeps one decimal under 10% so a small share is not printed as zero', () => {
+		const text = (fraction: number) => formatPercent(fraction, shareDigits(fraction), 'en');
+		expect(text(45 / 12348)).toBe('0.4%');
+		expect(text(0.0949)).toBe('9.5%');
+		expect(text(0.734)).toBe('73%');
+		expect(text(0)).toBe('0%');
 	});
 });

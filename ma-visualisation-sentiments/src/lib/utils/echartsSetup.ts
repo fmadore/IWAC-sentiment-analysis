@@ -38,7 +38,10 @@ import {
 	// Polar coordinates back the Hijri seasonality chart's cycle layout.
 	PolarComponent,
 	// Reference lines (the neutral marker on the newspaper ranking chart).
-	MarkLineComponent
+	MarkLineComponent,
+	// The veil over low-n years in the trends charts' share mode. A component
+	// left out here is dropped from the option with a console warning, no error.
+	MarkAreaComponent
 } from 'echarts/components';
 import { LabelLayout, UniversalTransition } from 'echarts/features';
 import { CanvasRenderer } from 'echarts/renderers';
@@ -64,6 +67,7 @@ function ensureRegistered(): void {
 		VisualMapComponent,
 		PolarComponent,
 		MarkLineComponent,
+		MarkAreaComponent,
 		LabelLayout,
 		UniversalTransition,
 		CanvasRenderer

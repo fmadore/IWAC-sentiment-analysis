@@ -43,7 +43,7 @@
 			<img src={asset(currentDataset.logo)} alt="{currentDataset.name} logo" class="dataset-logo" />
 		{/if}
 		<span class="picker-label">
-			{currentDataset?.name || 'Select Dataset'}
+			{currentDataset?.name || $t.datasets.selectModel}
 		</span>
 	{/snippet}
 

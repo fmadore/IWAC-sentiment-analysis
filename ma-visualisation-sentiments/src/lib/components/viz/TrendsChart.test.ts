@@ -36,7 +36,13 @@ vi.mock('#lib/utils/csv.js', async (importOriginal) => ({
 	}
 }));
 
+import { use } from 'echarts/core';
+import { SVGRenderer } from 'echarts/renderers';
+import type { EChartsOption } from 'echarts';
 import { articleState, datasetState } from '#lib/stores/index.js';
+import { viewOptionsState } from '#lib/stores/view-options.svelte.js';
+import { chartColors } from '#lib/utils/chartTheme.js';
+import { init } from '#lib/utils/echartsSetup.js';
 import TrendsChart from './TrendsChart.svelte';
 
 function article(id: number, year: string, polarite: string): Article {
@@ -208,5 +214,63 @@ describe('TrendsChart', () => {
 			{ seriesName: 'Positive', value: 1, color: '#E3AD4B', axisValue: '2010' }
 		]);
 		expect(html).not.toMatch(/[▲△■▽▼○]/);
+	});
+});
+
+/**
+ * The low-n veil, drawn by the app's own `init`. A component missing from
+ * `echartsSetup` is dropped with a console message and nothing else, so only
+ * rendering the option shows whether the band exists. The SVG renderer runs
+ * without a canvas; the component registrations are the app's.
+ */
+describe('TrendsChart low-n shading', () => {
+	afterEach(() => {
+		viewOptionsState.polarityTrend = 'count';
+	});
+
+	/** Widths of the shapes painted in the veil's colour. */
+	function veilWidths(option: EChartsOption): number[] {
+		use([SVGRenderer]);
+		const instance = init(null, null, { renderer: 'svg', ssr: true, width: 800, height: 400 });
+		instance.setOption({ ...option, animation: false });
+		const svg = instance.renderToSVGString();
+		instance.dispose();
+
+		return [...svg.matchAll(/<polygon points="([^"]+)"([^>]*)>/g)]
+			.filter(([, , attributes]) => attributes.includes(`fill="${chartColors.background.dark}"`))
+			.map(([, points]) => {
+				const xs = points
+					.split(' ')
+					.filter((_, index) => index % 2 === 0)
+					.map(Number);
+				return Math.max(...xs) - Math.min(...xs);
+			});
+	}
+
+	/** Forty rated articles in every year but 1965, which has two. */
+	function corpus(): Article[] {
+		let id = 0;
+		return ['1963', '1964', '1965', '1966', '1967'].flatMap((year) =>
+			Array.from({ length: year === '1965' ? 2 : 40 }, () => article(++id, year, 'Positif'))
+		);
+	}
+
+	it('paints a band with a width over a single low-n year in share mode', async () => {
+		viewOptionsState.polarityTrend = 'share';
+		loadArticles(corpus());
+		renderChart();
+		await tick();
+
+		const widths = veilWidths(chart.props!.options as unknown as EChartsOption);
+		expect(widths).toHaveLength(1);
+		expect(widths[0]).toBeGreaterThan(50);
+	});
+
+	it('paints none in count mode', async () => {
+		loadArticles(corpus());
+		renderChart();
+		await tick();
+
+		expect(veilWidths(chart.props!.options as unknown as EChartsOption)).toEqual([]);
 	});
 });

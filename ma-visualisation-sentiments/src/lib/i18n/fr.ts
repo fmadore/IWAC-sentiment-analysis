@@ -449,7 +449,7 @@ export const fr: Translations = {
 			'Journaux classés selon leur note moyenne sur la dimension choisie. Les intervalles de confiance à 95 % décrivent l’incertitude au sein de cet échantillon de notes. Ils ne prennent pas en compte la sélection archivistique, les articles manquants ni les erreurs d’annotation ; cette collection n’est pas un échantillon aléatoire de toute la production journalistique.',
 		chartTitle: 'Classement des journaux',
 		chartSubtitle: 'Moyenne et IC à 95 % · journaux comptant au moins {min} articles évalués',
-		netPolarity: 'Polarité nette',
+		meanPolarity: 'Polarité moyenne',
 		meanSubjectivity: 'Subjectivité moyenne',
 		meanCentrality: 'Centralité moyenne',
 		confidenceInterval: 'IC à 95 %',
@@ -461,6 +461,10 @@ export const fr: Translations = {
 		positiveShare: 'Part positive',
 		negativeShare: 'Part négative',
 		netShare: 'Part nette (positive − négative)',
+		// Toggle labels for the three share measures; the chart title spells them out.
+		positiveShort: '% positif',
+		negativeShort: '% négatif',
+		netShort: 'Net %',
 		proportionSubtitle:
 			'Part et IC à 95 % (Wilson ; part nette : approximation normale) · journaux comptant au moins {min} articles évalués',
 		measureGroup: 'Mesure',
@@ -674,7 +678,7 @@ export const fr: Translations = {
 	trends: {
 		lowSampleBand: 'n < {min}',
 		lowSampleNote:
-			'En mode part, les années ombrées reposent sur moins de {min} articles évalués : un seul article y déplace les bandes de plus de trois points de pourcentage. L’infobulle donne le n de chaque année.',
+			'En mode part, l’ombrage signale les années de moins de {min} articles évalués, où un seul article déplace les bandes de plus de trois points de pourcentage. Il s’étend jusqu’à l’année voisine de chaque côté, car les bandes relient un point annuel au suivant. L’infobulle donne le n de chaque année.',
 		subtitle: 'Comment les notes évoluent au fil des années, pour le corpus et pour chaque journal.'
 	},
 

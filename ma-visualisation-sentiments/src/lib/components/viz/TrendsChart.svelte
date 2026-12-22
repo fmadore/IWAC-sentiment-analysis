@@ -19,6 +19,7 @@
 	import { t, currentLanguage } from '#lib/i18n/index.js';
 	import { formatNumber } from '#lib/i18n/utils.js';
 	import { isLowN, LOW_N_THRESHOLD } from '#lib/utils/stats.js';
+	import { lowSampleRanges } from '#lib/utils/lowSampleRanges.js';
 	import ChartDataTable from '../common/ChartDataTable.svelte';
 	import ChartTypeToggle from './ChartTypeToggle.svelte';
 	import { createTrendTooltipFormatter, polarityGlyphKeys } from '#lib/utils/chartFormatters.js';
@@ -42,7 +43,8 @@
 		getDataZoomConfig,
 		getLineSeriesStyle,
 		getEmphasisConfig,
-		chartColors
+		chartColors,
+		CHART_FONT_FLOOR
 	} from '#lib/utils/chartTheme.js';
 
 	interface TrendsChartProps {
@@ -136,23 +138,6 @@
 			)
 		)
 	);
-	/** Contiguous runs of low-n years, as [first, last] pairs for markArea. */
-	function lowSampleRanges(years: string[], low: string[]): Array<[string, string]> {
-		const ranges: Array<[string, string]> = [];
-		let start: string | null = null;
-		let previous: string | null = null;
-		for (const year of years) {
-			if (low.includes(year)) {
-				start ??= year;
-				previous = year;
-			} else if (start !== null && previous !== null) {
-				ranges.push([start, previous]);
-				start = null;
-			}
-		}
-		if (start !== null && previous !== null) ranges.push([start, previous]);
-		return ranges;
-	}
 
 	let options = $derived.by(() => {
 		const currentT = $t; // Capture current translations for reactive updates
@@ -198,7 +183,7 @@
 									show: !isMobile,
 									position: 'insideTop' as const,
 									color: chartColors.text.muted,
-									fontSize: 10,
+									fontSize: CHART_FONT_FLOOR,
 									formatter: currentT.trends.lowSampleBand.replace(
 										'{min}',
 										formatNumber(LOW_N_THRESHOLD, currentLang)
@@ -246,7 +231,7 @@
 					rotate: isMobile ? 45 : 0
 				}
 			},
-			yAxis: isShare ? getShareYAxis(isMobile) : getCountYAxis(isMobile),
+			yAxis: isShare ? getShareYAxis(isMobile, currentLang) : getCountYAxis(isMobile, currentLang),
 			series: series,
 			dataZoom: getDataZoomConfig(isMobile)
 		} as EChartsOption;

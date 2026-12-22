@@ -12,7 +12,7 @@
 	import SlidersHorizontalIcon from '@lucide/svelte/icons/sliders-horizontal';
 	import { extremeState } from '#lib/stores/index.js';
 	import { viewOptionsState } from '#lib/stores/view-options.svelte.js';
-	import { num, pct } from '#lib/i18n/utils.js';
+	import { num, pct, shareDigits } from '#lib/i18n/utils.js';
 
 	// Props
 	interface Props {
@@ -54,7 +54,8 @@
 		if (!data) return '';
 		const count = data.analysis[category]?.articles.length ?? 0;
 		const total = data.statistics.total_articles;
-		return ` (${$num(count)} · ${$pct(total > 0 ? count / total : 0, 0)})`;
+		const share = total > 0 ? count / total : 0;
+		return ` (${$num(count)} · ${$pct(share, shareDigits(share))})`;
 	}
 
 	/** Category names, spelled out so every catalogue key is read literally. */
@@ -118,10 +119,10 @@
 				<span class="control-label" id="keyword-type-label">
 					{$t.extremeAnalysis.selectKeywordType}
 				</span>
-				<div class="btn-group-toggle">
+				<div class="segmented">
 					<button
 						type="button"
-						class="btn-toggle"
+						class="segmented-btn"
 						data-active={selectedKeywordType === 'subject'}
 						onclick={() => handleKeywordTypeChange('subject')}
 						aria-pressed={selectedKeywordType === 'subject'}
@@ -130,7 +131,7 @@
 					</button>
 					<button
 						type="button"
-						class="btn-toggle"
+						class="segmented-btn"
 						data-active={selectedKeywordType === 'spatial'}
 						onclick={() => handleKeywordTypeChange('spatial')}
 						aria-pressed={selectedKeywordType === 'spatial'}
@@ -146,10 +147,10 @@
 				<span class="control-label" id="keyword-ranking-label">
 					{$t.extremeAnalysis.ranking}
 				</span>
-				<div class="btn-group-toggle">
+				<div class="segmented">
 					<button
 						type="button"
-						class="btn-toggle"
+						class="segmented-btn"
 						data-active={viewOptionsState.keywordRanking === 'count'}
 						onclick={() => (viewOptionsState.keywordRanking = 'count')}
 						aria-pressed={viewOptionsState.keywordRanking === 'count'}
@@ -158,7 +159,7 @@
 					</button>
 					<button
 						type="button"
-						class="btn-toggle"
+						class="segmented-btn"
 						data-active={viewOptionsState.keywordRanking === 'distinctive'}
 						onclick={() => (viewOptionsState.keywordRanking = 'distinctive')}
 						aria-pressed={viewOptionsState.keywordRanking === 'distinctive'}
@@ -205,7 +206,7 @@
 		background: var(--sentiment-extreme-bg);
 		border: 1px solid var(--sentiment-extreme-border);
 		/* Lucide strokes with currentColor, so the wrapper tints the glyph. */
-		color: var(--sentiment-extreme-accent);
+		color: var(--sentiment-extreme);
 	}
 
 	/* Controls stack vertically: this component only renders inside the
@@ -269,45 +270,13 @@
 		color: var(--text-on-light);
 	}
 
-	/* Button Toggle Group */
-	.btn-group-toggle {
+	/* The rail is narrow: the options share its width. */
+	.controls-grid .segmented {
 		display: flex;
-		gap: 0;
-		border-radius: var(--radius-panel);
-		overflow: hidden;
-		background: var(--surface-subtle);
-		border: 1px solid var(--border-hover);
 	}
 
-	.btn-toggle {
+	.controls-grid .segmented-btn {
 		flex: 1;
-		padding: var(--space-2) var(--space-3-5);
-		border: none;
-		background: transparent;
-		color: var(--text-secondary);
-		font-size: var(--font-size-sm);
-		font-weight: var(--font-weight-medium);
-		transition:
-			background-color var(--timing-fast) var(--easing-default),
-			color var(--timing-fast) var(--easing-default);
-		cursor: pointer;
-		position: relative;
-		overflow: hidden;
-	}
-
-	.btn-toggle:not(:last-child) {
-		border-right: 1px solid var(--border-hover);
-	}
-
-	.btn-toggle:hover {
-		background: var(--surface-hover);
-		color: var(--text-primary);
-	}
-
-	.btn-toggle[data-active='true'] {
-		background: var(--sentiment-extreme-bg);
-		color: var(--sentiment-extreme-accent);
-		font-weight: var(--font-weight-semibold);
 	}
 
 	/* Number Input */
@@ -357,7 +326,6 @@
 		}
 
 		.select-input,
-		.btn-toggle,
 		.number-input {
 			font-size: var(--font-size-xs);
 			padding: var(--space-1-5) var(--space-2-5);
@@ -372,7 +340,6 @@
 	/* Reduced motion */
 	@media (prefers-reduced-motion: reduce) {
 		.select-input,
-		.btn-toggle,
 		.number-input {
 			transition: none;
 		}

@@ -12,6 +12,9 @@
  * - Responsive font sizing utilities
  */
 
+import type { Language } from '#lib/i18n/index.js';
+import { formatNumber, formatPercent } from '#lib/i18n/utils.js';
+
 // =============================================================================
 // SEMANTIC COLORS - Using CSS custom property values
 // =============================================================================
@@ -74,6 +77,25 @@ export const centralityColors = {
 } as const;
 
 /**
+ * Sequential ramp for a share between 0 and 100% (the agreement matrix): the
+ * centrality ambers over an opaque dark first step near the card surface.
+ *
+ * Every stop is opaque and lighter than the one before it. The first stop used
+ * to be the heatmap stripe, white at 2% alpha: zrender interpolates the
+ * channels and the alpha separately, so the low end passed through light grey
+ * and a 9% cell painted brighter than a 22% one. The palette test asserts the
+ * order over the interpolated ramp.
+ */
+export const sequentialShareRamp = [
+	'#1A1E25', // oklch(0.235 0.015 260)
+	centralityColors['Non abordé'],
+	centralityColors.Marginal,
+	centralityColors.Secondaire,
+	centralityColors.Central,
+	centralityColors['Très central']
+] as const;
+
+/**
  * Arbiter verdict colors. Reuses comparison-palette steel-blue for model A/B
  * to avoid implying that "model A wins" is positive (green) — verdicts are
  * descriptive, not evaluative. 'both' is the warm arbiter amber; 'neither'
@@ -98,24 +120,29 @@ export const arbiterConfidenceColors = {
 } as const;
 
 /**
- * Categorical palette for multi-series charts (countries, journals, etc.).
+ * Categorical palette for multi-series charts (models, countries, journals).
  * EXPLICITLY avoids the polarity reds and greens so a journal series can
- * never be confused with a sentiment series. Muted, low-to-medium chroma —
- * categorical encoding shouldn't shout. Hues spaced ≥40° apart.
+ * never be confused with a sentiment series. Muted, low-to-medium chroma:
+ * categorical encoding shouldn't shout.
+ *
+ * The first six are the ones on screen together (a six-model panel, the
+ * countries), so they are kept at least 8 apart pairwise (OKLab ΔE × 100, a
+ * floor `chartTheme.palette.test.ts` asserts). Teal and sea green used to hold
+ * positions 2 and 5 at 3.4 apart, so Mistral and Qwen shared a colour.
  */
 export const seriesColorPalette = [
-	'#6DABDF', // steel blue
-	'#50BFBE', // teal
-	'#E3AD4B', // amber
-	'#C38ECF', // muted magenta
-	'#5DC0A7', // sea green (cooler than polarity green)
-	'#9FA5E3', // dusty violet
-	'#E7A875', // ochre
-	'#6EB1BD', // slate
-	'#C9B773', // wheat
-	'#D48AAD', // muted rose (cooler than polarity red)
-	'#84B3CA', // pale steel
-	'#A0BC86' // sage
+	'#6DABDF', // oklch(0.72 0.10 245) steel blue
+	'#50BFBE', // oklch(0.74 0.10 195) teal
+	'#E3AD4B', // oklch(0.78 0.13 80) amber
+	'#C38ECF', // oklch(0.72 0.11 320) muted magenta
+	'#F3A3BB', // oklch(0.80 0.10 0) light pink (paler and cooler than polarity red)
+	'#938AE4', // oklch(0.68 0.13 287) violet
+	'#E7A875', // oklch(0.78 0.10 60) ochre
+	'#6EB1BD', // oklch(0.72 0.07 210) slate
+	'#C9B773', // oklch(0.78 0.09 95) wheat
+	'#D48AAD', // oklch(0.72 0.10 350) muted rose (cooler than polarity red)
+	'#84B3CA', // oklch(0.74 0.06 230) pale steel
+	'#A0BC86' // oklch(0.76 0.08 130) sage
 ] as const;
 
 /**
@@ -209,8 +236,13 @@ export const chartColors = {
 // THEME CONFIGURATION HELPERS
 // =============================================================================
 
+/** The smallest type anywhere in the app (DESIGN.md, the Eyebrow Rule), charts included. */
+export const CHART_FONT_FLOOR = 11;
+
 /**
- * Get responsive font size based on mobile state
+ * Font size per role and layout, in px. Nothing falls below
+ * `CHART_FONT_FLOOR`: a compact chart shows fewer ticks and truncated names,
+ * never smaller type.
  */
 export function getFontSize(
 	isMobile: boolean,
@@ -218,11 +250,11 @@ export function getFontSize(
 ): number {
 	const sizes = {
 		title: { mobile: 12, desktop: 16 },
-		label: { mobile: 9, desktop: 11 },
-		legend: { mobile: 10, desktop: 12 },
-		tooltip: { mobile: 10, desktop: 12 }
+		label: { mobile: CHART_FONT_FLOOR, desktop: CHART_FONT_FLOOR },
+		legend: { mobile: CHART_FONT_FLOOR, desktop: 12 },
+		tooltip: { mobile: 12, desktop: 12 }
 	};
-	return isMobile ? sizes[type].mobile : sizes[type].desktop;
+	return Math.max(CHART_FONT_FLOOR, isMobile ? sizes[type].mobile : sizes[type].desktop);
 }
 
 /**
@@ -321,6 +353,29 @@ export function getAxisLabelStyle(isMobile: boolean) {
 }
 
 /**
+ * Label style for a category axis that names every row (newspapers). Long
+ * names end in an ellipsis; the row's tooltip carries the full name.
+ */
+export function getRowLabelStyle(isMobile: boolean) {
+	return {
+		...getAxisLabelStyle(isMobile),
+		interval: 0,
+		width: isMobile ? 112 : 200,
+		overflow: 'truncate' as const,
+		ellipsis: '…'
+	};
+}
+
+/**
+ * Tick density for a horizontal value axis. Five or more numbers do not fit
+ * side by side under a phone-width plot and used to print over one another, so
+ * the compact layout asks for about three intervals. Spread at axis level.
+ */
+export function getHorizontalTicks(isMobile: boolean) {
+	return isMobile ? { splitNumber: 3 } : {};
+}
+
+/**
  * Common split line style for grid
  */
 export function getSplitLineStyle() {
@@ -336,8 +391,11 @@ export function getSplitLineStyle() {
  * Integer count value-axis. The standard y-axis for "number of articles"
  * charts: whole-number ticks only, themed axis/split lines, floored labels.
  * Previously duplicated verbatim across the bar/line chart components.
+ *
+ * Pass `lang` so the ticks group their thousands like every other number on
+ * the page; without it they print bare digits.
  */
-export function getCountYAxis(isMobile: boolean) {
+export function getCountYAxis(isMobile: boolean, lang?: Language) {
 	return {
 		type: 'value' as const,
 		minInterval: 1,
@@ -345,7 +403,9 @@ export function getCountYAxis(isMobile: boolean) {
 		splitLine: getSplitLineStyle(),
 		axisLabel: {
 			...getAxisLabelStyle(isMobile),
-			formatter: (value: number) => Math.floor(value).toString()
+			hideOverlap: true,
+			formatter: (value: number) =>
+				lang ? formatNumber(Math.floor(value), lang) : Math.floor(value).toString()
 		}
 	};
 }
@@ -353,9 +413,10 @@ export function getCountYAxis(isMobile: boolean) {
 /**
  * Percentage y-axis for 100%-stacked ("share") chart modes. Pinned to 0-100 so
  * the band boundaries stay comparable between years instead of rescaling to
- * whatever the data happens to reach.
+ * whatever the data happens to reach. `lang` localises the ticks (`50 %` in
+ * French).
  */
-export function getShareYAxis(isMobile: boolean) {
+export function getShareYAxis(isMobile: boolean, lang?: Language) {
 	return {
 		type: 'value' as const,
 		min: 0,
@@ -364,7 +425,8 @@ export function getShareYAxis(isMobile: boolean) {
 		splitLine: getSplitLineStyle(),
 		axisLabel: {
 			...getAxisLabelStyle(isMobile),
-			formatter: (value: number) => `${value}%`
+			hideOverlap: true,
+			formatter: (value: number) => (lang ? formatPercent(value / 100, 0, lang) : `${value}%`)
 		}
 	};
 }
@@ -442,7 +504,7 @@ export function getDataZoomConfig(isMobile: boolean) {
 			textStyle: {
 				color: chartColors.text.muted,
 				fontFamily: '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace',
-				fontSize: isMobile ? 10 : 11
+				fontSize: CHART_FONT_FLOOR
 			},
 			dataBackground: {
 				lineStyle: {
