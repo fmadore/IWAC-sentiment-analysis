@@ -319,3 +319,39 @@ test('map place, dimension and camera restore together', async ({ page }) => {
 	await page.goBack();
 	await expect(page.locator('.place-popup h3')).toHaveText('Abidjan');
 });
+
+test('the map survives its own camera events and switches place in one click', async ({ page }) => {
+	// maplibre-gl 6.19 broke the Svelte wrapper on the first `move` after `load`:
+	// the popup had already rendered, so a test that only looked for it passed
+	// while every visitor got the error page. Wait for the map to be ready, then
+	// require a camera change to complete.
+	const errors: string[] = [];
+	page.on('pageerror', (error) => errors.push(error.message));
+	await page.goto('?view=map&dataset=luna&lang=en&placeId=269&mapCamera=-4,5.35,5');
+	await expect(page.locator('#map-panel')).toHaveAttribute('data-map-ready', 'true', {
+		timeout: 30_000
+	});
+	await page.getByRole('button', { name: 'Zoom in' }).click();
+	await expect(page).toHaveURL(/mapCamera=-4[^&]*%2C6\.000/);
+	await expect(page.getByRole('heading', { level: 1, name: 'Map', exact: true })).toBeVisible();
+
+	const canvas = page.locator('.maplibregl-canvas');
+	const box = (await canvas.boundingBox())!;
+	const popup = page.locator('.place-popup h3');
+	await expect(popup).toHaveText('Abidjan');
+	// Find another bubble by the pointer cursor the hover handler sets.
+	let found = false;
+	for (let x = 60; x < box.width - 60 && !found; x += 24) {
+		for (let y = 60; y < box.height - 40 && !found; y += 24) {
+			if (Math.hypot(x - box.width / 2, y - box.height / 2) < 200) continue;
+			await page.mouse.move(box.x + x, box.y + y);
+			found = (await canvas.evaluate((el) => el.style.cursor)) === 'pointer';
+		}
+	}
+	expect(found).toBe(true);
+	await page.mouse.down();
+	await page.mouse.up();
+	await expect(popup).toBeVisible();
+	await expect(popup).not.toHaveText('Abidjan');
+	expect(errors).toEqual([]);
+});

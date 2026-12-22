@@ -57,7 +57,7 @@
 		Popup
 	} from 'svelte-maplibre-gl';
 	import 'maplibre-gl/dist/maplibre-gl.css';
-	import type { LngLatLike, MapLayerMouseEvent } from 'maplibre-gl';
+	import type { LngLatLike, MapLayerMouseEvent, MapMouseEvent } from 'maplibre-gl';
 	import type { FeatureCollection } from 'geojson';
 	import { articleState, datasetState } from '#lib/stores/index.js';
 	import { placeState, loadPlaces, retryPlaces } from '#lib/stores/places.svelte.js';
@@ -76,6 +76,7 @@
 	import MapLegend, { BUBBLE_OPACITY, BUBBLE_OPACITY_LOW_N } from './MapLegend.svelte';
 
 	const PLACE_SOURCE = 'iwac-places';
+	const PLACE_LAYER = 'iwac-place-bubbles';
 	const WORLD_SOURCE = 'iwac-world';
 
 	/** The whole inhabited world, minus the polar caps nothing is tagged in. */
@@ -234,11 +235,15 @@
 		tabButtons[next]?.focus();
 	}
 
-	function onPlaceClick(event: MapLayerMouseEvent) {
-		const feature = event.features?.[0];
-		if (!feature) return;
-		const id = feature.properties?.id as number;
-		viewOptionsState.placeId = id;
+	/**
+	 * One handler on the map decides both outcomes of a click: a bubble selects
+	 * its place, the background clears the selection. The popup's own
+	 * `closeOnClick` is off, because it fired on the same click that chose the
+	 * next bubble and won, so moving from one place to another took two clicks.
+	 */
+	function onMapClick(event: MapMouseEvent) {
+		const [feature] = event.target.queryRenderedFeatures(event.point, { layers: [PLACE_LAYER] });
+		viewOptionsState.placeId = Number(feature?.properties?.id ?? 0);
 	}
 
 	const popupPosition = $derived<LngLatLike | undefined>(
@@ -248,8 +253,16 @@
 	/** Stats for the active dimension of the place in the popup. */
 	const selectedStat = $derived(selected ? selected.stats[viewOptionsState.mapDimension] : null);
 
+	/**
+	 * Means are aggregated on ranks 1-5 for every dimension; polarity is shown
+	 * on the −2..+2 scale the Newspapers view uses, so one place's figure can be
+	 * read against one newspaper's.
+	 */
 	function formatMean(mean: number | null): string {
-		return mean === null ? '—' : $dec(mean, 2);
+		if (mean === null) return '—';
+		if (viewOptionsState.mapDimension !== 'polarity') return $dec(mean, 2);
+		const centred = mean - 3;
+		return `${centred > 0 ? '+' : ''}${$dec(centred, 2)}`;
 	}
 </script>
 
@@ -295,12 +308,14 @@
 			role="tabpanel"
 			aria-labelledby="map-tab-{viewOptionsState.mapDimension}"
 			aria-describedby="map-keyboard-note"
+			data-map-ready={mapReady}
 			{@attach resetMapOnUnmount}
 		>
 			<MapLibre
 				bind:map
 				onload={() => (mapReady = true)}
 				onmoveend={saveCamera}
+				onclick={onMapClick}
 				class="map-canvas"
 				autoloadGlobalCss={false}
 				attributionControl={false}
@@ -321,6 +336,7 @@
 
 				<GeoJSONSource id={PLACE_SOURCE} data={points}>
 					<CircleLayer
+						id={PLACE_LAYER}
 						paint={{
 							'circle-radius': radiusExpression,
 							'circle-color': colorExpression,
@@ -336,14 +352,18 @@
 							'circle-stroke-color': '#0A0D12',
 							'circle-stroke-opacity': 0.8
 						}}
-						onclick={onPlaceClick}
 						onmousemove={onPlaceHover}
 						onmouseleave={onPlaceLeave}
 					/>
 				</GeoJSONSource>
 
 				{#if selected && popupPosition}
-					<Popup lnglat={popupPosition} closeButton onclose={() => (viewOptionsState.placeId = 0)}>
+					<Popup
+						lnglat={popupPosition}
+						closeButton
+						closeOnClick={false}
+						onclose={() => (viewOptionsState.placeId = 0)}
+					>
 						<div class="place-popup">
 							<h3 class="popup-title">{selected.title}</h3>
 							<p class="popup-count">

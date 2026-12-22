@@ -417,6 +417,12 @@ forces runes mode on `node_modules`: a Dependabot bump shipping a legacy
   verbatim without the sibling, so it would die on its first import — in
   production only, since dev serves the sibling. The emitted chunk is referenced
   relative to the importing chunk, so the deploy sub-path resolves on its own
+- **`svelte-maplibre-gl` reads MapLibre's private camera, so the two move
+  together.** `maplibre-gl` 6.19 changed those internals and wrapper 2.2.1 threw on
+  the first `move` after `load`: every visitor got the error page from 2026-11-29,
+  while CI stayed green because the popup it checked rendered a second earlier.
+  Never bump one without running the "map survives its own camera events" e2e
+  test, which waits for `data-map-ready` and a completed camera change
 - `map` is the only view with a heavyweight dependency — **368 kB gzipped**, more
   than the rest of the vendor bundle combined — so it sits behind a memoized
   dynamic `import()` in `ViewContent.svelte`. Keep it that way, and check the
