@@ -6,7 +6,10 @@ in what they select and which provider they call. Everything after that is the
 same, and used to be copied between them until the copies drifted. It lives
 here once:
 
-* the session lock and `.env` loading;
+* the session lock, `.env` loading and the mapping of a refused run to exit 2;
+* the source reads (`load_run_scores`, `load_run_texts`), the fingerprint
+  binding (`panel_fingerprint`), the published envelope (`panel_metadata`) and
+  the staged public write (`publish_arbiter_file`);
 * **which source revisions to read** (`plan_revisions`): a run resuming a
   populated file reads the revisions recorded in it unless another revision is
   explicitly requested, because the fingerprints hash them and upstream HEAD
@@ -29,18 +32,20 @@ metadata builder.
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import os
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import partial
 from importlib import metadata as importlib_metadata
 from pathlib import Path
 from typing import Any
 
 from tqdm import tqdm
 
-from .arbiter_judges import ArbiterUsage
+from .arbiter_cache import three_way_cache_fingerprint
 from .arbiter_lifecycle import (
     CacheUnreadableError,
     PanelCache,
@@ -48,10 +53,15 @@ from .arbiter_lifecycle import (
     load_recorded_failures,
     resolve_blind_permutation,
 )
-from .arbiter_prompt import DEFAULT_PROMPT_VERSION, PROMPT_VERSIONS
+from .arbiter_prompt import ARBITER_MAX_INPUT_CHARS, DEFAULT_PROMPT_VERSION, PROMPT_VERSIONS
+from .arbiter_selection import SelectionError, attach_full_text, check_text_coverage
+from .arbiter_usage import ArbiterUsage
 from .contract import SentimentContract
-from .publication import publication_lock
+from .publication import publication_lock, publish_json_files
 from .source import (
+    HF_FULL_REPO_ID,
+    HF_REPO_ID,
+    SourceScopeError,
     get_base_article_ids,
     load_iwac_dataset_source,
     load_iwac_full_text_source,
@@ -136,6 +146,15 @@ def run_locked(staging: Path, label: str, run: Callable[[], int], logger: loggin
             return run()
     except BlockingIOError as error:
         logger.error("Another %s run holds the cache lock: %s", label, error)
+        return EXIT_REFUSED
+
+
+def exit_code(run: Callable[[], int], logger: logging.Logger) -> int:
+    """``run()``'s exit code, or 2 with a one-line reason when it refuses to start."""
+    try:
+        return run()
+    except (ArbiterRunError, CacheUnreadableError, SelectionError, SourceScopeError) as error:
+        logger.error("%s", error)
         return EXIT_REFUSED
 
 
@@ -403,9 +422,194 @@ def load_panel_texts(revision: str | None) -> tuple[dict[str, str], str]:
     return source.texts, source.revision
 
 
+@dataclass(frozen=True)
+class RunScores:
+    """The selection's input: the scoped records and the revisions a run reads."""
+
+    records: list[dict]
+    revision: str
+    # What to ask the private mirror for, decided with the scores revision.
+    text_request: str | None
+
+
+def load_run_scores(
+    args: argparse.Namespace,
+    paths: Sequence[Path],
+    load_records: Callable[[str | None], tuple[list[dict], str]],
+    logger: logging.Logger,
+) -> RunScores:
+    """Plan both source revisions, then read the scores.
+
+    ``paths`` are the arbiter files a run may resume, the public one first (see
+    `recorded_revisions`).
+    """
+    recorded, recorded_in = recorded_revisions(*paths)
+    request = plan_revisions(
+        source_flag=args.source_revision,
+        text_flag=args.text_revision,
+        recorded=recorded,
+        recorded_in=recorded_in,
+    )
+    logger.info("Scores revision: %s — %s", request.scores or "HEAD", request.scores_reason)
+    logger.info("Text revision: %s — %s", request.text or "HEAD", request.text_reason)
+    try:
+        records, revision = load_records(request.scores)
+    except Exception as error:
+        raise ArbiterRunError(f"Failed to load dataset: {error}") from error
+    return RunScores(records, revision, request.text)
+
+
+@dataclass(frozen=True)
+class RunTexts:
+    """The framed articles joined to the private mirror's text."""
+
+    articles: list[dict]
+    missing: list[str]
+    texts: dict[str, str]
+    revision: str
+
+
+def load_run_texts(
+    framed: list[dict],
+    request: str | None,
+    load_texts: Callable[[str | None], tuple[dict[str, str], str]],
+    logger: logging.Logger,
+) -> RunTexts:
+    """Join the private text onto ``framed``; a broken join is an error, a gap a warning."""
+    try:
+        texts, revision = load_texts(request)
+    except Exception as error:
+        raise ArbiterRunError(
+            f"Failed to load article text from the private mirror: {error}"
+        ) from error
+    with_text, missing = attach_full_text(framed, texts)
+    check_text_coverage(missing, len(framed))
+    if missing:
+        logger.warning(
+            "%d framed article(s) have no text even in %s and were skipped (e.g. %s)",
+            len(missing),
+            HF_FULL_REPO_ID,
+            ", ".join(missing[:5]),
+        )
+    return RunTexts(with_text, missing, texts, revision)
+
+
+# ============================================================================
+# Fingerprint, envelope and public write
+# ============================================================================
+
+
+def panel_fingerprint(
+    contract: SentimentContract,
+    arbiter_model: str,
+    source_revision: str,
+    text_revision: str,
+    prompt_version: str = DEFAULT_PROMPT_VERSION,
+) -> Callable[[dict], str]:
+    """The v2 hasher bound to one judge, one prompt and both source revisions.
+
+    Same function and key set for every judge: the judge's model and panel are
+    inside the digest, so two judges' fingerprints can never collide.
+    """
+    return partial(
+        three_way_cache_fingerprint,
+        arbiter_model=arbiter_model,
+        source_revision=require_revision(source_revision, HF_REPO_ID),
+        text_revision=require_revision(text_revision, HF_FULL_REPO_ID),
+        max_input_chars=ARBITER_MAX_INPUT_CHARS,
+        contract=contract,
+        prompt_version=prompt_version,
+    )
+
+
+def panel_metadata(
+    contract: SentimentContract,
+    *,
+    arbiter_model: str,
+    panel: Sequence[str],
+    permutation: Mapping[str, str],
+    note: str,
+    selection: Mapping[str, Any],
+    counts: Mapping[str, int],
+    source_revision: str,
+    text_revision: str,
+    effort: str,
+    prompt_version: str,
+    usage: ArbiterUsage | None = None,
+    judge: Mapping[str, Any] | None = None,
+) -> dict:
+    """The self-documenting envelope of a panel arbiter file (``generated`` is the runner's).
+
+    ``judge`` holds what only a second judge records (its name, developer,
+    provider, recusal). The key order is the published file's: a test rebuilds
+    that file's envelope through here and compares the serialised text.
+    """
+    return {
+        # Cumulative over every run that contributed to the file: seeded from
+        # the published record, so a resumed run adds to it and a run that
+        # makes no call leaves it as it was.
+        "usage": usage.as_metadata() if usage else {},
+        "arbiter_model": arbiter_model,
+        **(judge or {}),
+        "mode": contract.arbiter["mode"],
+        "effort": effort,
+        "blind_evaluation": True,
+        "models": list(panel),
+        "model_names": {model_id: contract.model_names[model_id] for model_id in panel},
+        # label -> model id. Verdicts are stored under the labels; this is the
+        # only place that resolves them back to a model.
+        "blind_permutation": dict(permutation),
+        "note": note,
+        "selection": dict(selection),
+        "total_articles": counts["total"],
+        "successful_evaluations": counts["successful"],
+        "failed_evaluations": counts["failed"],
+        "refused_evaluations": counts.get("refused", 0),
+        "articles_without_text": counts.get("missing_text", 0),
+        "contract_schema_version": contract.schema_version,
+        "analysis_version": contract.analysis_version,
+        "cache_schema_version": contract.arbiter["cacheSchemaVersion"],
+        "prompt_version": prompt_version,
+        # Two repositories, two revisions: scores from the public projection,
+        # article text from the private mirror.
+        "source": {
+            "scores": {"repository": HF_REPO_ID, "revision": source_revision},
+            "text": {"repository": HF_FULL_REPO_ID, "revision": text_revision},
+        },
+        "legacy_cache_adopted": 0,
+    }
+
+
+def publish_arbiter_file(
+    path: str | Path,
+    evaluations: list[dict],
+    metadata: dict,
+    *,
+    staging: Path,
+    check: Callable[[dict], None],
+) -> None:
+    """Publish one arbiter file through the shared staged path, ``check``ed first.
+
+    Waits for the writer lock rather than failing: a concurrent export must not
+    cost a run the paid verdicts it is about to save.
+    """
+    output = Path(path)
+    publish_json_files(
+        output.parent,
+        staging,
+        {output.name: {"metadata": metadata, "evaluations": evaluations}},
+        validate=lambda stage: check(json.loads((stage / output.name).read_text(encoding="utf-8"))),
+        blocking=True,
+    )
+
+
 # ============================================================================
 # The run
 # ============================================================================
+
+
+# ``(blind permutation, counts, usage) -> metadata``; ``generated`` is added later.
+MetadataBuilder = Callable[[dict[str, str], dict[str, int], ArbiterUsage], dict]
 
 
 def _now() -> str:
@@ -429,7 +633,7 @@ class PanelRun:
     prompt_version: str
     source: dict[str, str]
     save_results: Callable[[Path, list[dict], dict], None]
-    build_metadata: Callable[[dict[str, int], ArbiterUsage], dict]
+    build_metadata: MetadataBuilder
     usage: ArbiterUsage
     logger: logging.Logger
     missing_text: int = 0
@@ -458,7 +662,7 @@ class PanelRun:
         prompt_version: str,
         source: dict[str, str],
         save_results: Callable[[Path, list[dict], dict], None],
-        build_metadata: Callable[[dict[str, int], ArbiterUsage], dict],
+        build_metadata: MetadataBuilder,
         usage_provider: str,
         logger: logging.Logger,
         missing_text: int = 0,
@@ -528,6 +732,10 @@ class PanelRun:
                 "are not billed again (--retry-failed re-attempts them)",
                 run.skipped_failures,
             )
+        logger.info(
+            "Blind assignment: %s",
+            ", ".join(f"{label.upper()}={model_id}" for label, model_id in permutation.items()),
+        )
         return run
 
     # -- bookkeeping ---------------------------------------------------------
@@ -579,7 +787,7 @@ class PanelRun:
 
     def metadata(self) -> dict:
         """The envelope for the current state; ``generated`` survives a no-op."""
-        body = self.build_metadata(self.counts(), self.usage)
+        body = self.build_metadata(self.permutation, self.counts(), self.usage)
         sdk_versions = self._sdk_versions()
         if sdk_versions:
             body["sdk_versions"] = sdk_versions
@@ -928,17 +1136,26 @@ __all__ = [
     "ArbiterRunError",
     "CacheUnreadableError",
     "EvaluationResult",
+    "MetadataBuilder",
     "PanelRun",
     "RevisionError",
     "RevisionRequest",
+    "RunScores",
+    "RunTexts",
     "add_run_arguments",
     "confirm_api_calls",
+    "exit_code",
     "load_env",
     "load_panel_records",
     "load_panel_texts",
+    "load_run_scores",
+    "load_run_texts",
+    "panel_fingerprint",
+    "panel_metadata",
     "plan_revisions",
     "positive_int",
     "positive_limit",
+    "publish_arbiter_file",
     "recorded_revisions",
     "require_revision",
     "run_locked",

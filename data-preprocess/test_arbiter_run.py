@@ -14,7 +14,6 @@ from types import SimpleNamespace
 
 import pytest
 from iwac_preprocess import CONTRACT_V2, arbiter_run, source
-from iwac_preprocess.arbiter_judges import PROVIDER_ANTHROPIC, ArbiterUsage
 from iwac_preprocess.arbiter_lifecycle import CACHE_FILENAME, CacheUnreadableError
 from iwac_preprocess.arbiter_prompt import BLIND_LABELS, display_order
 from iwac_preprocess.arbiter_run import (
@@ -27,6 +26,7 @@ from iwac_preprocess.arbiter_run import (
     EvaluationResult,
     PanelRun,
     RevisionError,
+    panel_metadata,
     plan_revisions,
     recorded_revisions,
     require_revision,
@@ -38,9 +38,18 @@ from iwac_preprocess.arbiter_selection import (
     check_text_coverage,
     resolve_threshold,
 )
+from iwac_preprocess.arbiter_usage import PROVIDER_ANTHROPIC, ArbiterUsage
+from test_arbiter_evaluation_v2 import arbiter as opus
 from test_arbiter_evaluation_v2 import valid_response
 
 PANEL = list(CONTRACT_V2.arbiter_model_ids)
+PUBLISHED = (
+    Path(__file__).resolve().parents[1]
+    / "ma-visualisation-sentiments"
+    / "static"
+    / "data"
+    / "iwac_arbiter_evaluations_v2.json"
+)
 
 # ---------------------------------------------------------------------------
 # Revisions
@@ -115,17 +124,41 @@ def test_a_paid_run_refuses_an_unknown_revision(value):
 
 
 def test_the_published_file_records_revisions_a_resume_can_read():
-    published = (
-        Path(__file__).resolve().parents[1]
-        / "ma-visualisation-sentiments"
-        / "static"
-        / "data"
-        / "iwac_arbiter_evaluations_v2.json"
-    )
-    (scores, text), where = recorded_revisions(published)
-    assert where == published
+    (scores, text), where = recorded_revisions(PUBLISHED)
+    assert where == PUBLISHED
     assert scores == "943f303b91ba9eb0adbf52126432e6316ddc0ef9"
     assert text == "5d67ae620b2368fb010f397ad9ac492cf484d8e0"
+
+
+def test_the_shared_envelope_rebuilds_the_published_metadata_byte_for_byte():
+    """Key order included: a reordered envelope would rewrite the published file."""
+    published = json.loads(PUBLISHED.read_text(encoding="utf-8"))["metadata"]
+    source_revision = published["source"]["scores"]["revision"]
+    text_revision = published["source"]["text"]["revision"]
+    rebuilt = panel_metadata(
+        CONTRACT_V2,
+        arbiter_model=published["arbiter_model"],
+        panel=PANEL,
+        permutation=published["blind_permutation"],
+        note=opus.NOTE,
+        selection=published["selection"],
+        counts={
+            "total": published["total_articles"],
+            "successful": published["successful_evaluations"],
+            "failed": published["failed_evaluations"],
+            "refused": published["refused_evaluations"],
+            "missing_text": published["articles_without_text"],
+        },
+        source_revision=source_revision,
+        text_revision=text_revision,
+        effort=published["effort"],
+        prompt_version=published["prompt_version"],
+        usage=ArbiterUsage.from_metadata(published["usage"], PROVIDER_ANTHROPIC),
+    )
+    rebuilt = {"generated": published["generated"], **rebuilt}
+    if "sdk_versions" in published:
+        rebuilt["sdk_versions"] = published["sdk_versions"]
+    assert json.dumps(rebuilt, ensure_ascii=False) == json.dumps(published, ensure_ascii=False)
 
 
 # ---------------------------------------------------------------------------
@@ -146,7 +179,6 @@ def open_run(tmp_path: Path, selected: list[dict], **overrides) -> tuple[PanelRu
             json.dumps({"metadata": metadata, "evaluations": rows}), encoding="utf-8"
         )
 
-    holder: dict = {}
     options = {
         "cache_path": tmp_path / "staging" / CACHE_FILENAME,
         "output_path": tmp_path / "out.json",
@@ -157,9 +189,9 @@ def open_run(tmp_path: Path, selected: list[dict], **overrides) -> tuple[PanelRu
         "prompt_version": "v2.3.0",
         "source": {"scores": "s", "text": "t"},
         "save_results": save,
-        "build_metadata": lambda counts, usage: {
+        "build_metadata": lambda permutation, counts, usage: {
             "effort": "medium",
-            "blind_permutation": holder["run"].permutation,
+            "blind_permutation": permutation,
             "prompt_version": "v2.3.0",
             "source": {"scores": {"revision": "s"}, "text": {"revision": "t"}},
             "successful_evaluations": counts["successful"],
@@ -171,9 +203,7 @@ def open_run(tmp_path: Path, selected: list[dict], **overrides) -> tuple[PanelRu
         "logger": arbiter_run.logging.getLogger("test-runner"),
         **overrides,
     }
-    run = PanelRun.open(**options)
-    holder["run"] = run
-    return run, saved
+    return PanelRun.open(**options), saved
 
 
 def row(article, analysis, key):
@@ -697,14 +727,7 @@ def test_two_presentation_orders_are_pinned_literally():
 
 
 def test_the_explicit_shuffle_is_the_one_cpython_performed():
-    published = (
-        Path(__file__).resolve().parents[1]
-        / "ma-visualisation-sentiments"
-        / "static"
-        / "data"
-        / "iwac_arbiter_evaluations_v2.json"
-    )
-    ids = [row["article_id"] for row in json.loads(published.read_text("utf-8"))["evaluations"]]
+    ids = [row["article_id"] for row in json.loads(PUBLISHED.read_text("utf-8"))["evaluations"]]
     for article_id in ids:
         expected = list(BLIND_LABELS)
         random.Random(str(article_id)).shuffle(expected)

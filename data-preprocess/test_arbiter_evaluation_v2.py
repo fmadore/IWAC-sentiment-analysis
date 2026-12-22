@@ -26,9 +26,11 @@ from iwac_preprocess import (
     arbiter_run,
     arbiter_schema,
     arbiter_selection,
+    three_way_cache_fingerprint,
 )
 from iwac_preprocess.arbiter_judges import PROVIDER_ANTHROPIC, ArbiterUsage
 from iwac_preprocess.arbiter_selection import RULE_SPREAD, SPREAD_KEYS, ThresholdError
+from iwac_preprocess.source import HF_FULL_REPO_ID, HF_REPO_ID
 from pydantic import TypeAdapter, ValidationError
 
 
@@ -47,13 +49,13 @@ MODEL_IDS = arbiter.MODEL_IDS
 # One label per contract model, in contract order. Every fixture below derives
 # its labels from this rather than spelling out a/b/c, so growing the panel is a
 # one-line change here instead of a rewrite.
-PERMUTATION = dict(zip(arbiter.BLIND_LABELS, MODEL_IDS, strict=True))
+PERMUTATION = dict(zip(arbiter_prompt.BLIND_LABELS, MODEL_IDS, strict=True))
 
 
 def rotated_permutation(offset: int = 1) -> dict[str, str]:
     """A permutation that is deliberately *not* the contract order."""
     rotated = MODEL_IDS[offset:] + MODEL_IDS[:offset]
-    return dict(zip(arbiter.BLIND_LABELS, rotated, strict=True))
+    return dict(zip(arbiter_prompt.BLIND_LABELS, rotated, strict=True))
 
 
 # ---------------------------------------------------------------------------
@@ -247,12 +249,12 @@ def test_a_narrowed_rule_does_not_change_the_stored_spread():
         "arbiter_model": "claude-opus-5",
         "source_revision": "r1",
         "text_revision": "r2",
-        "max_input_chars": arbiter.ARBITER_MAX_INPUT_CHARS,
+        "max_input_chars": arbiter_prompt.ARBITER_MAX_INPUT_CHARS,
         "contract": CONTRACT_V2,
     }
-    assert arbiter.three_way_cache_fingerprint(
+    assert three_way_cache_fingerprint(
         {**wide, "OCR": "t"}, **options
-    ) == arbiter.three_way_cache_fingerprint({**narrow, "OCR": "t"}, **options)
+    ) == three_way_cache_fingerprint({**narrow, "OCR": "t"}, **options)
 
 
 def test_threshold_can_be_raised():
@@ -333,8 +335,8 @@ def test_no_limit_and_a_limit_above_the_count_keep_everything_in_corpus_order():
 
 
 def test_there_is_one_blind_label_per_panel_model():
-    assert len(arbiter.BLIND_LABELS) == len(MODEL_IDS)
-    assert arbiter_schema.PREFERENCE_VALUES == (*arbiter.BLIND_LABELS, "multiple", "none")
+    assert len(arbiter_prompt.BLIND_LABELS) == len(MODEL_IDS)
+    assert arbiter_schema.PREFERENCE_VALUES == (*arbiter_prompt.BLIND_LABELS, "multiple", "none")
 
 
 def test_a_stored_permutation_is_reused_verbatim():
@@ -347,8 +349,8 @@ def test_a_stored_permutation_is_reused_verbatim():
 
 def test_a_malformed_or_stale_permutation_is_redrawn():
     short = dict(list(PERMUTATION.items())[:-1])
-    duplicated = {**PERMUTATION, arbiter.BLIND_LABELS[-1]: MODEL_IDS[0]}
-    foreign = {**PERMUTATION, arbiter.BLIND_LABELS[-1]: "chatgpt"}
+    duplicated = {**PERMUTATION, arbiter_prompt.BLIND_LABELS[-1]: MODEL_IDS[0]}
+    foreign = {**PERMUTATION, arbiter_prompt.BLIND_LABELS[-1]: "chatgpt"}
     for metadata in (
         {},
         {"blind_permutation": short},
@@ -356,7 +358,7 @@ def test_a_malformed_or_stale_permutation_is_redrawn():
         {"blind_permutation": foreign},
     ):
         drawn = arbiter_lifecycle.resolve_blind_permutation(metadata, MODEL_IDS)
-        assert set(drawn) == set(arbiter.BLIND_LABELS)
+        assert set(drawn) == set(arbiter_prompt.BLIND_LABELS)
         assert sorted(drawn.values()) == sorted(MODEL_IDS)
 
 
@@ -407,7 +409,7 @@ def test_prompt_binds_each_label_to_its_permuted_analysis():
     permutation = rotated_permutation(2)
     prompt = arbiter.create_arbiter_prompt(prompt_article(), permutation)
 
-    for label in arbiter.BLIND_LABELS:
+    for label in arbiter_prompt.BLIND_LABELS:
         heading = f"## Analyse {label.upper()} :"
         assert prompt.count(heading) == 1
         block = prompt.split(heading, 1)[1].split("## Analyse", 1)[0]
@@ -425,10 +427,10 @@ def test_prompt_order_varies_by_article_so_position_bias_is_not_a_model_effect()
         article_id: arbiter_prompt.display_order(article_id)
         for article_id in ("1", "2", "3", "4", "5")
     }
-    assert any(order != list(arbiter.BLIND_LABELS) for order in orders.values())
+    assert any(order != list(arbiter_prompt.BLIND_LABELS) for order in orders.values())
     assert len({tuple(order) for order in orders.values()}) > 1
     for order in orders.values():
-        assert sorted(order) == sorted(arbiter.BLIND_LABELS)
+        assert sorted(order) == sorted(arbiter_prompt.BLIND_LABELS)
 
 
 def test_prompt_order_is_stable_for_one_article_so_a_rerun_reproduces_it():
@@ -441,7 +443,7 @@ def test_prompt_says_so_when_the_article_text_is_cut():
     assert "Texte tronqué" not in short
 
     long = arbiter.create_arbiter_prompt(
-        prompt_article("a" * (arbiter.ARBITER_MAX_INPUT_CHARS + 1)), PERMUTATION
+        prompt_article("a" * (arbiter_prompt.ARBITER_MAX_INPUT_CHARS + 1)), PERMUTATION
     )
     assert "Texte tronqué" in long
 
@@ -463,10 +465,10 @@ def test_prompt_renders_subjectivity_with_the_v2_label_wording():
 
 def test_prompt_truncates_article_text_to_the_paid_input_limit():
     marker = "end-marker"
-    text = "a" * (arbiter.ARBITER_MAX_INPUT_CHARS + 10) + marker
+    text = "a" * (arbiter_prompt.ARBITER_MAX_INPUT_CHARS + 10) + marker
     prompt = arbiter.create_arbiter_prompt(prompt_article(text), PERMUTATION)
     assert marker not in prompt
-    assert "a" * arbiter.ARBITER_MAX_INPUT_CHARS in prompt
+    assert "a" * arbiter_prompt.ARBITER_MAX_INPUT_CHARS in prompt
 
 
 # ---------------------------------------------------------------------------
@@ -526,7 +528,7 @@ def message(parsed, stop_reason="end_turn", *, text=None, **extra):
 
 def test_every_blind_label_is_an_accepted_preference():
     """A verdict naming Analyse D or E must parse, or the panel is unusable."""
-    for label in arbiter.BLIND_LABELS:
+    for label in arbiter_prompt.BLIND_LABELS:
         verdict = {
             "justification": "Justification",
             "preferred": label,
@@ -1150,14 +1152,14 @@ def test_prune_cache_only_publishes_the_envelope_the_validator_expects(stub_pipe
     assert metadata["contract_schema_version"] == CONTRACT_V2.schema_version
     assert metadata["analysis_version"] == "v2"
     assert sorted(metadata["blind_permutation"].values()) == sorted(MODEL_IDS)
-    assert set(metadata["blind_permutation"]) == set(arbiter.BLIND_LABELS)
+    assert set(metadata["blind_permutation"]) == set(arbiter_prompt.BLIND_LABELS)
     assert metadata["selection"]["eligible_articles"] == 2
     # The published file has to document the rule this run actually used, not
     # just the contract's.
     assert metadata["selection"]["dimensions"] == list(arbiter.DIMENSIONS)
     assert metadata["selection"]["threshold"] == CONTRACT_V2.significant_spread_threshold
-    assert metadata["source"]["scores"]["repository"] == arbiter.HF_REPO_ID
-    assert metadata["source"]["text"]["repository"] == arbiter.HF_FULL_REPO_ID
+    assert metadata["source"]["scores"]["repository"] == HF_REPO_ID
+    assert metadata["source"]["text"]["repository"] == HF_FULL_REPO_ID
     # No OCR is ever serialised — the mirror's text stays private.
     assert "Texte un." not in json.dumps(payload, ensure_ascii=False)
 
@@ -1229,7 +1231,7 @@ def test_the_published_user_template_matches_the_prompt_the_script_assembles():
     template = read_ts_template("ARBITER_USER_PROMPT_TEMPLATE_V2")
     rendered = arbiter.create_arbiter_prompt(prompt_article(), PERMUTATION)
 
-    for label in arbiter.BLIND_LABELS:
+    for label in arbiter_prompt.BLIND_LABELS:
         assert f"## Analyse {label.upper()} :" in template
         assert f"## Analyse {label.upper()} :" in rendered
 
@@ -1271,7 +1273,6 @@ def test_main_returns_nonzero_when_the_private_mirror_is_unavailable(monkeypatch
 def test_the_script_uses_the_selection_modules_vocabulary_not_a_copy():
     assert arbiter.RULES is arbiter_selection.RULES
     assert arbiter.DIMENSIONS is arbiter_selection.DIMENSIONS
-    assert arbiter.BLIND_LABELS is arbiter_prompt.BLIND_LABELS
     assert arbiter.system_instruction is arbiter_prompt.system_instruction
 
 
@@ -1288,7 +1289,7 @@ def test_the_browser_resolves_verdicts_with_the_same_blind_labels():
     source = TYPES_TS.read_text(encoding="utf-8")
     match = re.search(r"export const ARBITER_BLIND_LABELS = \[([^\]]*)\] as const;", source)
     assert match, "ARBITER_BLIND_LABELS not found in types/data.ts"
-    assert tuple(re.findall(r"'([a-z])'", match.group(1))) == arbiter.BLIND_LABELS
+    assert tuple(re.findall(r"'([a-z])'", match.group(1))) == arbiter_prompt.BLIND_LABELS
 
 
 # ---------------------------------------------------------------------------

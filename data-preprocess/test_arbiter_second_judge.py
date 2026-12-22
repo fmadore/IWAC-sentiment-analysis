@@ -38,6 +38,7 @@ from iwac_preprocess.arbiter_judges import (
     format_estimate,
     judge_panel,
 )
+from iwac_preprocess.arbiter_run import panel_fingerprint
 from iwac_preprocess.arbiter_selection import (
     FLIP_NEGATIVE,
     FLIP_POSITIVE,
@@ -264,7 +265,7 @@ def fingerprint_options(model: str) -> dict:
 def test_a_second_judge_fingerprint_never_collides_with_a_published_one():
     (row,) = frame_rows([record(1, PUBLISHED_FLIP)])
     article = {**project_to_panel(row, PANEL, CONTRACT_V2), "OCR": "Texte.", "o:title": "T"}
-    ours = second.build_fingerprint(JUDGE, "rev", "text")(article)
+    ours = panel_fingerprint(CONTRACT_V2, JUDGE.model, "rev", "text")(article)
     assert ours == three_way_cache_fingerprint(article, **fingerprint_options(JUDGE.model))
     assert ours != three_way_cache_fingerprint(article, **fingerprint_options("claude-opus-5"))
 
@@ -274,7 +275,7 @@ def test_the_rows_selected_by_the_frame_do_not_move_the_fingerprint():
     (row,) = frame_rows([record(1, PUBLISHED_FLIP)])
     article = {**project_to_panel(row, PANEL, CONTRACT_V2), "OCR": "Texte."}
     bare = {key: article[key] for key in ("o:id", "o:title", "OCR", "analyses", "spread")}
-    hasher = second.build_fingerprint(JUDGE, "rev", "text")
+    hasher = panel_fingerprint(CONTRACT_V2, JUDGE.model, "rev", "text")
     assert hasher(article) == hasher(bare)
 
 
