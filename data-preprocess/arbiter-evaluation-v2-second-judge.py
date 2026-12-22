@@ -64,6 +64,7 @@ Output: ma-visualisation-sentiments/static/data/iwac_arbiter_evaluations_v2_<jud
 import argparse
 import os
 import random
+import re
 from dataclasses import asdict
 from datetime import date
 from functools import partial
@@ -164,8 +165,32 @@ STAGING_TEMPLATE = "arbiter-v2-{judge}"
 # Flattened once: the Interactions API takes a JSON Schema, not a class.
 RESPONSE_SCHEMA = inline_json_schema(ArbiterResponseV2)
 
-# Interaction states that mean the budget ran out before the answer did.
-TRUNCATED_STATUSES = frozenset({"incomplete", "budget_exceeded"})
+# Interaction states that mean the budget ran out before the answer did. The
+# last one is what a cut-off answer looks like with `automatic_continuation`
+# off (see `evaluate_with_gemini`).
+TRUNCATED_STATUSES = frozenset({"incomplete", "budget_exceeded", "requires_continuation"})
+
+# What an error says when the provider blocked the content. The interaction has
+# no finish reason or safety field: a block can only surface as an entry of
+# `errors`, or as the error of an output step.
+BLOCK_REASON = re.compile(
+    r"safety|prohibited|blocklist|blocked|spii|recitation|refus|content.?filter", re.IGNORECASE
+)
+
+
+def block_reason(interaction: Any) -> str | None:
+    """The provider's own words when it blocked an answer, or None if it gave no reason."""
+    errors = list(getattr(interaction, "errors", None) or [])
+    errors += [getattr(step, "error", None) for step in getattr(interaction, "steps", None) or []]
+    for error in errors:
+        if error is None:
+            continue
+        said = " ".join(
+            str(getattr(error, name, None) or "") for name in ("code", "message", "details")
+        ).strip()
+        if BLOCK_REASON.search(said):
+            return said
+    return None
 
 
 def output_filename(judge: JudgeSpec) -> str:
@@ -229,6 +254,12 @@ def evaluate_with_gemini(
     deterministic outcome of this input; transport failures are retried by the
     SDK before they reach this function. Usage is recorded as soon as the
     interaction returns, so an invalid answer is still billed.
+
+    `automatic_continuation=False` keeps one article to one paid request. The
+    SDK's default resumes a cut-off answer by itself, resending (and paying
+    for) the whole input on every hop, past `max_output_tokens`; and when a hop
+    failed, the completed ones went unrecorded. A cut-off answer is a
+    truncation here, so the failure breaker sees it.
     """
     article_id = str(article.get("o:id"))
     if not article.get("OCR"):
@@ -252,16 +283,24 @@ def evaluate_with_gemini(
             },
             service_tier=service_tier,
             store=False,
+            automatic_continuation=False,
         )
     except Exception as error:  # noqa: BLE001 - one bad article must not end the run
+        # `ContinuationInterruptedError` carries what the completed hops cost.
+        partial = getattr(error, "partial_interaction", None)
+        if partial is not None and usage is not None and rates is not None:
+            usage.add_gemini(getattr(partial, "usage", None), rates)
         logger.error("Judge call failed for article %s: %s", article_id, error)
         return EvaluationResult(OUTCOME_ERROR)
 
     # Recorded before any early return: a truncated call is billed like any other.
-    if usage is not None and rates is not None:
-        usage.add_gemini(getattr(interaction, "usage", None), rates)
-
     status = getattr(interaction, "status", None)
+    spent = getattr(interaction, "usage", None)
+    answered = status == "completed" or status in TRUNCATED_STATUSES
+    # A failed interaction that reports no usage was not billed; an answer was.
+    if usage is not None and rates is not None and (spent is not None or answered):
+        usage.add_gemini(spent, rates)
+
     if status in TRUNCATED_STATUSES:
         logger.error(
             "Article %s ended %s (max_output_tokens=%d); lower the thinking level",
@@ -278,9 +317,15 @@ def evaluate_with_gemini(
 
     text = getattr(interaction, "output_text", None)
     if not text:
-        # A completed interaction with no text is how a blocked answer surfaces.
-        logger.warning("Judge returned no text for article %s", article_id)
-        return EvaluationResult(OUTCOME_REFUSED)
+        # A refusal only when the provider says so. Refusals are neutral to the
+        # failure breaker, so calling every empty answer one would let a
+        # systematic fault bill the whole frame and exit 0.
+        reason = block_reason(interaction)
+        if reason:
+            logger.warning("Judge declined article %s: %s", article_id, reason)
+            return EvaluationResult(OUTCOME_REFUSED)
+        logger.error("Judge returned no text and no reason for article %s", article_id)
+        return EvaluationResult(OUTCOME_INVALID)
     try:
         parsed = ArbiterResponseV2.model_validate_json(text)
     except ValidationError as error:

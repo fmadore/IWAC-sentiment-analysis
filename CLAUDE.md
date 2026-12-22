@@ -170,6 +170,11 @@ it now reads the sizes from the contracts.
   one `parse` would build, `transform_schema()` over the model's
   `TypeAdapter(...).json_schema()`, and a test pins the request body
   byte-for-byte against `parse`, so an SDK upgrade that changes it fails there
+- **The Gemini judge passes `automatic_continuation=False`.** google-genai
+  resumes a cut-off answer by default, each hop a paid request resending the
+  input, and an interrupted resume lost its usage. `requires_continuation` is
+  therefore a truncation. An empty `completed` answer is `invalid` unless the
+  provider names a block reason: as a refusal it would bypass the breaker
 - **The blind labels are fixed for the run; the presentation order is not.**
   `display_order()` reshuffles the five blocks per article, seeded on the article
   id. Without it one model would sit first on every prompt and the judge's

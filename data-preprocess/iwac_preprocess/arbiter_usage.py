@@ -100,7 +100,8 @@ class ArbiterUsage:
 
     ``unmetered_calls`` counts billed calls whose usage the SDK did not expose;
     it appears in the metadata only when non-zero, so existing records keep
-    their exact shape.
+    their exact shape. The ``add_*`` methods count a missing or all-zero usage
+    there, so call them for every call that was billed, and only those.
     """
 
     provider: str
@@ -138,9 +139,7 @@ class ArbiterUsage:
         return usage
 
     def add_anthropic(self, usage: Any, rates: Rates = OPUS_5_RATES) -> None:
-        """Record one Messages API call. ``usage`` is the SDK's object or a dict."""
-        if usage is None:
-            return
+        """Record one billed Messages API call. ``usage`` is the SDK's object or a dict."""
 
         def count(name: str) -> int:
             value = usage.get(name) if isinstance(usage, dict) else getattr(usage, name, 0)
@@ -148,6 +147,9 @@ class ArbiterUsage:
 
         fresh, output = count("input_tokens"), count("output_tokens")
         write, read = count("cache_creation_input_tokens"), count("cache_read_input_tokens")
+        if not (fresh or output or write or read):
+            self.add_unmetered()
+            return
         self.calls += 1
         self.input_tokens += fresh
         self.output_tokens += output
@@ -156,9 +158,7 @@ class ArbiterUsage:
         self.usd += _anthropic_usd(fresh, output, write, read, rates)
 
     def add_gemini(self, usage: Any, rates: Rates) -> None:
-        """Record one Interactions API call, priced at the rates of the day."""
-        if usage is None:
-            return
+        """Record one billed Interactions API call, priced at the rates of the day."""
 
         def count(name: str) -> int:
             return int(getattr(usage, name, 0) or 0)
@@ -169,6 +169,9 @@ class ArbiterUsage:
         thought = count("total_thought_tokens")
         total = count("total_tokens")
         generated = total - total_input if total > total_input else output + thought
+        if not (total_input or generated):
+            self.add_unmetered()
+            return
 
         self.calls += 1
         self.input_tokens += total_input

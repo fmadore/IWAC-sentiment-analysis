@@ -790,6 +790,14 @@ def test_a_schema_violation_is_not_retried_and_is_billed():
     assert (totals.calls, totals.unmetered_calls, totals.output_tokens) == (1, 0, 40)
 
 
+def test_a_billed_answer_without_usage_is_counted_as_unmetered():
+    client = StubClient(message(valid_response(), usage=None))
+    totals = ArbiterUsage(PROVIDER_ANTHROPIC)
+    result = arbiter.evaluate_with_arbiter(client, prompt_article(), PERMUTATION, usage=totals)
+    assert result.outcome == arbiter.OUTCOME_OK
+    assert (totals.calls, totals.unmetered_calls) == (0, 1)
+
+
 def test_an_end_turn_with_no_text_is_invalid():
     client = StubClient(message(None))
     result = arbiter.evaluate_with_arbiter(client, prompt_article(), PERMUTATION)

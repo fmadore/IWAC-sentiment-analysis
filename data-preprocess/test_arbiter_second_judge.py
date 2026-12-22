@@ -406,14 +406,128 @@ def test_a_truncated_interaction_is_a_failure_and_still_billed():
         (interaction(status="failed"), "error"),
         (RuntimeError("network"), "error"),
         (interaction(text="{not json"), "invalid"),
-        (interaction(text=""), "refused"),
+        (interaction(text=""), "invalid"),
+        (interaction(status="requires_continuation", text='{"polarity"'), "truncated"),
     ],
-    ids=["failed", "raised", "invalid-json", "no-text"],
+    ids=["failed", "raised", "invalid-json", "no-text", "cut-off"],
 )
 def test_a_bad_response_is_classified_and_never_retried(response, outcome):
     client = FakeClient(response)
     assert evaluate(client).outcome == outcome
     assert len(client.calls) == 1
+
+
+def blocked(**fields):
+    return SimpleNamespace(**{**vars(interaction(text="")), **fields})
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        blocked(errors=[SimpleNamespace(code="content_blocked", message="Blocked: SAFETY")]),
+        blocked(steps=[SimpleNamespace(error=SimpleNamespace(code=7, message="RECITATION"))]),
+    ],
+    ids=["interaction-error", "step-error"],
+)
+def test_an_empty_answer_is_a_refusal_only_with_a_block_reason(response):
+    assert evaluate(FakeClient(response)).outcome == second.OUTCOME_REFUSED
+    unexplained = blocked(errors=[SimpleNamespace(code="internal", message="try again")])
+    assert evaluate(FakeClient(unexplained)).outcome == second.OUTCOME_INVALID
+
+
+@pytest.mark.parametrize(
+    ("response", "unmetered"),
+    [
+        (SimpleNamespace(status="completed", output_text=valid_json(), usage=None), 1),
+        (SimpleNamespace(status="incomplete", output_text=None, usage=None), 1),
+        (SimpleNamespace(status="completed", output_text="", usage=SimpleNamespace()), 1),
+        (SimpleNamespace(status="failed", output_text=None, usage=None), 0),
+        (RuntimeError("network"), 0),
+    ],
+    ids=["verdict", "truncated", "zero-counts", "failed", "raised"],
+)
+def test_a_billed_answer_without_usage_is_counted_as_unmetered(response, unmetered):
+    spent = ArbiterUsage(PROVIDER_GOOGLE)
+    evaluate(FakeClient(response), usage=spent)
+    assert (spent.calls, spent.unmetered_calls) == (0, unmetered)
+
+
+# -- the real SDK over a mock transport ---------------------------------------
+
+
+def sdk_reply(status: str, text: str | None, **extra) -> dict:
+    content = [{"type": "text", "text": text}] if text else []
+    return {
+        "id": "interaction-1",
+        "object": "interaction",
+        "model": "gemini-4-argon",
+        "status": status,
+        "steps": [{"type": "model_output", "content": content}],
+        "usage": {
+            "total_input_tokens": 7000,
+            "total_output_tokens": 900,
+            "total_thought_tokens": 700,
+            "total_tokens": 8600,
+        },
+        **extra,
+    }
+
+
+def sdk_client(replies: list[dict], sent: list[dict]):
+    """google-genai itself, answering from ``replies`` without a socket."""
+    import httpx2
+    from google import genai
+    from google.genai import types
+
+    answers = iter(replies)
+
+    def handler(request):
+        sent.append(json.loads(request.content))
+        return httpx2.Response(200, json=next(answers))
+
+    transport = httpx2.Client(transport=httpx2.MockTransport(handler))
+    return genai.Client(api_key="k", http_options=types.HttpOptions(httpx_client=transport))
+
+
+@pytest.mark.filterwarnings("ignore")  # the SDK warns once about the cut-off answer
+def test_the_real_sdk_sends_one_request_for_a_cut_off_answer():
+    """By default the SDK would resume it: more paid requests behind one call."""
+    sent: list[dict] = []
+    replies = [
+        sdk_reply("requires_continuation", '{"polarity"', continuation_token="t1"),
+        sdk_reply("completed", valid_json()),
+    ]
+    spent = ArbiterUsage(PROVIDER_GOOGLE)
+    result = evaluate(sdk_client(replies, sent), usage=spent)
+    assert result.outcome == second.OUTCOME_TRUNCATED
+    assert len(sent) == 1
+    assert (spent.calls, spent.input_tokens, spent.generated_tokens) == (1, 7000, 1600)
+
+
+def test_the_real_sdk_returns_a_verdict_and_keeps_the_client_flag_off_the_wire():
+    sent: list[dict] = []
+    spent = ArbiterUsage(PROVIDER_GOOGLE)
+    client = sdk_client([sdk_reply("completed", valid_json())], sent)
+    assert evaluate(client, usage=spent).outcome == second.OUTCOME_OK
+    (body,) = sent
+    assert body["store"] is False
+    assert "automatic_continuation" not in json.dumps(body)
+    assert spent.calls == 1
+
+
+def test_the_real_sdk_reports_an_empty_completed_answer_as_invalid():
+    client = sdk_client([sdk_reply("completed", None)], [])
+    assert evaluate(client).outcome == second.OUTCOME_INVALID
+
+
+def test_an_interrupted_continuation_still_records_what_it_cost():
+    from google.genai.errors import ContinuationInterruptedError
+
+    error = ContinuationInterruptedError.__new__(ContinuationInterruptedError)
+    error.partial_interaction = interaction(status="requires_continuation")
+    spent = ArbiterUsage(PROVIDER_GOOGLE)
+    assert evaluate(FakeClient(error), usage=spent).outcome == second.OUTCOME_ERROR
+    assert spent.calls == 1 and spent.usd > 0
 
 
 def test_an_article_without_text_is_never_sent():
@@ -711,6 +825,14 @@ def test_systematic_truncation_trips_the_failure_breaker(stub_pipeline, monkeypa
     assert len(client.calls) == 2
     assert "--max-consecutive-failures 2" in caplog.text
     assert output_of(stub_pipeline)["metadata"]["usage"]["calls"] == 2
+
+
+def test_systematically_empty_answers_trip_the_failure_breaker(stub_pipeline, monkeypatch):
+    """They used to count as refusals: every article billed, and an exit of 0."""
+    client = FakeClient(interaction(text=""))
+    monkeypatch.setitem(second.CLIENT_FACTORIES, "google", lambda api_key: client)
+    assert second.main(["--frame", "full", "--yes", "--max-consecutive-failures", "2"]) == 1
+    assert len(client.calls) == 2
 
 
 def test_a_rerun_after_failures_alone_resumes_their_revisions(stub_pipeline, monkeypatch, caplog):
