@@ -4,7 +4,7 @@ import {
 	secondJudgeFilename,
 	SECOND_JUDGE_IDS
 } from './arbiterV2.svelte';
-import { compareJudges } from '#lib/utils/arbiterV2.js';
+import { compareJudges } from '#lib/utils/judgeComparison.js';
 import { parseArbiterV2EvaluationData } from '#lib/data/validation.js';
 import {
 	ARBITER_PANEL_IDS,

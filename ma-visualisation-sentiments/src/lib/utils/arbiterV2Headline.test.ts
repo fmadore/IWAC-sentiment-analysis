@@ -26,7 +26,6 @@ import type {
 import {
 	arbiterMatchRates,
 	buildArbiterV2Rows,
-	compareJudges,
 	judgeSubjectiveCount,
 	loneDissenters,
 	ordinalRank,
@@ -35,6 +34,7 @@ import {
 	strictLoneSplits,
 	type ArbiterV2Row
 } from './arbiterV2';
+import { compareJudges } from './judgeComparison';
 
 const DATA_DIR = resolve(process.cwd(), 'static/data');
 

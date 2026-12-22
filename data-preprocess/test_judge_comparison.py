@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
 from iwac_preprocess import CONTRACT_V1, CONTRACT_V2
 from iwac_preprocess.judge_comparison import (
@@ -13,6 +16,11 @@ from iwac_preprocess.judge_comparison import (
     own_developer_affinity,
     valence_bands,
     weighted_kappa,
+)
+
+FIXTURE = (
+    Path(__file__).resolve().parents[1]
+    / "ma-visualisation-sentiments/src/lib/data/judge-comparison-fixtures.json"
 )
 
 
@@ -126,3 +134,30 @@ def test_affinity_reports_an_interval_for_the_difference_in_differences():
     gemma = result["match_rates"]["gemini-4-argon"]["gemma"]
     assert gemma["interval"][0] <= gemma["rate"] <= gemma["interval"][1]
     assert result["bootstrap"] == {"samples": 300, "seed": 3, "confidence": 0.95}
+
+
+def test_point_estimates_match_the_fixture_the_browser_reads():
+    """`src/lib/utils/judgeComparison.test.ts` asserts the same numbers."""
+    fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    verdicts, expected = fixture["verdicts"], fixture["expected"]
+    agreement = judge_agreement(
+        verdicts["first"], verdicts["second"], CONTRACT_V2, bootstrap_samples=0
+    )
+    for key, value in expected["agreement"].items():
+        assert agreement[key] == pytest.approx(value), key
+
+    result = own_developer_affinity(
+        {name: (fixture["developers"][name], verdicts[name]) for name in ("first", "second")},
+        fixture["ratings"],
+        CONTRACT_V2,
+        bootstrap_samples=0,
+    )
+    assert result["controls"] == expected["controls"]
+    for name, rates in expected["match_rates"].items():
+        for model_id, counts in rates.items():
+            actual = result["match_rates"][name][model_id]
+            assert {key: actual[key] for key in counts} == counts, (name, model_id)
+    for name, affinity in expected["affinity"].items():
+        for key, value in affinity.items():
+            actual = result["affinity"][name][key]
+            assert actual == (value if isinstance(value, list) else pytest.approx(value)), key

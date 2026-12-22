@@ -23,6 +23,10 @@
   How many articles were reviewed is stated once, in the sampling-frame note
   above (ArbiterCoverage), beside the corpus it is a share of.
 
+  A second judge (`second`) gets the same table. Its caveats differ: the
+  sentences about the published run's dissenter and tie-breaks were observed on
+  that run, so they are not repeated about another judge's.
+
   Nothing here counts the models: the table grows a row per model, and the
   bars and legends wrap.
 -->
@@ -52,9 +56,11 @@
 		data: ArbiterV2EvaluationData | null;
 		/** Articles in the corpus, for the frame's share; 0 while loading. */
 		corpusTotal: number;
+		/** The verdicts are a second judge's, not the published arbiter's. */
+		second?: boolean;
 	}
 
-	let { stats, rows, data, corpusTotal }: ArbiterV2StatsCardsProps = $props();
+	let { stats, rows, data, corpusTotal, second = false }: ArbiterV2StatsCardsProps = $props();
 
 	const judgedIds = $derived(stats.models.map((model) => model.modelId));
 	const recusedIds = $derived(
@@ -87,19 +93,19 @@
 	}
 
 	const dissentSentence = $derived.by(() => {
-		const [first, second] = dissent.models;
-		if (dissent.compared === 0 || !first || first.total === 0) return '';
+		const [first, next] = dissent.models;
+		if (second || dissent.compared === 0 || !first || first.total === 0) return '';
 		return $t.arbiterV2.loneDissenterNote
 			.replace('{model}', nameOf(first.modelId))
 			.replace('{count}', $num(first.total))
 			.replace('{total}', $num(dissent.compared))
 			.replace('{negative}', $num(first.negative))
-			.replace('{next}', $num(second?.total ?? 0));
+			.replace('{next}', $num(next?.total ?? 0));
 	});
 
 	const frameSentence = $derived.by(() => {
 		if (corpusTotal <= 0 || stats.totalEvaluated <= 0 || subjective.n === 0) return '';
-		return $t.arbiterV2.frameShareNote
+		return (second ? $t.judges.frameShare : $t.arbiterV2.frameShareNote)
 			.replace('{share}', $pct(stats.totalEvaluated / corpusTotal, 1))
 			.replace('{evaluated}', $num(stats.totalEvaluated))
 			.replace('{corpus}', $num(corpusTotal))
@@ -221,7 +227,7 @@
 			<h2 id="arbiter-winner-title" class="overall-title">{$t.arbiterV2.winnerTallyTitle}</h2>
 			<span class="overall-subtitle">{$t.arbiterV2.overallVerdictsNote}</span>
 		</div>
-		<p class="match-note">{$t.arbiterV2.winnerTallyNote}</p>
+		<p class="match-note">{second ? $t.judges.winnerNote : $t.arbiterV2.winnerTallyNote}</p>
 		<ShareBar
 			segments={winnerSegments}
 			total={stats.totalEvaluated}

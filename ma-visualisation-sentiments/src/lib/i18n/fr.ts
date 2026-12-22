@@ -1215,6 +1215,89 @@ export const fr: Translations = {
 	},
 
 	// Arbitre du panel (génération 2)
+	judges: {
+		label: 'Juge',
+		second: 'Second juge',
+		compare: 'Comparer les deux',
+		secondTitle: 'Le second juge',
+		secondSubtitle:
+			'Les mêmes articles et les mêmes questions, soumis à un juge d’un autre concepteur pour que le modèle que le premier juge ne pouvait pas lire soit entendu lui aussi',
+		compareTitle: 'Deux juges comparés',
+		compareSubtitle: 'Où deux juges de concepteurs différents s’accordent, et où ils divergent',
+		absentTitle: 'Pas encore de second juge',
+		absentLede:
+			'Cette version du tableau de bord ne contient pas les verdicts d’un second juge. Ils proviennent d’une campagne payante lancée à la main. Les verdicts du premier juge sont complets sans eux.',
+		loading: 'Chargement du second juge…',
+		frameFull:
+			'Le second juge n’a pas non plus examiné tout le corpus. Sa sélection réunit tous les articles où un modèle du panel lit la couverture comme favorable et un autre comme hostile : {frame} articles, dont {judged} jugés. {shared} des {frame} figurent aussi dans la sélection du premier juge. Les {only} autres n’y sont qu’à cause de {model}, qui n’a pas été soumis au premier juge. Chaque pourcentage ci-dessous ne vaut que pour ces articles.',
+		frameRecused:
+			'Le second juge n’a examiné que les renversements de sens dus à {model}, qui n’a pas été soumis au premier juge : {judged} articles sur {only}. {model} y est toujours isolé de son côté ({negative} fois comme seule lecture négative, {positive} fois comme seule lecture positive). Chaque pourcentage ci-dessous ne vaut que pour ces articles.',
+		frameHidden:
+			'Dans {hidden} des articles sélectionnés, aucun renversement n’a été montré à ce juge : le seul modèle d’un des deux côtés est {recused}, qui vient du même concepteur et ne lui a pas été soumis. Il a noté ces articles comme les autres.',
+		frameLimited:
+			'Il s’agit d’une campagne partielle. Elle ne couvre que les {count} désaccords les plus larges sur la polarité : ses chiffres penchent donc vers les cas les plus tranchés.',
+		frameCoverage:
+			'Un article n’est éligible que si tous les modèles l’ont noté. Qwen3.8 27B a décliné certains articles, surtout ceux où l’islam est périphérique : la sélection penche donc vers les articles où l’islam est central.',
+		frameShare:
+			'Les articles examinés représentent {share} du corpus ({evaluated} sur {corpus}). Ce juge en a noté {subjective} ({subjectiveShare}) plutôt ou très subjectifs.',
+		winnerNote:
+			'Secondaire. L’analyse que le juge a désignée comme la meilleure dans l’ensemble, avec « plusieurs aussi proches » et « aucune proche » pour le reste. Ce décompte suit les départages du juge et ne classe donc pas les modèles. Les lettres sont propres à ce juge et ne correspondent pas à celles du premier.',
+		dissentTitle: 'Quand un modèle est isolé',
+		dissentLede:
+			'Beaucoup de ces articles ont été retenus parce qu’un seul modèle se trouve de son côté de la ligne neutre. Le tableau montre où la polarité du juge est alors tombée. Il mesure à quelle fréquence un désaccord isolé a été confirmé, non la qualité du modèle.',
+		dissentFocus:
+			'C’est pour {model} que ce juge a été ajouté : le premier juge ne l’a jamais lu. Il est isolé dans {total} de ces articles, {negative} fois comme seule lecture négative et {positive} fois comme seule lecture positive. Le juge s’est rangé de son côté dans {upheld} d’entre eux.',
+		dissentAlone: 'Est isolé',
+		dissentSplit: '{negative} en négatif, {positive} en positif',
+		dissentUpheld: 'Juge de son côté',
+		dissentNeither: 'Juge neutre ou non applicable',
+		dissentAgainst: 'Juge de l’autre côté',
+		withheld: 'non soumis à ce juge',
+		scope:
+			'{first} et {second} ont tous deux jugé {shared} articles. Ils ne sont comparés que sur leurs propres notes, jamais sur l’analyse que chacun a préférée, car chacun a lu un ensemble différent de modèles, sous ses propres lettres.',
+		scopeOnly:
+			'{second} a jugé seul {only} articles de plus. Ils figurent dans son propre rapport et n’entrent pas en compte ici.',
+		noneShared: 'Les deux juges n’ont aucun article en commun : il n’y a encore rien à comparer.',
+		agreementTitle: 'À quelle fréquence les juges s’accordent',
+		dimension: 'Dimension',
+		articles: 'Articles',
+		kappa: 'κ de Cohen',
+		polarityNote:
+			'Sur la polarité, les deux juges placent l’article du même côté de la ligne neutre dans {share} des {n} articles qu’ils situent tous deux sur l’échelle (IC à 95 % {low}–{high}). Le κ de Cohen est de {kappa} ; pondéré par la distance sur l’échelle, il est de {weighted}.',
+		estimate: '{value} (IC à 95 % : {low} à {high})',
+		undefinedEstimate: 'non défini',
+		matchTitle: 'La polarité de chaque modèle face aux deux juges',
+		matchNote:
+			'Part des articles communs où le modèle donne la polarité du juge, avec un intervalle de Wilson à 95 %. Un modèle non soumis à un juge est confronté à ses verdicts après coup.',
+		difference: 'Écart (points)',
+		affinityTitle: 'Un juge favorise-t-il le modèle de son concepteur ?',
+		affinityLede:
+			'Aucun des deux juges n’a lu le modèle de son propre concepteur, mais l’autre juge l’a lu. Le test cherche à savoir si un juge s’accorde avec ce modèle plus souvent que l’autre juge, une fois pris en compte son accord avec les modèles que les deux ont lus ({controls}). Les écarts sont en points de pourcentage.',
+		affinityJudge: 'Juge',
+		affinityOwn: 'Modèle de son concepteur',
+		affinityOwnGap: 'Écart sur ce modèle',
+		affinityControlGap: 'Écart sur les autres',
+		affinityLeft: 'Ce qui reste',
+		readingAbove: 'Il s’accorde avec le modèle de son concepteur plus qu’attendu.',
+		readingUnclear: 'Pas de préférence nette : l’intervalle comprend zéro.',
+		readingBelow: 'Il s’accorde avec le modèle de son concepteur moins qu’attendu.',
+		affinityCaveat:
+			'Le test est prudent par construction. Si la lecture d’une analyse attire un juge vers elle, cet effet joue ici toujours pour l’autre juge, ce qui abaisse le résultat. Une valeur nettement positive aurait donc un sens, tandis qu’une valeur proche de zéro n’exclut pas une légère préférence. Ce raisonnement suppose que les juges ne sont pas rebutés par ce qu’ils lisent.',
+		bootstrapNote:
+			'Les intervalles du κ et de ces écarts proviennent de {samples} rééchantillonnages des {articles} articles communs. Ils ne disent rien des articles hors de la sélection.',
+		splitTitle: 'Où les juges divergent',
+		splitLede:
+			'Les {count} articles communs où les deux polarités diffèrent, écart le plus large en premier. Dans {opposite} d’entre eux, un juge lit la couverture comme positive et l’autre comme négative. Ouvrez une ligne pour lire les deux verdicts.',
+		splitNone: 'Les deux juges ont donné la même polarité à tous les articles communs.',
+		gap: 'Crans d’écart',
+		opposite: 'Côtés opposés',
+		bothTitle: 'Les notes propres des deux juges',
+		noReversalShown:
+			'Aucun renversement n’a été montré à ce juge ici : le seul modèle d’un des deux côtés est {recused}, qui ne lui a pas été soumis.',
+		recusalHeard:
+			'Un second juge, {judge}, de {developer}, a depuis lu {recused} : son rapport figure dans cette vue.'
+	},
+
 	arbiterV2: {
 		viewTitle: 'Arbitre du panel',
 		viewSubtitle:
@@ -1245,12 +1328,6 @@ export const fr: Translations = {
 			'{model} est le seul modèle de son côté de la ligne neutre dans {count} des {total} articles examinés (dont {negative} comme seule lecture négative) ; aucun autre modèle n’est isolé dans plus de {next}. Le cadre se compose donc largement des désaccords d’un seul modèle, et les taux ci-dessus mesurent en partie la fréquence à laquelle un désaccord a été confirmé.',
 		frameShareNote:
 			'Les articles examinés représentent {share} du corpus ({evaluated} sur {corpus}). L’arbitre en a jugé {subjective} ({subjectiveShare}) plutôt ou très subjectifs : le cadre se compose surtout de textes d’opinion.',
-		secondJudgeTitle: 'Un second juge',
-		secondJudgeNote:
-			'{judge} ({developer}) a aussi jugé {shared} de ces articles, en lisant son propre panel, sans le modèle de son concepteur. Les deux juges ne sont comparés que sur leurs propres notes. Leurs analyses préférées ne le sont pas : chaque juge a vu un panel différent, sous ses propres lettres.',
-		judgeDimension: 'Dimension',
-		judgeShared: 'Articles',
-		judgeKappa: 'κ de Cohen',
 		byDimension: 'Verdicts par dimension',
 		confidenceDistribution: 'Répartition de la confiance',
 		blindLabel: 'Présentée comme',

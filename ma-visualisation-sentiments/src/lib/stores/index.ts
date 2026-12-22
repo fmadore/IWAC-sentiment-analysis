@@ -27,13 +27,16 @@ export {
 	loadArbiterV2Evaluations,
 	loadArbiterV2Panel,
 	retryArbiterV2Evaluations,
+	publishedJudge,
+	secondJudge,
 	ARBITER_V2_DIMENSIONS,
 	type ArbiterV2Dimension,
 	type ArbiterV2DimensionBreakdown,
 	type ArbiterV2LegendEntry,
 	type ArbiterV2ModelShare,
 	type ArbiterV2Row,
-	type ArbiterV2Statistics
+	type ArbiterV2Statistics,
+	type PanelJudge
 } from './arbiterV2.svelte';
 export { extremeState } from './extreme-analysis.svelte';
 export { keywordState } from './keywords.svelte';

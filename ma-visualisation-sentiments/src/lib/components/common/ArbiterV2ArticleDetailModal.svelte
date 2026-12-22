@@ -8,26 +8,37 @@
   is a sibling rather than a branch of it because the v1 modal is a pairwise
   comparison with an arbiter section underneath, and a whole panel is a
   different page.
+
+  `verdicts` holds one entry per judge to show, usually one. The comparison of
+  two judges opens both, one under the other; and whichever judge is on
+  screen, an article both read also gets their own ratings side by side.
 -->
 <script lang="ts">
 	import { t } from '#lib/i18n/index.js';
 	import { fmtDate } from '#lib/i18n/utils.js';
 	import { getArticleUrl } from '#lib/utils/format.js';
-	import { ARBITER_PANEL_IDS } from '#lib/domain/sentimentContract.js';
+	import { datasetIdsOf } from '#lib/domain/sentimentContract.js';
+	import { datasetState, publishedJudge, secondJudge, type PanelJudge } from '#lib/stores/index.js';
+	import { fillTemplate } from '#lib/utils/fillTemplate.js';
 	import { hasPolarityValenceFlip } from '#lib/stores/derivations.js';
 	import type { ArbiterV2Row } from '#lib/utils/arbiterV2.js';
 	import IIIFViewer from '#lib/components/viz/IIIFViewer.svelte';
 	import FullScreenModal from './FullScreenModal.svelte';
 	import ArbiterV2VerdictPanel from './ArbiterV2VerdictPanel.svelte';
+	import JudgeRatings from './JudgeRatings.svelte';
 	import ScaleIcon from '@lucide/svelte/icons/scale';
 	import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
 
 	interface ArbiterV2ArticleDetailModalProps {
-		row: ArbiterV2Row | null;
+		/** The article's verdict from each judge to show; empty closes the dialog. */
+		verdicts: Array<{ judge: PanelJudge; row: ArbiterV2Row }>;
 		onClose: () => void;
 	}
 
-	let { row, onClose }: ArbiterV2ArticleDetailModalProps = $props();
+	let { verdicts, onClose }: ArbiterV2ArticleDetailModalProps = $props();
+
+	const row = $derived(verdicts[0]?.row ?? null);
+	const judge = $derived(verdicts[0]?.judge ?? publishedJudge);
 
 	const open = $derived(row !== null);
 	const title = $derived(row?.title || $t.arbiterV2.articleWithVerdict);
@@ -35,7 +46,7 @@
 
 	// The models the judge read, not the whole panel: a recused model never put
 	// an article in front of it, so it must not decide why one was selected.
-	const panelIds = ARBITER_PANEL_IDS;
+	const panelIds = $derived(datasetIdsOf('v2').filter((id) => !judge.recusedIds.includes(id)));
 
 	/**
 	 * Whether the panel reads the coverage as both favourable and hostile — the
@@ -47,6 +58,23 @@
 		if (!row || !panelIds.every((id) => id in row.analyses)) return null;
 		return hasPolarityValenceFlip(panelIds.map((id) => row.analyses[id]));
 	});
+
+	/** A second judge also reads articles whose reversal its own panel does not show. */
+	const hiddenNote = $derived(
+		judge.id === 'second' && valenceFlip === false
+			? fillTemplate($t.judges.noReversalShown, {
+					recused: judge.recusedIds.map((id) => datasetState.getById(id)?.name ?? id).join(', ')
+				})
+			: ''
+	);
+
+	/** Both judges' own ratings, when both read this article. */
+	const ratings = $derived(
+		[publishedJudge, secondJudge].flatMap((candidate) => {
+			const found = candidate.rows.find((entry) => entry.articleId === row?.articleId);
+			return found ? [{ name: candidate.name ?? $t.arbiterV2.modelName, row: found }] : [];
+		})
+	);
 </script>
 
 {#if row}
@@ -99,6 +127,8 @@
 				{$t.article.consultOriginalArticle}
 			</a>
 
+			{#if ratings.length > 1}<JudgeRatings {ratings} />{/if}
+
 			<!-- Why the panel's ratings put this article in front of the judge. -->
 			<section class="selection">
 				<div class="selection-head">
@@ -126,9 +156,12 @@
 					</div>
 				</div>
 				<p class="selection-note">{$t.arbiterV2.whyReviewedNote}</p>
+				{#if hiddenNote}<p class="selection-note">{hiddenNote}</p>{/if}
 			</section>
 
-			<ArbiterV2VerdictPanel {row} />
+			{#each verdicts as verdict (verdict.judge.id)}
+				<ArbiterV2VerdictPanel row={verdict.row} judge={verdict.judge} />
+			{/each}
 		</div>
 	</FullScreenModal>
 {/if}

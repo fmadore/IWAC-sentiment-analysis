@@ -162,6 +162,8 @@ export const VIEW_OPTIONS = {
 	arbiterPage: integer(['arbiter'], 1, 1, 1_000_000),
 	arbiterSize: choice(['arbiter'], '25', ['10', '25', '50', '100']),
 	arbiterLayout: choice(['arbiter'], 'table', ['table', 'cards']),
+	// Added later: `published` is the view as it was before a second judge.
+	panelJudge: choice(['arbiter'], 'published', ['published', 'second', 'compare']),
 	panelSort: choice(['arbiter'], 'spread', ['spread', 'date', 'title', 'verdict', 'confidence']),
 	panelOrder: choice(['arbiter'], 'desc', ['asc', 'desc']),
 	panelPage: integer(['arbiter'], 1, 1, 1_000_000),

@@ -18,7 +18,7 @@ import { loadComparisonDatasets } from './comparison.svelte';
 import { loadExtremeAnalysis } from './extreme-analysis.svelte';
 import { loadKeywords } from './keywords.svelte';
 import { loadArbiterEvaluations } from './arbiter.svelte';
-import { loadArbiterV2Evaluations } from './arbiterV2.svelte';
+import { loadArbiterV2Evaluations, loadSecondJudges } from './arbiterV2.svelte';
 import type { DataRequirement } from './dataRequirements';
 
 function satisfy(requirement: DataRequirement, fetchFunction: typeof fetch): Promise<unknown> {
@@ -41,6 +41,8 @@ function satisfy(requirement: DataRequirement, fetchFunction: typeof fetch): Pro
 			return loadArbiterEvaluations(fetchFunction, requirement.pair);
 		case 'arbiterPanel':
 			return loadArbiterV2Evaluations(fetchFunction);
+		case 'secondJudges':
+			return loadSecondJudges(fetchFunction);
 	}
 }
 

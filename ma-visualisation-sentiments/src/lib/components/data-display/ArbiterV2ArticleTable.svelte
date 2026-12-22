@@ -35,9 +35,11 @@
 		rows: ArbiterV2Row[];
 		legend: ArbiterV2LegendEntry[];
 		onSelect: (row: ArbiterV2Row) => void;
+		/** Names the CSV after the judge when it is not the published arbiter. */
+		exportName?: string;
 	}
 
-	let { rows, legend, onSelect }: ArbiterV2ArticleTableProps = $props();
+	let { rows, legend, onSelect, exportName }: ArbiterV2ArticleTableProps = $props();
 
 	/**
 	 * The columns fit from the first breakpoint up (the date joins them at
@@ -159,7 +161,7 @@
 			showPages={false}
 			accent="arbiter"
 		>
-			{#snippet actions()}<ArbiterV2CSVExportButton {rows} {legend} />{/snippet}
+			{#snippet actions()}<ArbiterV2CSVExportButton {rows} {legend} name={exportName} />{/snippet}
 		</TableControls>
 	</div>
 

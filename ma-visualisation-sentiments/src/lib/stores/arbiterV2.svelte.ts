@@ -16,11 +16,19 @@
 import { parseArbiterV2EvaluationData } from '#lib/data/validation.js';
 import { fetchOptionalJSON } from '#lib/data/articleRepository.js';
 import { ABSENT, createResource, type ResourceState } from '#lib/data/resource.svelte.js';
-import { datasetIdsOf, modelDisplayName } from '#lib/domain/sentimentContract.js';
+import {
+	ARBITER_DEVELOPER,
+	ARBITER_RECUSED_IDS,
+	datasetIdsOf,
+	modelDisplayName,
+	recusedFor,
+	type DeveloperId
+} from '#lib/domain/sentimentContract.js';
 import { ARBITER_BLIND_LABELS } from '#lib/types/data.js';
 import type {
 	ArbiterBlindLabel,
 	ArbiterV2EvaluationData,
+	ArbiterV2Judge,
 	ArbiterV2Preference,
 	DatasetId
 } from '#lib/types/data.js';
@@ -336,7 +344,7 @@ export function secondJudgeFilename(judge: SecondJudgeId): string {
 /**
  * A separate resource, keyed by judge, so the published Opus path above keeps
  * its single key, its filename and its parse exactly as they were. A 404 is
- * `absent` and the view shows nothing extra.
+ * `absent`, the normal state until a run has been published.
  */
 const secondJudgeResource = createResource<SecondJudgeId, ArbiterV2EvaluationData>(
 	async (judge, fetchFunction) => {
@@ -345,19 +353,111 @@ const secondJudgeResource = createResource<SecondJudgeId, ArbiterV2EvaluationDat
 	}
 );
 
-/** The first second-judge file that has loaded, or null. */
-export const secondJudgeEvaluations = {
-	get current(): ArbiterV2EvaluationData | null {
-		for (const judge of SECOND_JUDGE_IDS) {
-			const data = secondJudgeResource.data(judge);
-			if (data) return data;
-		}
-		return null;
+/** One state for the slot: the first file that loaded, else the most telling of the rest. */
+const _secondJudgeState = $derived.by((): ResourceState<ArbiterV2EvaluationData> => {
+	const states = SECOND_JUDGE_IDS.map((judge) => secondJudgeResource.state(judge));
+	for (const status of ['ready', 'loading', 'error', 'idle'] as const) {
+		const state = states.find((candidate) => candidate.status === status);
+		if (state) return state;
 	}
-};
+	return { status: 'absent' };
+});
 
 /** Request every second-judge file. Idempotent; a 404 is cached as absent. */
 export const loadSecondJudges = (fetchFunction: typeof fetch = fetch): Promise<void> =>
 	Promise.all(
 		SECOND_JUDGE_IDS.map((judge) => secondJudgeResource.ensure(judge, fetchFunction))
 	).then(() => undefined);
+
+const retrySecondJudges = (fetchFunction: typeof fetch = fetch): Promise<void> =>
+	Promise.all(
+		SECOND_JUDGE_IDS.map((judge) => secondJudgeResource.retry(judge, fetchFunction))
+	).then(() => undefined);
+
+// ============================================
+// One judge, whichever file it came from
+// ============================================
+
+/**
+ * Everything a component needs to render one panel judge, read from that
+ * judge's own file. The verdict panel, the match rates and the article table
+ * take one of these instead of reaching for the published store, because the
+ * two judges read different panels under different letters: a legend, a recusal
+ * or a row taken from the other file would mis-attribute every verdict.
+ */
+export interface PanelJudge {
+	readonly id: ArbiterV2Judge;
+	readonly state: ResourceState<ArbiterV2EvaluationData>;
+	readonly data: ArbiterV2EvaluationData | null;
+	readonly statistics: ArbiterV2Statistics;
+	readonly rows: ArbiterV2Row[];
+	readonly legend: ArbiterV2LegendEntry[];
+	/** The display name its file records; the published file records none. */
+	readonly name: string | null;
+	readonly developer: DeveloperId;
+	/** Models of the generation withheld from it, derived from its developer. */
+	readonly recusedIds: readonly DatasetId[];
+	retry(fetchFunction?: typeof fetch): Promise<void>;
+}
+
+const _secondJudge = $derived(_secondJudgeState.status === 'ready' ? _secondJudgeState.data : null);
+const _secondStatistics = $derived(computeArbiterV2Statistics(_secondJudge));
+const _secondRows = $derived.by(() =>
+	buildArbiterV2Rows(_secondJudge, articleState.datasets, datasetIdsOf('v2'))
+);
+const _secondLegend = $derived(blindLegend(_secondJudge));
+
+/** The published arbiter, the one the contract names. */
+export const publishedJudge: PanelJudge = {
+	id: 'published',
+	get state() {
+		return arbiterV2LoadState.current;
+	},
+	get data() {
+		return _evaluations;
+	},
+	get statistics() {
+		return arbiterV2Statistics.current;
+	},
+	get rows() {
+		return _rows;
+	},
+	get legend() {
+		return arbiterV2Legend.current;
+	},
+	name: null,
+	developer: ARBITER_DEVELOPER,
+	recusedIds: ARBITER_RECUSED_IDS,
+	retry: retryArbiterV2Evaluations
+};
+
+/** The second judge. Its `developer` is only meaningful once its file has loaded. */
+export const secondJudge: PanelJudge = {
+	id: 'second',
+	get state() {
+		return _secondJudgeState;
+	},
+	get data() {
+		return _secondJudge;
+	},
+	get statistics() {
+		return _secondStatistics;
+	},
+	get rows() {
+		return _secondRows;
+	},
+	get legend() {
+		return _secondLegend;
+	},
+	get name() {
+		return _secondJudge?.metadata.arbiter_name ?? _secondJudge?.metadata.arbiter_model ?? null;
+	},
+	get developer() {
+		// The parser has checked it against the contract's registry.
+		return _secondJudge?.metadata.arbiter_developer as DeveloperId;
+	},
+	get recusedIds() {
+		return _secondJudge ? recusedFor(_secondJudge.metadata.arbiter_developer as DeveloperId) : [];
+	},
+	retry: retrySecondJudges
+};

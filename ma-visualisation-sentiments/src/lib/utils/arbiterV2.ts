@@ -32,7 +32,7 @@ import {
 import { calculatePanelSpread, hasPolarityValenceFlip } from '#lib/stores/derivations.js';
 import { getJournalName } from '#lib/utils/format.js';
 import { buildPanelJoin } from '#lib/utils/panelJoin.js';
-import { cohensKappa, proportion, type Proportion } from '#lib/utils/stats.js';
+import { proportion, type Proportion } from '#lib/utils/stats.js';
 
 /** The three dimensions every evaluation scores, in display order. */
 export const ARBITER_V2_DIMENSIONS = ['polarity', 'subjectivity', 'centrality'] as const;
@@ -377,10 +377,8 @@ export function loneDissenters(
 }
 
 /** Which side of the neutral line a polarity rank sits on, or null for the middle and non-ratings. */
-function valenceSide(
-	analysis: SentimentAnalysis | null | undefined
-): 'positive' | 'negative' | null {
-	const rank = ordinalRank(analysis?.polarite ?? null, 'polarity');
+export function valenceSide(polarity: string | null | undefined): 'positive' | 'negative' | null {
+	const rank = ordinalRank(polarity ?? null, 'polarity');
 	if (rank === null) return null;
 	if (rank >= POLARITY_VALENCE_BANDS.positiveMinimum) return 'positive';
 	if (rank <= POLARITY_VALENCE_BANDS.negativeMaximum) return 'negative';
@@ -406,10 +404,10 @@ export function strictLoneSplits(
 	const others = modelIds.filter((id) => id !== dissenterId);
 	let count = 0;
 	for (const row of rows) {
-		const side = valenceSide(row.analyses[dissenterId]);
+		const side = valenceSide(row.analyses[dissenterId]?.polarite);
 		if (side === null || others.length === 0) continue;
 		const label = row.analyses[others[0]]?.polarite ?? null;
-		const otherSide = valenceSide(row.analyses[others[0]]);
+		const otherSide = valenceSide(row.analyses[others[0]]?.polarite);
 		if (label === null || otherSide === null || otherSide === side) continue;
 		if (others.every((id) => row.analyses[id]?.polarite === label)) count++;
 	}
@@ -498,78 +496,4 @@ export function judgeSubjectiveCount(data: ArbiterV2EvaluationData | null): Prop
 		if (rank >= 4) subjective++;
 	}
 	return proportion(subjective, rated);
-}
-
-// ============================================
-// Two judges compared on their own ratings
-// ============================================
-
-export interface JudgeDimensionAgreement {
-	dimension: ArbiterV2Dimension;
-	/** Articles both judges rated on this dimension. */
-	shared: number;
-	/** Same label from both judges, over `shared`. */
-	exact: Proportion;
-	/** At most one step apart, over articles where both ratings sit on the scale. */
-	withinOne: Proportion;
-	/** Cohen's κ over `shared`, on labels; null when undefined. */
-	kappa: number | null;
-}
-
-export interface JudgeComparison {
-	/** Articles present in both files. */
-	sharedArticles: number;
-	dimensions: JudgeDimensionAgreement[];
-}
-
-/**
- * Agreement between two panel arbiters on their OWN ratings.
- *
- * Never on `preferred` or `overall_winner`: each judge reads a different panel
- * under its own blind permutation, so label "b" names a different model in
- * each file and a preference cannot be carried across. The own ratings are
- * the only thing both judges were asked in the same terms. Mirrors
- * `judge_comparison.judge_agreement` in the Python, extended to all three
- * dimensions.
- */
-export function compareJudges(
-	first: ArbiterV2EvaluationData | null,
-	second: ArbiterV2EvaluationData | null
-): JudgeComparison {
-	if (!first || !second) return { sharedArticles: 0, dimensions: [] };
-	const secondById = new Map(
-		second.evaluations.map((evaluation) => [String(evaluation.article_id), evaluation.arbiter])
-	);
-	const shared = first.evaluations.filter((evaluation) =>
-		secondById.has(String(evaluation.article_id))
-	);
-
-	const dimensions = ARBITER_V2_DIMENSIONS.map((dimension): JudgeDimensionAgreement => {
-		const pairs: Array<[string, string]> = [];
-		let comparable = 0;
-		let withinOne = 0;
-		for (const evaluation of shared) {
-			const a = evaluation.arbiter[dimension]?.score;
-			const b = secondById.get(String(evaluation.article_id))?.[dimension]?.score;
-			if (!a || !b) continue;
-			// Subjectivity is a rank serialised as a string; compare it as a number.
-			pairs.push(dimension === 'subjectivity' ? [String(Number(a)), String(Number(b))] : [a, b]);
-			const rankA = ordinalRank(a, dimension);
-			const rankB = ordinalRank(b, dimension);
-			if (rankA !== null && rankB !== null) {
-				comparable++;
-				if (Math.abs(rankA - rankB) <= 1) withinOne++;
-			}
-		}
-		const exact = pairs.filter(([a, b]) => a === b).length;
-		return {
-			dimension,
-			shared: pairs.length,
-			exact: proportion(exact, pairs.length),
-			withinOne: proportion(withinOne, comparable),
-			kappa: cohensKappa(pairs)
-		};
-	});
-
-	return { sharedArticles: shared.length, dimensions };
 }

@@ -77,6 +77,17 @@ it now reads the sizes from the contracts.
   their own scores (`judge_comparison.py`), never on `preferred`. Each judge
   recuses the member the other one read, so the affinity
   difference-in-differences is conservative by construction
+- **The dashboard's second-judge views read a `PanelJudge`, never a store.**
+  `publishedJudge` and `secondJudge` (`stores/arbiterV2.svelte.ts`) each carry
+  their own legend, recusal, rows and name; a component that takes a verdict row
+  must take its judge too, or the letters resolve through the wrong file. The
+  switch (`panelJudge`) appears only once a second file loads (or fails), so
+  the app must always look right without one. `utils/judgeComparison.ts` ports
+  `judge_comparison.py`; `judge-comparison-fixtures.json` pins both, except the
+  bootstrap intervals, whose generators differ. Its e2e verdicts are synthetic
+  and live in `e2e/secondJudge.ts`: never put one in `static/data/`. Sentences
+  observed on the Opus run (the dissenter, the tie-breaks) must not be reused
+  for another judge
 - **Haiku's 47-article gap is mechanical, not Qwen's kind.** Its 2026-10-23 pass
   logged 47 French articles as having no content in Omeka that the rest of the
   panel read in August; it annotates 12,251 of 12,348. Do not fold it into the

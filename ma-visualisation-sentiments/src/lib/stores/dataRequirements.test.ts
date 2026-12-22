@@ -61,7 +61,14 @@ describe('dataRequirements', () => {
 	it('asks for the panel arbiter and the whole panel on the v2 arbiter view', () => {
 		const needs = dataRequirements({ ...base, view: 'arbiter' });
 		expect(needs).toContainEqual({ kind: 'arbiterPanel' });
+		expect(needs).toContainEqual({ kind: 'secondJudges' });
 		expect(needs).toContainEqual({ kind: 'panel', generation: 'v2' });
+	});
+
+	it('asks for a second judge on the arbiter view only', () => {
+		expect(
+			dataRequirements({ ...base, view: 'comparison', comparisonMode: true })
+		).not.toContainEqual({ kind: 'secondJudges' });
 	});
 
 	it('asks for the shared keywords and the whole panel on the subject view', () => {
