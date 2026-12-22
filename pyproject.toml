@@ -37,6 +37,7 @@ files = [
     "data-preprocess/arbiter-evaluation-v2.py",
     "data-preprocess/arbiter-evaluation-v2-second-judge.py",
     "data-preprocess/arbiter-position-check.py",
+    "data-preprocess/arbiter-verify-fingerprints.py",
     "data-preprocess/basemap-export.py",
     "data-preprocess/data-fetch.py",
     "data-preprocess/extreme-analysis.py",

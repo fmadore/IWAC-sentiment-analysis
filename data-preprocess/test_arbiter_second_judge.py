@@ -13,6 +13,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
+from dataclasses import asdict
 from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
@@ -938,6 +939,11 @@ def test_the_comparison_runs_against_the_published_arbiter(stub_pipeline, monkey
 # ---------------------------------------------------------------------------
 
 
+def published_verdict(article_id: str) -> dict:
+    response = arbiter_schema.ArbiterResponseV2.model_validate_json(valid_json())
+    return asdict(arbiter_schema.convert_response(response, article_id))
+
+
 def envelope(**metadata_overrides) -> dict:
     metadata = {
         "arbiter_developer": "google",
@@ -951,7 +957,13 @@ def envelope(**metadata_overrides) -> dict:
     }
     return {
         "metadata": {**metadata, **metadata_overrides},
-        "evaluations": [{"article_id": "2", "cache_fingerprint": "f"}],
+        "evaluations": [
+            {
+                "article_id": "2",
+                "cache_fingerprint": "f" * 64,
+                "arbiter": published_verdict("2"),
+            }
+        ],
     }
 
 
@@ -983,6 +995,13 @@ def test_the_validator_accepts_a_well_formed_second_judge():
 def test_the_validator_rejects_a_judge_that_could_have_read_its_own_model(overrides, message):
     with pytest.raises(ContractError, match=message):
         validate_second_judge_envelope(CONTRACT_V2, envelope(**overrides))
+
+
+def test_the_validator_holds_a_second_judge_to_the_published_verdict_shape():
+    payload = envelope()
+    payload["evaluations"][0]["arbiter"]["polarity"]["score"] = "Positive"
+    with pytest.raises(ContractError, match="off the contract's scale"):
+        validate_second_judge_envelope(CONTRACT_V2, payload)
 
 
 def stub_sentiments() -> tuple[dict, set[str]]:
@@ -1025,7 +1044,11 @@ def test_the_validator_recomputes_the_frame_over_the_whole_generation(stub_pipel
     payload = judged_file(stub_pipeline, monkeypatch)
     sentiments, base_ids = stub_sentiments()
     assert "1" in {row["article_id"] for row in payload["evaluations"]}
-    payload["evaluations"].append({**payload["evaluations"][0], "article_id": "4"})
+    row = payload["evaluations"][0]
+    verdict = {**row["arbiter"], "article_id": "4"}
+    payload["evaluations"].append(
+        {**row, "article_id": "4", "arbiter": verdict, "cache_fingerprint": "4" * 64}
+    )
     payload["metadata"]["successful_evaluations"] += 1
     rewrite(stub_pipeline, payload)
     with pytest.raises(ContractError, match="stale/non-eligible"):

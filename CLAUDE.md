@@ -140,6 +140,10 @@ it now reads the sizes from the contracts.
   if the two drift. A run under another prompt replaces the public file only
   when it holds at least as many verdicts, or with `--allow-shrink`; otherwise
   it leaves the file and says what would be lost
+- **Offline validation checks a v2 fingerprint's format, not its value**: the
+  hash covers the private text. `arbiter-verify-fingerprints.py` rebuilds every
+  published fingerprint at the recorded revisions and needs `HF_TOKEN`; run it
+  after a refactor of selection, `build_model_sentiment` or the text loader
 - **A resumed run reads the revisions recorded in the file it resumes**
   (`plan_revisions`), not upstream HEAD; `--source-revision head` moves it.
   Refused, invalid or truncated paid calls are remembered in the durable cache

@@ -121,6 +121,12 @@ def load_recorded_failures(path: str | Path) -> dict[str, dict]:
     return _validated_failures(payload, path)
 
 
+def load_recorded_provenance(path: str | Path) -> dict[str, dict]:
+    """``fingerprint -> provenance`` of a durable cache; empty when there is none."""
+    provenance, _ = PanelCache._read_durable_extras(Path(path))
+    return provenance
+
+
 def _provenance(metadata: dict) -> dict:
     return {
         key: metadata.get(key)
