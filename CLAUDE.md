@@ -148,7 +148,12 @@ it now reads the sizes from the contracts.
   and blind assignment (a published file with verdicts still outranks it);
   otherwise HEAD moves their fingerprints and re-bills them. The v1 arbiter
   writes nothing and spends nothing without `--unfreeze`
-- **Within a run, two breakers stop the paid loop.** `--max-consecutive-errors`
+- **`--rule`, `--dimensions` and `--threshold` are resumed like the revisions**
+  (`plan_selection`): left out, they take the published file's
+  `metadata.selection`; a different value is refused without
+  `--allow-selection-change`, since it would relabel that file. `--limit` is
+  never resumed
+- **Within a run, three breakers stop the paid loop.** `--max-consecutive-errors`
   counts API errors; `--max-consecutive-failures` (default 5) counts billed
   calls that came back truncated or invalid, a systematic fault (output ceiling
   against `--effort`, or the schema) that would otherwise be paid for on every
@@ -156,7 +161,9 @@ it now reads the sizes from the contracts.
   would let refusals interleaved with truncations hide a broken ceiling. The
   durable cache is checkpointed every ten billed calls, failures included, and
   a run whose articles produced no verdict and at least one failure exits 1;
-  refusals alone exit 0
+  refusals alone exit 0. `--max-usd` stops before the next call once this run's
+  measured spend reaches the cap (exit 1); an unmetered call counts at the
+  estimate, or a provider that stops reporting usage would switch it off
 - **The Opus arbiter calls `messages.create`, never `messages.parse`.** `parse`
   validates inside the SDK before returning, which turned mid-JSON truncations
   and refusals carrying text into usage-less "invalid". The schema sent is the

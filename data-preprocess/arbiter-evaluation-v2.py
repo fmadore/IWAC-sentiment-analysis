@@ -56,14 +56,17 @@ measures the real prompts and is the authoritative estimate.
 `--rule`, `--dimensions` and `--threshold` can only ever tighten the contract's
 arbiter frame, because `validate_arbiter_three_way` recomputes eligibility from
 the contract with `is_arbiter_eligible` and requires the published ids to be a
-subset of it.
+subset of it. Left out, they resume what the published file records, like the
+source revisions; asking for something else is refused without
+`--allow-selection-change`, because the run would relabel that file.
 
 Usage:
-  python arbiter-evaluation-v2.py --rule valence --dry-run          # counts + cost, no spend
-  python arbiter-evaluation-v2.py --rule valence --yes              # re-judge under v2.3.0
-  python arbiter-evaluation-v2.py --rule valence --prompt-version v2.2.0 --prune-cache-only
-  python arbiter-evaluation-v2.py --rule valence --limit 20 --yes   # pilot
-  python arbiter-evaluation-v2.py --rule valence --source-revision head --dry-run
+  python arbiter-evaluation-v2.py --dry-run                         # counts + cost, no spend
+  python arbiter-evaluation-v2.py --max-usd 25 --yes                # re-judge, spend capped
+  python arbiter-evaluation-v2.py --prompt-version v2.2.0 --prune-cache-only
+  python arbiter-evaluation-v2.py --limit 20 --yes                  # pilot
+  python arbiter-evaluation-v2.py --source-revision head --dry-run
+  python arbiter-evaluation-v2.py --rule spread --dry-run           # price another frame
 
 Requires ANTHROPIC_API_KEY for a paid run and HF_TOKEN for the private mirror.
 Output: ma-visualisation-sentiments/static/data/iwac_arbiter_evaluations_v2.json
@@ -111,6 +114,7 @@ from iwac_preprocess.arbiter_run import (
     load_run_texts,
     panel_fingerprint,
     panel_metadata,
+    plan_selection,
     positive_limit,
     publish_arbiter_file,
     run_locked,
@@ -124,7 +128,6 @@ from iwac_preprocess.arbiter_selection import (
     RULES,
     apply_limit,
     find_three_way_conflicts,
-    resolve_threshold,
 )
 from pydantic import TypeAdapter, ValidationError
 from shared import (
@@ -381,10 +384,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  python arbiter-evaluation-v2.py --rule valence --dry-run
-  python arbiter-evaluation-v2.py --rule valence --yes                   # re-judge, v2.3.0
-  python arbiter-evaluation-v2.py --rule valence --prompt-version v2.2.0 --prune-cache-only
-  python arbiter-evaluation-v2.py --rule valence --limit 20 --yes        # pilot
+  python arbiter-evaluation-v2.py --dry-run
+  python arbiter-evaluation-v2.py --max-usd 25 --yes                     # re-judge, capped
+  python arbiter-evaluation-v2.py --prompt-version v2.2.0 --prune-cache-only
+  python arbiter-evaluation-v2.py --limit 20 --yes                       # pilot
   python arbiter-evaluation-v2.py --rule spread --dimensions polarity --dry-run
 """,
     )
@@ -398,9 +401,10 @@ Examples:
     parser.add_argument(
         "--rule",
         choices=RULES,
-        default=DEFAULT_RULE,
-        help=f"Which of the contract's arbiter rules to select on (default: {DEFAULT_RULE}, "
-        "the full contract frame). 'valence' keeps every article where one model reports a "
+        default=None,
+        help="Which of the contract's arbiter rules to select on (default: the one recorded in "
+        f"the published file when resuming it, otherwise {DEFAULT_RULE}, the full contract "
+        "frame). 'valence' keeps every article where one model reports a "
         "positive polarity and another a negative one — the published run, ~301 articles — "
         "and ignores --dimensions/--threshold, which narrow the spread rule only.",
     )
@@ -408,16 +412,25 @@ Examples:
         "--dimensions",
         nargs="+",
         choices=DIMENSIONS,
-        default=list(DIMENSIONS),
+        default=None,
         metavar="DIM",
-        help="Which dimensions may trigger selection under the spread rule (default: all three).",
+        help="Which dimensions may trigger selection under the spread rule (default: the "
+        "recorded ones when resuming a file, otherwise all three).",
     )
     parser.add_argument(
         "--threshold",
         type=int,
         default=None,
-        help="Minimum spread on a triggering dimension (default: the contract's "
-        "significant spread). Can only be raised, never lowered.",
+        help="Minimum spread on a triggering dimension (default: the recorded one when "
+        "resuming a file, otherwise the contract's significant spread). Can only be raised, "
+        "never lowered.",
+    )
+    parser.add_argument(
+        "--allow-selection-change",
+        action="store_true",
+        help="Allow --rule, --dimensions or --threshold to differ from what the published file "
+        "records. Without it such a run is refused, because it would relabel that file; "
+        "--dry-run prices the change without the flag.",
     )
     parser.add_argument(
         "--effort",
@@ -456,14 +469,24 @@ def run(args: argparse.Namespace) -> int:
     output_path = Path(get_webapp_data_dir()) / OUTPUT_FILENAME
     cache_path = Path(get_staging_dir()) / STAGING_DIRNAME / CACHE_FILENAME
 
-    threshold = resolve_threshold(args.threshold)
+    plan = plan_selection(
+        rule=args.rule,
+        dimensions=args.dimensions,
+        threshold=args.threshold,
+        published=output_path,
+        cache=cache_path,
+        contract=CONTRACT,
+        dry_run=args.dry_run,
+        allow_change=args.allow_selection_change,
+    )
+    logger.info("Selection: %s — %s", plan.describe(), plan.reason)
     source = load_run_scores(args, (output_path, cache_path), load_dataset_records, logger)
     records = source.records
 
     eligible = find_three_way_conflicts(
-        records, dimensions=args.dimensions, threshold=threshold, rule=args.rule
+        records, dimensions=plan.dimensions, threshold=plan.threshold, rule=plan.rule
     )
-    if args.rule == RULE_VALENCE:
+    if plan.rule == RULE_VALENCE:
         logger.info(
             "%d of %d articles carry a polarity valence flip (--dimensions and --threshold "
             "do not apply to this rule)",
@@ -475,15 +498,15 @@ def run(args: argparse.Namespace) -> int:
             "%d of %d articles qualify under --rule %s (spread >= %d on %s%s)",
             len(eligible),
             len(records),
-            args.rule,
-            threshold,
-            " / ".join(args.dimensions),
-            ", or a polarity valence flip" if args.rule == RULE_UNION else "",
+            plan.rule,
+            plan.threshold,
+            " / ".join(plan.dimensions),
+            ", or a polarity valence flip" if plan.rule == RULE_UNION else "",
         )
 
     text = load_run_texts(eligible, source.text_request, load_article_texts, logger)
 
-    ranked_on = limit_dimensions(args.rule, args.dimensions)
+    ranked_on = limit_dimensions(plan.rule, plan.dimensions)
     selected = apply_limit(text.articles, args.limit, ranked_on)
     if args.limit is not None:
         logger.info(
@@ -497,10 +520,10 @@ def run(args: argparse.Namespace) -> int:
         "rule": CONTRACT.contract["discrepancy"]["threeWaySpread"]["rule"],
         # What this run actually selected on, which may be tighter than the
         # contract frame above. A reader of the published file needs both.
-        "arbiter_rule": args.rule,
+        "arbiter_rule": plan.rule,
         "contract_arbiter_rule": CONTRACT.arbiter_eligibility_rule,
-        "dimensions": list(args.dimensions),
-        "threshold": threshold,
+        "dimensions": list(plan.dimensions),
+        "threshold": plan.threshold,
         "contract_threshold": CONTRACT.significant_spread_threshold,
         "limit": args.limit,
         "eligible_articles": len(eligible),
@@ -597,6 +620,7 @@ def run(args: argparse.Namespace) -> int:
         desc="Panel arbiter",
         max_consecutive_errors=args.max_consecutive_errors,
         max_consecutive_failures=args.max_consecutive_failures,
+        max_usd=args.max_usd,
     )
 
 

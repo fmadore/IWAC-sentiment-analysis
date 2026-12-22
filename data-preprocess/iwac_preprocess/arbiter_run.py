@@ -34,6 +34,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import math
 import os
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -54,7 +55,15 @@ from .arbiter_lifecycle import (
     resolve_blind_permutation,
 )
 from .arbiter_prompt import ARBITER_MAX_INPUT_CHARS, DEFAULT_PROMPT_VERSION, PROMPT_VERSIONS
-from .arbiter_selection import SelectionError, attach_full_text, check_text_coverage
+from .arbiter_selection import (
+    DEFAULT_RULE,
+    DIMENSIONS,
+    RULES,
+    SelectionError,
+    attach_full_text,
+    check_text_coverage,
+    resolve_threshold,
+)
 from .arbiter_usage import ArbiterUsage
 from .contract import SentimentContract
 from .publication import publication_lock, publish_json_files
@@ -190,6 +199,16 @@ def positive_int(value: str) -> int:
     return number
 
 
+def positive_usd(value: str) -> float:
+    try:
+        amount = float(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError("expected a positive amount in US dollars") from error
+    if not math.isfinite(amount) or amount <= 0:
+        raise argparse.ArgumentTypeError("expected a positive amount in US dollars")
+    return amount
+
+
 def add_run_arguments(parser: argparse.ArgumentParser) -> None:
     """The lifecycle flags every panel-arbiter script shares."""
     parser.add_argument(
@@ -257,6 +276,15 @@ def add_run_arguments(parser: argparse.ArgumentParser) -> None:
         f"the streak; a verdict resets it (default: {DEFAULT_MAX_CONSECUTIVE_FAILURES}).",
     )
     parser.add_argument(
+        "--max-usd",
+        type=positive_usd,
+        default=None,
+        metavar="USD",
+        help="Stop the paid loop, after checkpointing, before starting another call once this "
+        "run has spent USD. Measured from the usage the API reports, so the last call can "
+        "end above the cap; earlier runs' spend is not counted (default: no cap).",
+    )
+    parser.add_argument(
         "--yes",
         "-y",
         action="store_true",
@@ -303,8 +331,8 @@ def _source_revisions(metadata: Mapping[str, Any]) -> tuple[str | None, str | No
     return (scores or None, text or None)
 
 
-def recorded_revisions(*paths: Path) -> tuple[tuple[str | None, str | None], Path | None]:
-    """The revisions recorded in the first populated arbiter file of ``paths``.
+def recorded_run(*paths: Path) -> tuple[dict[str, Any], Path | None]:
+    """The metadata of the first populated arbiter file of ``paths``: what a run resumes.
 
     A file is populated when it holds saved verdicts **or** remembered paid
     failures. A durable cache whose only history is billed truncations, invalid
@@ -331,8 +359,14 @@ def recorded_revisions(*paths: Path) -> tuple[tuple[str | None, str | None], Pat
     for path in paths:
         rows, metadata = load_cached_evaluations(path)
         if rows or load_recorded_failures(path):
-            return _source_revisions(metadata), path
-    return (None, None), None
+            return metadata, path
+    return {}, None
+
+
+def recorded_revisions(*paths: Path) -> tuple[tuple[str | None, str | None], Path | None]:
+    """The source revisions recorded in the file `recorded_run` resumes."""
+    metadata, path = recorded_run(*paths)
+    return _source_revisions(metadata), path
 
 
 def plan_revisions(
@@ -380,6 +414,106 @@ def require_revision(value: str | None, repository: str) -> str:
             "against None could never be matched again; refusing to continue."
         )
     return value
+
+
+# ============================================================================
+# Selection
+# ============================================================================
+
+
+@dataclass(frozen=True)
+class SelectionPlan:
+    """Which disagreements a run selects, and where that choice came from."""
+
+    rule: str
+    dimensions: tuple[str, ...]
+    threshold: int
+    reason: str
+
+    def describe(self) -> str:
+        return f"--rule {self.rule} --dimensions {' '.join(self.dimensions)} --threshold {self.threshold}"
+
+
+def _recorded_selection(
+    metadata: Mapping[str, Any], path: Path, contract: SentimentContract
+) -> SelectionPlan | None:
+    """The selection an arbiter file records; None for one that predates the record."""
+    selection = metadata.get("selection")
+    if not isinstance(selection, Mapping) or "arbiter_rule" not in selection:
+        return None
+    rule = selection["arbiter_rule"]
+    dimensions = selection.get("dimensions", DIMENSIONS)
+    if (
+        rule not in RULES
+        or not isinstance(dimensions, list | tuple)
+        or not dimensions
+        or not set(dimensions) <= set(DIMENSIONS)
+    ):
+        raise ArbiterRunError(
+            f"{path.name} records a selection this script does not know "
+            f"(rule {rule!r}, dimensions {dimensions!r}); it cannot be resumed."
+        )
+    return SelectionPlan(
+        rule,
+        tuple(dimensions),
+        resolve_threshold(selection.get("threshold"), contract),
+        f"recorded in {path.name} (resuming it)",
+    )
+
+
+def plan_selection(
+    *,
+    rule: str | None,
+    dimensions: Sequence[str] | None,
+    threshold: int | None,
+    published: Path,
+    cache: Path,
+    contract: SentimentContract,
+    dry_run: bool = False,
+    allow_change: bool = False,
+) -> SelectionPlan:
+    """Decide what a run selects on: the flags, then the file it resumes, then the default.
+
+    Without this a plain ``--prune-cache-only`` selected on the contract's whole
+    frame and rewrote the published 301-article valence run as an incomplete
+    run of 2,270. So a flag left out keeps the recorded value, by the same
+    precedence as the source revisions (`recorded_run`).
+
+    A flag that asks for something else than the *published* file records is
+    refused unless ``allow_change``: the run would publish verdicts selected
+    under one rule as the result of another. A dry run only reads, so it is
+    allowed and is how to price such a change. When the rule itself changes,
+    the dimensions and threshold left out return to their defaults instead of
+    inheriting settings that narrowed another rule.
+    """
+    metadata, path = recorded_run(published, cache)
+    recorded = _recorded_selection(metadata, path, contract) if path else None
+    base = recorded if recorded and rule in (None, recorded.rule) else None
+    chosen = tuple(dimensions) if dimensions else (base.dimensions if base else DIMENSIONS)
+    if base and set(chosen) == set(base.dimensions):
+        chosen = base.dimensions  # the same choice in another order is not a change
+    plan = SelectionPlan(
+        rule or (base.rule if base else DEFAULT_RULE),
+        chosen,
+        base.threshold if base and threshold is None else resolve_threshold(threshold, contract),
+        "requested" if rule or dimensions or threshold is not None else "the default",
+    )
+    if recorded is None:
+        return plan
+    if (plan.rule, plan.dimensions, plan.threshold) == (
+        recorded.rule,
+        recorded.dimensions,
+        recorded.threshold,
+    ):
+        return recorded
+    if path == published and not dry_run and not allow_change:
+        raise ArbiterRunError(
+            f"{published.name} was selected with {recorded.describe()}; this run asks for "
+            f"{plan.describe()} and would publish under that label. Leave the selection flags "
+            "out to resume the published run, price the change with --dry-run, or pass "
+            "--allow-selection-change to replace it."
+        )
+    return plan
 
 
 # ============================================================================
@@ -927,6 +1061,8 @@ class PanelRun:
         save_interval: int = DEFAULT_SAVE_INTERVAL,
         max_consecutive_errors: int = DEFAULT_MAX_CONSECUTIVE_ERRORS,
         max_consecutive_failures: int = DEFAULT_MAX_CONSECUTIVE_FAILURES,
+        max_usd: float | None = None,
+        estimated_call_usd: float = 0.0,
     ) -> int:
         """Evaluate every remaining article; checkpoint and publish on the way and at the end.
 
@@ -942,6 +1078,10 @@ class PanelRun:
           nor resets the streak (a frame dense with sensitive articles must not
           let refusals interleaved with truncations hide a broken ceiling). A
           verdict resets it.
+        * ``max_usd`` stops it before the next call once *this run's* measured
+          spend reaches the cap. A billed call that reported no usage counts at
+          ``estimated_call_usd``: as zero, a provider that stops metering would
+          switch the cap off.
         * The durable cache is checkpointed every ``save_interval`` *billed*
           calls (verdicts and negative outcomes alike), so a hard kill loses at
           most that many calls' failure memory and usage, even in a run that
@@ -959,8 +1099,25 @@ class PanelRun:
         successful = billed = failed = consecutive = consecutive_failures = 0
         aborted = False
         exported = False
+        usd_before, unmetered_before = self.usage.usd, self.usage.unmetered_calls
         try:
-            for article in tqdm(self.remaining, desc=desc):
+            for done, article in enumerate(tqdm(self.remaining, desc=desc)):
+                unmetered = self.usage.unmetered_calls - unmetered_before
+                spent = self.usage.usd - usd_before + unmetered * estimated_call_usd
+                if max_usd is not None and spent >= max_usd - 1e-9:  # float rounding is not a call
+                    self.logger.error(
+                        "This run has spent ~$%.2f%s; stopping after a checkpoint with %d "
+                        "article(s) not evaluated (--max-usd %g). Rerun to resume: cached "
+                        "verdicts are not billed again.",
+                        spent,
+                        f" ({unmetered} unmetered call(s) counted at the estimate)"
+                        if unmetered
+                        else "",
+                        len(self.remaining) - done,
+                        max_usd,
+                    )
+                    aborted = True
+                    break
                 article_id = str(article.get("o:id"))
                 key = self._fingerprints[article_id]
                 result = evaluate(article)
@@ -1079,6 +1236,7 @@ class PanelRun:
         max_consecutive_errors: int = DEFAULT_MAX_CONSECUTIVE_ERRORS,
         max_consecutive_failures: int = DEFAULT_MAX_CONSECUTIVE_FAILURES,
         save_interval: int = DEFAULT_SAVE_INTERVAL,
+        max_usd: float | None = None,
     ) -> int:
         """Everything after selection for a non-dry run.
 
@@ -1113,6 +1271,8 @@ class PanelRun:
             save_interval=save_interval,
             max_consecutive_errors=max_consecutive_errors,
             max_consecutive_failures=max_consecutive_failures,
+            max_usd=max_usd,
+            estimated_call_usd=float(estimate.get("usd", 0.0)) / len(self.remaining),
         )
 
 
@@ -1142,6 +1302,7 @@ __all__ = [
     "RevisionRequest",
     "RunScores",
     "RunTexts",
+    "SelectionPlan",
     "add_run_arguments",
     "confirm_api_calls",
     "exit_code",
@@ -1153,10 +1314,13 @@ __all__ = [
     "panel_fingerprint",
     "panel_metadata",
     "plan_revisions",
+    "plan_selection",
     "positive_int",
     "positive_limit",
+    "positive_usd",
     "publish_arbiter_file",
     "recorded_revisions",
+    "recorded_run",
     "require_revision",
     "run_locked",
 ]

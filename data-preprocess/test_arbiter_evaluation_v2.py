@@ -269,9 +269,9 @@ def test_threshold_can_be_raised():
 def test_threshold_cannot_be_lowered_below_the_contract():
     """A looser run would write a file validate_generated_data rejects."""
     with pytest.raises(ThresholdError, match="looser than"):
-        arbiter.resolve_threshold(2)
-    assert arbiter.resolve_threshold(None) == CONTRACT_V2.significant_spread_threshold
-    assert arbiter.resolve_threshold(4) == 4
+        arbiter_selection.resolve_threshold(2)
+    assert arbiter_selection.resolve_threshold(None) == CONTRACT_V2.significant_spread_threshold
+    assert arbiter_selection.resolve_threshold(4) == 4
 
 
 # ---------------------------------------------------------------------------

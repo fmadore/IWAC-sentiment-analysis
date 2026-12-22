@@ -741,6 +741,7 @@ def run(args: argparse.Namespace, judge: JudgeSpec) -> int:
         desc=judge.display_name,
         max_consecutive_errors=args.max_consecutive_errors,
         max_consecutive_failures=args.max_consecutive_failures,
+        max_usd=args.max_usd,
     )
     if not args.prune_cache_only:
         compare_with_published(records, panel_run.evaluations, judge, published_path, logger)

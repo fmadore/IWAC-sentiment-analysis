@@ -28,11 +28,14 @@ from iwac_preprocess.arbiter_run import (
     RevisionError,
     panel_metadata,
     plan_revisions,
+    plan_selection,
     recorded_revisions,
     require_revision,
 )
 from iwac_preprocess.arbiter_schema import convert_response
 from iwac_preprocess.arbiter_selection import (
+    DEFAULT_RULE,
+    DIMENSIONS,
     TextJoinError,
     ThresholdError,
     check_text_coverage,
@@ -159,6 +162,57 @@ def test_the_shared_envelope_rebuilds_the_published_metadata_byte_for_byte():
     if "sdk_versions" in published:
         rebuilt["sdk_versions"] = published["sdk_versions"]
     assert json.dumps(rebuilt, ensure_ascii=False) == json.dumps(published, ensure_ascii=False)
+
+
+# ---------------------------------------------------------------------------
+# Selection planning
+# ---------------------------------------------------------------------------
+
+
+def selection_file(path: Path, **selection) -> Path:
+    path.write_text(
+        json.dumps(
+            {
+                "metadata": {"selection": selection},
+                "evaluations": [{"article_id": "1", "cache_fingerprint": "f"}],
+            }
+        )
+    )
+    return path
+
+
+def plan(published: Path, tmp_path: Path, **flags):
+    options = {"rule": None, "dimensions": None, "threshold": None, **flags}
+    return plan_selection(
+        published=published, cache=tmp_path / "cache.json", contract=CONTRACT_V2, **options
+    )
+
+
+def test_with_nothing_published_the_documented_default_holds(tmp_path):
+    chosen = plan(tmp_path / "absent.json", tmp_path)
+    assert (chosen.rule, chosen.dimensions) == (DEFAULT_RULE, DIMENSIONS)
+    assert chosen.threshold == CONTRACT_V2.significant_spread_threshold
+
+
+def test_the_published_run_resumes_as_the_valence_run(tmp_path):
+    chosen = plan(PUBLISHED, tmp_path)
+    assert (chosen.rule, chosen.dimensions, chosen.threshold) == ("valence", DIMENSIONS, 3)
+
+
+def test_changing_the_rule_drops_the_settings_that_narrowed_the_old_one(tmp_path):
+    path = selection_file(
+        tmp_path / "out.json", arbiter_rule="spread", dimensions=["polarity"], threshold=4
+    )
+    resumed = plan(path, tmp_path)
+    assert (resumed.rule, resumed.dimensions, resumed.threshold) == ("spread", ("polarity",), 4)
+    changed = plan(path, tmp_path, rule=DEFAULT_RULE, dry_run=True)
+    assert (changed.rule, changed.dimensions, changed.threshold) == (DEFAULT_RULE, DIMENSIONS, 3)
+
+
+def test_an_unknown_recorded_rule_is_an_error_and_an_absent_one_the_default(tmp_path):
+    with pytest.raises(arbiter_run.ArbiterRunError, match="cannot be resumed"):
+        plan(selection_file(tmp_path / "odd.json", arbiter_rule="coin-flip"), tmp_path)
+    assert plan(selection_file(tmp_path / "old.json"), tmp_path).rule == DEFAULT_RULE
 
 
 # ---------------------------------------------------------------------------
@@ -425,6 +479,44 @@ def test_the_failure_flag_is_threaded_through_finish(tmp_path):
     )
     assert code == arbiter_run.EXIT_INCOMPLETE
     assert sent == [1]
+
+
+def test_the_spend_cap_stops_before_the_next_call(tmp_path, caplog):
+    run, _ = open_run(tmp_path, articles(1, 2, 3, 4))
+    run.usage.usd = 500.0  # what earlier runs spent does not count
+
+    def evaluate(article):
+        run.usage.usd += 0.4
+        return ok(article)
+
+    code = run.evaluate_remaining(evaluate, row, desc="t", max_usd=0.8)
+    assert code == arbiter_run.EXIT_INCOMPLETE
+    assert len(run.evaluations) == 2
+    assert "2 article(s) not evaluated" in caplog.text
+    assert len(json.loads((tmp_path / "staging" / CACHE_FILENAME).read_text())["evaluations"]) == 2
+
+
+def test_reaching_the_cap_on_the_last_article_is_a_complete_run(tmp_path):
+    run, _ = open_run(tmp_path, articles(1, 2))
+
+    def evaluate(article):
+        run.usage.usd += 0.4
+        return ok(article)
+
+    assert run.evaluate_remaining(evaluate, row, desc="t", max_usd=0.8) == 0
+
+
+def test_unmetered_calls_count_towards_the_cap_at_the_estimate(tmp_path, caplog):
+    run, _ = open_run(tmp_path, articles(1, 2, 3))
+
+    def evaluate(article):
+        run.usage.add_unmetered()
+        return ok(article)
+
+    code = run.evaluate_remaining(evaluate, row, desc="t", max_usd=1.0, estimated_call_usd=0.5)
+    assert code == 1
+    assert len(run.evaluations) == 2
+    assert "2 unmetered call(s) counted at the estimate" in caplog.text
 
 
 def test_a_refusal_is_remembered_and_counted_apart(tmp_path):

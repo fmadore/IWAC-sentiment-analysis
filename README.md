@@ -207,27 +207,27 @@ python data-preprocess/places-export.py
 python data-preprocess/basemap-export.py --ref <sha>
 ```
 
-Arbiter runs cost money. Use a dry run first; a paid run requires confirmation or `--yes`. Always pass `--rule valence` for the v2 arbiter: the default rule is the contract's whole frame (spread **or** valence flip, about 2,270 articles), not the published 301.
+Arbiter runs cost money. Use a dry run first; a paid run requires confirmation or `--yes`. `--max-usd N` caps what one run may spend. The v2 arbiter resumes the selection recorded in the published file (`--rule valence`, 301 articles); with nothing published, the default is the contract's whole frame (spread **or** valence flip, about 2,270 articles).
 
 ```bash
 # v2: re-judge the 301 (done on 2026-11-16 under v2.3.0; a resume reuses every cached verdict).
 # 1. Counts and the cost estimate, no API call, nothing written
-python data-preprocess/arbiter-evaluation-v2.py --rule valence --dry-run
-# 2. Spend (needs ANTHROPIC_API_KEY and HF_TOKEN)
-python data-preprocess/arbiter-evaluation-v2.py --rule valence --yes
+python data-preprocess/arbiter-evaluation-v2.py --dry-run
+# 2. Spend (needs ANTHROPIC_API_KEY and HF_TOKEN), stopping at US$25
+python data-preprocess/arbiter-evaluation-v2.py --max-usd 25 --yes
 # 3. If some articles were refused or returned invalid output, retry them once
-python data-preprocess/arbiter-evaluation-v2.py --rule valence --retry-failed --yes
+python data-preprocess/arbiter-evaluation-v2.py --retry-failed --yes
 
 # Republish the original v2.2.0 verdicts from cache, without paid calls
 # (pass the revisions they were judged at; the published file now records v2.3.0's)
-python data-preprocess/arbiter-evaluation-v2.py --rule valence --prompt-version v2.2.0 --prune-cache-only \
+python data-preprocess/arbiter-evaluation-v2.py --prompt-version v2.2.0 --prune-cache-only \
   --source-revision 5629c24719d8b85bc3cb1d20edb4520647d0e37b --text-revision d5c318f5c0b1451e0c9a90809e359ab4ebec5910
 
 # Publish a narrower v2 selection from cache: shrinking the public file is explicit
-python data-preprocess/arbiter-evaluation-v2.py --rule valence --limit 20 --prune-cache-only --allow-shrink
+python data-preprocess/arbiter-evaluation-v2.py --limit 20 --prune-cache-only --allow-shrink
 
 # Move to the current Hugging Face revisions (see "Source revisions" below)
-python data-preprocess/arbiter-evaluation-v2.py --rule valence --source-revision head --dry-run
+python data-preprocess/arbiter-evaluation-v2.py --source-revision head --dry-run
 
 # v2 second judge: frame counts and a cost estimate for both frames and every
 # registered judge, no API call
@@ -235,7 +235,7 @@ python data-preprocess/arbiter-evaluation-v2-second-judge.py --dry-run
 
 # ...then a pilot and the full frame (needs GOOGLE_API_KEY and HF_TOKEN)
 python data-preprocess/arbiter-evaluation-v2-second-judge.py --frame full --limit 20 --yes
-python data-preprocess/arbiter-evaluation-v2-second-judge.py --frame full --yes
+python data-preprocess/arbiter-evaluation-v2-second-judge.py --frame full --max-usd 40 --yes
 
 # v1, pairwise: a frozen archive. Without --unfreeze it writes nothing and calls nothing.
 python data-preprocess/arbiter-evaluation.py --unfreeze --prune-cache-only
@@ -245,9 +245,11 @@ python data-preprocess/arbiter-evaluation.py --unfreeze --prune-cache-only
 
 **Source revisions.** The fingerprints also hash the Hugging Face revision of the scores and of the article text. A run that resumes a populated file reads the revisions recorded in its metadata (`source.scores.revision`, `source.text.revision`) and logs that it does; `IWAC_HF_REVISION` / `IWAC_HF_FULL_REVISION` or `--source-revision head|SHA` / `--text-revision head|SHA` move it deliberately (`--source-revision head` moves both repositories unless `--text-revision` is given). Reading upstream HEAD by default made every no-spend republish match nothing once HEAD moved on. A paid run refuses to fingerprint against an unknown revision.
 
+**The selection is resumed too.** A flag left out of `--rule`, `--dimensions` and `--threshold` takes the value recorded in the file being resumed (`metadata.selection`). A flag that asks for something else than the published file records is refused, with status 2, unless `--allow-selection-change` is passed: a plain `--prune-cache-only` used to select on the whole frame and relabel the 301-article valence run as an incomplete run of 2,270. `--dry-run` prices another selection without the flag. `--limit` is never resumed.
+
 **The shrink guard.** No arbiter script replaces a published file with fewer evaluations than it holds unless `--allow-shrink` is passed. The refusal says how many verdicts would be lost and why: outside the selection (rule, frame or `--limit`), another source revision, or another prompt version (with the `--prompt-version` that republishes them). The durable cache is still checkpointed.
 
-**Failures are remembered.** A paid call that ends in a refusal, or in an invalid or truncated response, is recorded under its input fingerprint in the durable cache and is not billed again by a later run; `--retry-failed` re-attempts them. They are never published as verdicts, and the published `failed_evaluations` / `refused_evaluations` are derived from that record, so a run that makes no call keeps them. Transport errors are not remembered; `--max-consecutive-errors K` (default 5) stops the loop, after a checkpoint, when K calls in a row fail. A second breaker, `--max-consecutive-failures K` (default 5), stops it when K *billed* calls in a row come back truncated or invalid — an output ceiling too low for the effort, or a schema the judge keeps missing, would otherwise be paid for on every remaining article. Refusals neither count towards that streak nor reset it; a verdict resets it. Once the cause is fixed, `--retry-failed` re-attempts the remembered failures. The durable cache is checkpointed every ten billed calls, failures included, so a hard kill loses at most ten calls' failure memory and usage. Either breaker exits with status 1, and so does a run whose evaluated articles produced no verdict and at least one failure (truncated, invalid, API error); a run of refusals alone exits 0. A public export that fails mid-run is logged and the run continues; a failed final export exits non-zero with the verdicts durable. Runs that spend record the installed SDK version under `metadata.sdk_versions`.
+**Failures are remembered.** A paid call that ends in a refusal, or in an invalid or truncated response, is recorded under its input fingerprint in the durable cache and is not billed again by a later run; `--retry-failed` re-attempts them. They are never published as verdicts, and the published `failed_evaluations` / `refused_evaluations` are derived from that record, so a run that makes no call keeps them. Transport errors are not remembered; `--max-consecutive-errors K` (default 5) stops the loop, after a checkpoint, when K calls in a row fail. A second breaker, `--max-consecutive-failures K` (default 5), stops it when K *billed* calls in a row come back truncated or invalid — an output ceiling too low for the effort, or a schema the judge keeps missing, would otherwise be paid for on every remaining article. Refusals neither count towards that streak nor reset it; a verdict resets it. Once the cause is fixed, `--retry-failed` re-attempts the remembered failures. The durable cache is checkpointed every ten billed calls, failures included, so a hard kill loses at most ten calls' failure memory and usage. `--max-usd N`, on both judges, stops the loop before the next call once this run's measured spend reaches N US dollars: the last call can end above the cap, earlier runs are not counted, and a billed call that reported no usage counts at the estimated price. Each breaker exits with status 1, and so does a run whose evaluated articles produced no verdict and at least one failure (truncated, invalid, API error); a run of refusals alone exits 0. A public export that fails mid-run is logged and the run continues; a failed final export exits non-zero with the verdicts durable. Runs that spend record the installed SDK version under `metadata.sdk_versions`.
 
 The v2 arbiter bootstraps its durable cache from the existing published file and retains it at `ma-visualisation-sentiments/.data-staging/arbiter-v2/evaluations.json`. Each input fingerprint retains its verdict and source/model/prompt/effort provenance, including evaluations omitted by a later selection or belonging to an earlier source revision or prompt version. Re-expanding a narrowed selection reuses matching paid work. `--prune-cache-only` makes no paid calls and never prunes this durable history. Recorded usage remains cumulative, rather than becoming the cost of the narrower selection. A republish that changes nothing does not rewrite the file, so its `generated` stamp stays; new stamps are UTC. A selection holding exactly the published verdicts keeps the public file's order (the order they were judged in); any other selection follows the selection order. So `--prompt-version v2.2.0 --prune-cache-only` at the recorded revisions leaves the published file byte-identical.
 
