@@ -55,6 +55,16 @@ test('mobile navigation returns keyboard focus to its trigger', async ({ page })
 	const opener = page.locator('.nav-toggle');
 	await opener.click();
 	await expect(opener).toHaveAttribute('aria-expanded', 'true');
+	const switcher = page.getByRole('button', { name: /Changer de langue/ });
+	await switcher.click();
+	for (const label of ['Français', 'English']) {
+		const option = page.getByRole('option', { name: label });
+		await expect(option).toBeVisible();
+		const box = (await option.boundingBox())!;
+		expect(box.y).toBeGreaterThanOrEqual(0);
+		expect(box.y + box.height).toBeLessThanOrEqual(844);
+	}
+	await page.keyboard.press('Escape');
 	await page.keyboard.press('Escape');
 	await expect(opener).toHaveAttribute('aria-expanded', 'false');
 	await expect(opener).toBeFocused();

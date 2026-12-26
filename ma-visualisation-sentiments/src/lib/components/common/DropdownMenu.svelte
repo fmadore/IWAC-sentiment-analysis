@@ -57,6 +57,8 @@
 		zIndex?: string;
 		/** What the control chooses ("Change language"); read before the value */
 		ariaLabel?: string;
+		/** Direction the listbox opens relative to the trigger */
+		placement?: 'down' | 'up';
 		/** Additional class for the trigger button */
 		class?: string;
 	}
@@ -72,6 +74,7 @@
 		buttonMinWidth = '120px',
 		zIndex = 'var(--z-menu)',
 		ariaLabel,
+		placement = 'down',
 		class: className = ''
 	}: Props = $props();
 
@@ -257,7 +260,7 @@
 	</button>
 
 	{#if isOpen}
-		<div class="dropdown-menu">
+		<div class="dropdown-menu" data-placement={placement}>
 			{#if sectionLabel}
 				<div class="menu-section" aria-hidden="true">
 					<span class="section-label">{sectionLabel}</span>
@@ -389,10 +392,27 @@
 		z-index: calc(var(--z-index) + 1);
 	}
 
+	.dropdown-menu[data-placement='up'] {
+		top: auto;
+		bottom: calc(100% + var(--space-2));
+		animation-name: dropdownFadeInUp;
+	}
+
 	@keyframes dropdownFadeIn {
 		from {
 			opacity: 0;
 			transform: translateY(-6px) scale(0.97);
+		}
+		to {
+			opacity: 1;
+			transform: translateY(0) scale(1);
+		}
+	}
+
+	@keyframes dropdownFadeInUp {
+		from {
+			opacity: 0;
+			transform: translateY(6px) scale(0.97);
 		}
 		to {
 			opacity: 1;
