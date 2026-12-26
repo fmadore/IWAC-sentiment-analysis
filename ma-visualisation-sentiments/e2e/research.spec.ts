@@ -472,6 +472,19 @@ test('the subject view answers the filter rail and names every model', async ({ 
 	expect(await table.locator('tbody tr').count()).toBeLessThan(all);
 });
 
+test('the subject view surfaces a failed panel model with a retry action', async ({ page }) => {
+	let fail = true;
+	await page.route('**/iwac_sentiment_gemma.json', (route) =>
+		fail ? route.abort() : route.continue()
+	);
+	await page.goto('?view=subjects&dataset=luna&lang=en');
+	const alert = page.getByRole('alert');
+	await expect(alert).toContainText('Gemma');
+	fail = false;
+	await alert.getByRole('button', { name: 'Retry' }).click();
+	await expect(alert).toHaveCount(0);
+});
+
 test('the panel view jumps to a section clear of the header', async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto('?view=agreement&dataset=luna&scope=panel&lang=en');
