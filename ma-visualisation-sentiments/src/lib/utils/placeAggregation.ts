@@ -80,7 +80,7 @@ function scoreArticle(article: Article, dimension: MapDimension): number | null 
 		}
 		case 'centrality': {
 			const label = analysis.centralite_islam_musulmans;
-			if (!label) return null;
+			if (!label || label === 'Non applicable') return null;
 			return CENTRALITY_ORDER[label as CentralityValue] ?? null;
 		}
 		case 'subjectivity': {
