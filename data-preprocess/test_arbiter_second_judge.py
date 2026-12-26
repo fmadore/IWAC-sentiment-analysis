@@ -427,8 +427,14 @@ def blocked(**fields):
     [
         blocked(errors=[SimpleNamespace(code="content_blocked", message="Blocked: SAFETY")]),
         blocked(steps=[SimpleNamespace(error=SimpleNamespace(code=7, message="RECITATION"))]),
+        SimpleNamespace(
+            status="failed",
+            output_text=None,
+            usage=None,
+            errors=[SimpleNamespace(code="content_blocked", message="Blocked: SAFETY")],
+        ),
     ],
-    ids=["interaction-error", "step-error"],
+    ids=["interaction-error", "step-error", "failed-status-safety-block"],
 )
 def test_an_empty_answer_is_a_refusal_only_with_a_block_reason(response):
     assert evaluate(FakeClient(response)).outcome == second.OUTCOME_REFUSED
@@ -443,9 +449,10 @@ def test_an_empty_answer_is_a_refusal_only_with_a_block_reason(response):
         (SimpleNamespace(status="incomplete", output_text=None, usage=None), 1),
         (SimpleNamespace(status="completed", output_text="", usage=SimpleNamespace()), 1),
         (SimpleNamespace(status="failed", output_text=None, usage=None), 0),
+        (SimpleNamespace(status="failed", output_text=None, usage=SimpleNamespace()), 0),
         (RuntimeError("network"), 0),
     ],
-    ids=["verdict", "truncated", "zero-counts", "failed", "raised"],
+    ids=["verdict", "truncated", "zero-counts", "failed", "failed-zero-usage", "raised"],
 )
 def test_a_billed_answer_without_usage_is_counted_as_unmetered(response, unmetered):
     spent = ArbiterUsage(PROVIDER_GOOGLE)
