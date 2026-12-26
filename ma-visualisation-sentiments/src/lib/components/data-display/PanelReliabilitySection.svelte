@@ -166,7 +166,14 @@
 	{#if looRows.length > 1}
 		<ChartCard variant="comparison" class="mb-6">
 			<SectionHead title={$t.reliability.looTitle} lede={$t.reliability.looNote} />
-			<div class="scroll-shadow-x">
+			<!-- Scrollable read-only table: keyboard users need tabindex="0" when it overflows horizontally. -->
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+			<div
+				class="scroll-shadow-x"
+				role="region"
+				aria-label={`${$t.reliability.looTitle} — ${dimensionLabels[dimension]}`}
+				tabindex="0"
+			>
 				<table class="table reliability-table">
 					<caption class="sr-only">
 						{$t.reliability.looTitle} — {dimensionLabels[dimension]}
@@ -259,7 +266,13 @@
 		</StatCardGrid>
 
 		<div class="table-pair">
-			<div class="scroll-shadow-x">
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+			<div
+				class="scroll-shadow-x"
+				role="region"
+				aria-label={$t.reliability.applicabilityTitle}
+				tabindex="0"
+			>
 				<table class="table reliability-table">
 					<caption class="sr-only">{$t.reliability.applicabilityTitle}</caption>
 					<thead>
@@ -282,7 +295,13 @@
 					</tbody>
 				</table>
 			</div>
-			<div class="scroll-shadow-x">
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+			<div
+				class="scroll-shadow-x"
+				role="region"
+				aria-label={$t.reliability.applicabilityModels}
+				tabindex="0"
+			>
 				<table class="table reliability-table">
 					<caption class="sr-only">{$t.reliability.applicabilityModels}</caption>
 					<thead>
@@ -338,6 +357,11 @@
 
 	.reliability-table {
 		width: 100%;
+		font-size: var(--font-size-sm);
+	}
+
+	.reliability-table :is(th, td) {
+		padding: var(--space-2) var(--space-2-5);
 	}
 
 	.reliability-table td {

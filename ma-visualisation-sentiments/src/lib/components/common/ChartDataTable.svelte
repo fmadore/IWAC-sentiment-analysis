@@ -217,7 +217,6 @@
 	}
 
 	.disclosure-table-wrap :global(tbody th) {
-		font-size: var(--font-size-sm);
 		font-weight: var(--font-weight-regular);
 	}
 
