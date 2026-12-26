@@ -93,9 +93,9 @@ export function buildURLSearchParams(state: URLState): URLSearchParams {
 			[URL_PARAMS.subjectivities, state.subjectivities],
 			[URL_PARAMS.centralities, state.centralities]
 		] as const) {
-			// Label filters do not scope agreement or comparison statistics.
+			// Label filters do not scope agreement, comparison or extreme-analysis statistics.
 			if (
-				(state.view === 'comparison' || state.view === 'agreement') &&
+				(state.view === 'comparison' || state.view === 'agreement' || state.view === 'extremes') &&
 				!['countries', 'journals'].includes(key)
 			)
 				continue;

@@ -27,14 +27,14 @@ complete snapshots, including removed filters and closed details.
 | Agreement                                        | `dataset` (generation), `pair`, country/newspaper facets, `scope`, `dimension`, `declined`, `dissent`, `agreementMetric`, `patternKind`, `patternLimit`, `labelPattern`, `patternArticles`, `articleId` |
 | Panel arbiter                                    | `view=arbiter`, a generation-2 `dataset`, `panelJudge` (published/second/compare), `panelSort`, `panelOrder`, `panelPage`, `panelSize`, `arbiterArticleId`                                              |
 | Archived pairwise arbiter                        | `view=arbiter`, generation-1 `pair`, `arbiterDimension`, `arbiterSort`, `arbiterOrder`, `arbiterLayout`, `arbiterPage`, `arbiterSize`, `arbiterArticleId`                                               |
-| Extreme analysis                                 | `category`, `keywordType`, `topN`, `keywordRanking` (count/distinctive) and shared facets                                                                                                               |
+| Extreme analysis                                 | `category`, `keywordType`, `topN`, `keywordRanking` (count/distinctive) and country/newspaper facets                                                                                                    |
 | Panel explanations in article/comparison details | `reasoning=true` loads and expands the models' justifications                                                                                                                                           |
 | Methodology prompt                               | `prompt=true`, with the current view and generation determining the prompt                                                                                                                              |
 | Digitised article pages                          | `scanPage` (one-based); the article ID identifies the manifest                                                                                                                                          |
 | Interactive charts                               | `chartState` holds per-chart legend selections and zoom windows                                                                                                                                         |
 
 Only applicable controls and non-default view options are emitted. Country and
-newspaper facets scope agreement/comparison; sentiment-label facets do not.
+newspaper facets scope agreement, comparison and extreme analysis; sentiment-label facets do not.
 The cross-model historical charts, the newspaper timeline and the matrix of
 newspaper ranks by model also use only country and newspaper facets, while their neighbouring single-model charts retain the
 sentiment filters. Neither arbiter view uses the ordinary corpus facets. The panel arbiter has no

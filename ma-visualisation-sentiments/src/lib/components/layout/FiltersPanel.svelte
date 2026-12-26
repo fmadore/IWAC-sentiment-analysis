@@ -66,6 +66,7 @@
 			<div class="rail-dataset"><DatasetBadge size="sm" /></div>
 			<div class="rail-stack">
 				<div class="filter-shell"><CountryFilter /></div>
+				<div class="filter-shell"><JournalFilter /></div>
 				<div class="filter-shell">
 					<ExtremeAnalysisControls
 						{selectedCategory}

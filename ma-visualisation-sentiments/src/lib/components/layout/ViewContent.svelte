@@ -22,7 +22,8 @@
 	import { articleCount, num } from '#lib/i18n/utils.js';
 	import type { ExtremeCategory, KeywordType } from '#lib/types/extremeAnalysis.js';
 	import { t, currentLanguage } from '#lib/i18n/index.js';
-	import { datasetState, articleState } from '#lib/stores/index.js';
+	import { datasetState, articleState, filterState } from '#lib/stores/index.js';
+	import { filterArticles } from '#lib/stores/derivations.js';
 	import { viewGroupOf } from '#lib/types/data.js';
 	import { getModelDisplayName } from '#lib/utils/format.js';
 
@@ -92,11 +93,21 @@
 	// Uses the active dataset (model) and the corpus size — surface what's
 	// most load-bearing for an academic reader at a glance.
 	let modelLabel = $derived(getModelDisplayName(datasetState.selected, datasetState.available));
-	let totalCount = $derived((articleState.datasets[datasetState.selected] || []).length);
-	let visibleArticles = $derived(
-		articleState.filtered ?? articleState.datasets[datasetState.selected] ?? []
-	);
-	let filteredCount = $derived(articleState.filtered?.length ?? totalCount);
+	let selectedCorpus = $derived(articleState.datasets[datasetState.selected] || []);
+	let totalCount = $derived(selectedCorpus.length);
+	let visibleArticles = $derived.by(() => {
+		if (activeView === 'extremes') {
+			return filterArticles(selectedCorpus, {
+				countries: filterState.countries,
+				journals: filterState.journals,
+				polarities: [],
+				subjectivities: [],
+				centralities: []
+			});
+		}
+		return articleState.filtered ?? selectedCorpus;
+	});
+	let filteredCount = $derived(visibleArticles.length);
 	let comparisonMode = $derived(datasetState.isComparisonMode);
 
 	/**
