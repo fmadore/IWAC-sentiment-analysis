@@ -67,8 +67,11 @@ export function fittedScale(
 	if (values.length === 0) return { min, max };
 	const step = (max - min) / (isProportionMeasure(measure) ? 10 : 8);
 	const tidy = (value: number) => Math.round(value * 1e6) / 1e6;
-	return {
-		min: tidy(Math.max(min, Math.floor(tidy(Math.min(neutral, ...values) / step)) * step)),
-		max: tidy(Math.min(max, Math.ceil(tidy(Math.max(neutral, ...values) / step)) * step))
-	};
+	let lo = tidy(Math.max(min, Math.floor(tidy(Math.min(neutral, ...values) / step)) * step));
+	let hi = tidy(Math.min(max, Math.ceil(tidy(Math.max(neutral, ...values) / step)) * step));
+	if (lo === hi) {
+		lo = tidy(Math.max(min, lo - step));
+		hi = tidy(Math.min(max, hi + step));
+	}
+	return { min: lo, max: hi };
 }
