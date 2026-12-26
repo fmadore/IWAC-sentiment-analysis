@@ -462,4 +462,11 @@ describe('partialFinalYear', () => {
 		expect(partialFinalYear(dated('2024-06-01', '2025'))).toBeNull();
 		expect(partialFinalYear([])).toBeNull();
 	});
+
+	it('ignores non-numeric date placeholders such as N/A', () => {
+		expect(partialFinalYear(dated('2024-12-30', '2025-05-13', 'N/A', 'Unknown'))).toEqual({
+			year: '2025',
+			month: '2025-05'
+		});
+	});
 });

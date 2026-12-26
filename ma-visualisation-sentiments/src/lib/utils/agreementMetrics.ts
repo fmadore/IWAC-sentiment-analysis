@@ -30,7 +30,6 @@ import {
 	krippendorffAlpha,
 	type AlphaResult
 } from './krippendorff';
-import {} from './panelJoin';
 
 export type WeightedAgreementMethod = 'ordinal-v1' | 'applicable-ordinal-v2';
 export type AgreementMetric = 'exact' | 'kappa' | 'weighted';
@@ -51,11 +50,6 @@ export interface DimensionAgreement {
 	weightedMethod: WeightedAgreementMethod;
 }
 
-/**
- * Nominal agreement retains every known label. In v2, ordinal polarity
- * calculations exclude the non-ordinal "Non applicable" verdict. Archived
- * v1 calculations deliberately retain their original category positions.
- */
 /**
  * The ordered categories an ordinal statistic runs over: v2 polarity drops the
  * non-ordinal "Non applicable" verdict; everything else (and all of v1, for

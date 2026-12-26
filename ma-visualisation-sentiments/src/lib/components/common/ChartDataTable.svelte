@@ -217,14 +217,8 @@
 	}
 
 	.disclosure-table-wrap :global(tbody th) {
-		font-family: var(--font-sans);
 		font-size: var(--font-size-sm);
 		font-weight: var(--font-weight-regular);
-		text-transform: none;
-		letter-spacing: normal;
-		background: transparent;
-		color: var(--text-primary);
-		text-align: left;
 	}
 
 	.sr-only {

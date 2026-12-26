@@ -26,7 +26,7 @@ Its purpose is interpretive comparison, not automated truth assignment. Disagree
 
 - Researchers work in a browser, in French or English, moving between corpus-level visualisations and article-level evidence.
 - They select an analysis generation and model or model pair, then scope the corpus by country, newspaper, sentiment dimensions, or discrepancy where methodologically valid.
-- Thirteen views cover distributions, trends, cross-tabulation, publication volume, Hijri seasonality, centrality, newspaper rankings, mapped place mentions, article tables, model comparison, agreement, extreme cases, and arbiter verdicts.
+- Fourteen views cover distributions, trends, cross-tabulation, publication volume, Hijri seasonality, centrality, newspaper rankings, subjects, mapped place mentions, article tables, model comparison, agreement, extreme cases, and arbiter verdicts.
 - Filter and view state round-trips through the URL so a particular analytical state can be shared and revisited. Tables can be exported for further analysis.
 - Source records remain linked to the Islam West Africa Collection; repository metadata and the Zenodo DOI support citation.
 

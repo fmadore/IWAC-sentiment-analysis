@@ -113,10 +113,16 @@
 				</div>
 				<p class="model-description">{$t.arbiter.geminiArbiterDesc}</p>
 				<ul class="config-list">
-					<li><strong>Model:</strong> gemini-3.0-pro-preview</li>
-					<li><strong>Thinking Level:</strong> High (extended reasoning)</li>
-					<li><strong>Temperature:</strong> 0.2 (consistent outputs)</li>
-					<li><strong>Output:</strong> Structured JSON via Pydantic</li>
+					<li><strong>{$t.viewMeta.model}:</strong> gemini-3-pro-preview</li>
+					<li>
+						<strong>{$t.arbiter.configThinkingLevel}:</strong>
+						{$t.arbiter.configThinkingLevelValue}
+					</li>
+					<li>
+						<strong>{$t.arbiter.configTemperature}:</strong>
+						{$t.arbiter.configTemperatureValue}
+					</li>
+					<li><strong>{$t.arbiter.configOutput}:</strong> {$t.arbiter.configOutputValue}</li>
 				</ul>
 			</div>
 		</AccordionItem>

@@ -313,7 +313,7 @@
 		{/if}
 
 		<ChartCard variant="arbiter">
-			<h2 class="title" bind:this={splitHead}>{$t.judges.splitTitle}</h2>
+			<h2 class="title table-anchor" bind:this={splitHead}>{$t.judges.splitTitle}</h2>
 			{#if splits.length === 0}
 				<p class="note lede">{$t.judges.splitNone}</p>
 			{:else}

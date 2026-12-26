@@ -73,7 +73,9 @@
 	 * valence flip is two ranks wide, so it is worth paying to settle without
 	 * being worth flagging to a reader as a significant discrepancy.
 	 */
-	const selectionRule = `polarity valence flip, or spread across the panel ≥ ${spreadThreshold}`;
+	const selectionRule = $derived(
+		fill($t.arbiterV2.configSelectionValue, { threshold: $num(spreadThreshold) })
+	);
 
 	/**
 	 * What the judge was shown, from the contract: the arbiter panel is exactly
@@ -311,10 +313,10 @@
 					})}
 				</p>
 				<ul class="config-list">
-					<li><strong>Model:</strong> {arbiterModel}</li>
-					<li><strong>Mode:</strong> {SENTIMENT_CONTRACT_V2.arbiter.mode}</li>
-					<li><strong>Selection:</strong> {selectionRule}</li>
-					<li><strong>Output:</strong> structured JSON, schema-validated</li>
+					<li><strong>{$t.viewMeta.model}:</strong> {arbiterModel}</li>
+					<li><strong>{$t.arbiterV2.configMode}:</strong> {SENTIMENT_CONTRACT_V2.arbiter.mode}</li>
+					<li><strong>{$t.arbiterV2.configSelection}:</strong> {selectionRule}</li>
+					<li><strong>{$t.arbiter.configOutput}:</strong> {$t.arbiterV2.configOutputValue}</li>
 				</ul>
 			</div>
 		</AccordionItem>

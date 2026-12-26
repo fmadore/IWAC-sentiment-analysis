@@ -18,6 +18,7 @@
 		getVisualMapConfig
 	} from '#lib/utils/chartTheme.js';
 	import Chart from './CitableChart.svelte';
+	import PartialYearNote from './PartialYearNote.svelte';
 	import ChartDataTable from '../common/ChartDataTable.svelte';
 	import SectionHead from '../common/SectionHead.svelte';
 
@@ -164,6 +165,9 @@
 				{$t.historyResearch.next}
 			</button>
 		</div>
+		{#if viewOptionsState.newspaperPeriod === 'year'}
+			<PartialYearNote lastYear={timeline.periods.at(-1)} />
+		{/if}
 		<ChartDataTable
 			caption={$t.historyResearch.timelineTitle}
 			filenamePrefix="iwac-newspaper-timeline"

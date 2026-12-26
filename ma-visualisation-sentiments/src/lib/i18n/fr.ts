@@ -731,7 +731,8 @@ export const fr: Translations = {
 		shareMode: 'Part',
 		pie: 'Camembert',
 		polaritySubjectivityDistribution: 'Distribution polarité × subjectivité',
-		subtitle: 'Comment le corpus se répartit sur les échelles de polarité et de subjectivité.'
+		subtitle:
+			'Comment le corpus se répartit sur les échelles de polarité, de subjectivité et de centralité.'
 	},
 
 	// Trends view
@@ -1176,6 +1177,12 @@ export const fr: Translations = {
 		arbiterRole: 'Juge tiers',
 		geminiArbiterDesc:
 			'Gemini 3 Pro tient le rôle d’arbitre, avec son niveau de raisonnement réglé sur élevé pour qu’il examine l’article avant de comparer les deux analyses.',
+		configThinkingLevel: 'Niveau de raisonnement',
+		configThinkingLevelValue: 'Élevé (raisonnement étendu)',
+		configTemperature: 'Température',
+		configTemperatureValue: '0,2 (sorties constantes)',
+		configOutput: 'Sortie',
+		configOutputValue: 'JSON structuré via Pydantic',
 		evaluationScales: 'Échelles de notation',
 		viewPrompt: 'Voir le prompt',
 		promptExplanation:
@@ -1293,7 +1300,7 @@ export const fr: Translations = {
 		opposite: 'Côtés opposés',
 		bothTitle: 'Les notes propres des deux juges',
 		noReversalShown:
-			'Aucun renversement n’a été montré à ce juge ici : le seul modèle d’un des deux côtés est {recused}, qui ne lui a pas été soumis.',
+			'Aucun renversement n’a été montré à {judge} ici : le seul modèle d’un des deux côtés est {recused}, qui ne lui a pas été soumis.',
 		recusalHeard:
 			'Un second juge, {judge}, de {developer}, a depuis lu {recused} : son rapport figure dans cette vue.'
 	},
@@ -1360,6 +1367,8 @@ export const fr: Translations = {
 		whyReviewed: 'Pourquoi cet article a été examiné',
 		whyReviewedNote:
 			'Écart entre les notes soumises à l’arbitre sur chaque échelle, en échelons. Un renversement de sens sur la polarité — un modèle lisant la couverture comme favorable, un autre comme hostile — est ce qui a placé l’article devant l’arbitre.',
+		whyReviewedNoteCompare:
+			'Écart sur tout le panel, en échelons ; chaque juge a lu cinq modèles, celui de son concepteur étant récusé.',
 		valenceFlipTag: 'Positif contre négatif',
 		samplingFrameNoteSpread:
 			'L’arbitre n’a pas examiné tout le corpus. Il a examiné les articles où les notes du panel étaient les plus éloignées sur au moins une dimension : chaque pourcentage ci-dessous ne vaut donc que là où un tel désaccord existe déjà. Aucun ne mesure quel modèle est meilleur sur l’ensemble du corpus.',
@@ -1419,6 +1428,10 @@ export const fr: Translations = {
 		arbiterModel: 'Modèle arbitre',
 		arbiterModelDesc:
 			'Claude Opus 5 juge toutes les analyses d’un article en un seul appel : ses verdicts se tiennent donc entre eux, ce que {pairs} campagnes deux à deux ne pourraient pas garantir.',
+		configMode: 'Mode',
+		configSelection: 'Sélection',
+		configSelectionValue: 'renversement de polarité, ou écart au sein du panel ≥ {threshold}',
+		configOutputValue: 'JSON structuré, validé par schéma',
 		viewPrompt: 'Voir le prompt',
 		promptExplanation:
 			'L’instruction système et le prompt utilisateur envoyés à l’arbitre, mot pour mot.',

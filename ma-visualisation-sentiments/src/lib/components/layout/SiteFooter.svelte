@@ -53,6 +53,7 @@
 	/* eslint-disable svelte/no-navigation-without-resolve */
 	import { onMount } from 'svelte';
 	import { t, currentLanguage } from '#lib/i18n/index.js';
+	import { localeOf } from '#lib/i18n/utils.js';
 	import { datasetState } from '#lib/stores/index.js';
 	import { DATA_RELEASE, dataUrl } from '#lib/data/release.js';
 	import { CITATION, CITATION_DOI_URL } from './citation';
@@ -93,7 +94,7 @@
 	function formatDate(iso: string): string {
 		const date = new Date(iso);
 		if (Number.isNaN(date.getTime())) return iso;
-		return new Intl.DateTimeFormat($currentLanguage, { dateStyle: 'long' }).format(date);
+		return new Intl.DateTimeFormat(localeOf($currentLanguage), { dateStyle: 'long' }).format(date);
 	}
 
 	/*

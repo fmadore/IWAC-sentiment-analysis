@@ -12,6 +12,7 @@
 	import { isCompactWidth } from '#lib/utils/viewport.svelte.js';
 	import { useChartCardHeading } from '#lib/components/ui/chartCardHeading.svelte.js';
 	import ChartHeading from './ChartHeading.svelte';
+	import PartialYearNote from './PartialYearNote.svelte';
 
 	import { articleState } from '#lib/stores/index.js';
 	import { viewOptionsState } from '#lib/stores/view-options.svelte.js';
@@ -230,6 +231,7 @@
 	>
 		<Chart chartId="centrality-heatmap" {init} {options} />
 	</div>
+	<PartialYearNote lastYear={aggregate.years.at(-1)} />
 	<ChartDataTable
 		columns={[
 			{ label: $t.filters.country },

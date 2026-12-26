@@ -10,7 +10,7 @@
   unconditionally by the page.
 -->
 <script lang="ts">
-	import { datasetState, uiState } from '#lib/stores/index.js';
+	import { datasetState } from '#lib/stores/index.js';
 	import { updateURL } from '#lib/stores/url/index.js';
 	import { t } from '#lib/i18n/index.js';
 	import ArchiveIcon from '@lucide/svelte/icons/archive';
@@ -19,7 +19,7 @@
 
 	function returnToCurrent() {
 		datasetState.setGeneration(CURRENT_GENERATION);
-		updateURL(uiState.activeView);
+		updateURL();
 	}
 </script>
 

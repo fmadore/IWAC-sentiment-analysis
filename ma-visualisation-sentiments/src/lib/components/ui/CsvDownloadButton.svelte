@@ -11,6 +11,7 @@
 <script lang="ts">
 	import Spinner from '#lib/components/common/Spinner.svelte';
 	import { t } from '#lib/i18n/index.js';
+	import { num } from '#lib/i18n/utils.js';
 	import { downloadCSVFile } from '#lib/utils/csv.js';
 	import type { CSVExportJob } from '#lib/utils/exportSnapshot.js';
 	import DownloadIcon from '@lucide/svelte/icons/download';
@@ -82,7 +83,7 @@
 		{#if isExporting}
 			{$t.export.exporting}…
 		{:else}
-			{$t.export.exportCSV} ({count})
+			{$t.export.exportCSV} ({$num(count)})
 		{/if}
 	</span>
 </button>

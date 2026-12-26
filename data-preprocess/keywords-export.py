@@ -28,6 +28,7 @@ from pathlib import Path
 from iwac_preprocess.keywords import KEYWORDS_FILENAME, build_keywords_payload
 from iwac_preprocess.publication import publish_json_stage, staged_publication
 from iwac_preprocess.serialization import provenance_block
+from iwac_preprocess.source import load_iwac_metadata_records
 from shared import (
     HF_REPO_ID,
     get_base_article_ids,
@@ -35,17 +36,17 @@ from shared import (
     get_source_revision,
     get_staging_dir,
     get_webapp_data_dir,
-    load_iwac_records,
     restrict_to_base_articles,
 )
 from validate_generated_data import validate_keywords
 
 logger = get_logger(__name__)
+KEYWORD_COLUMNS = ("o:id", "subject", "spatial")
 
 
 def main() -> None:
     """Collect every published article's keywords and write the shared payload."""
-    records = load_iwac_records()
+    records = load_iwac_metadata_records(KEYWORD_COLUMNS)
     output_dir = get_webapp_data_dir()
     # Locked and recovered before the base is read, so the scoping and the
     # validation see the set this run publishes against.

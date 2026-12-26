@@ -159,7 +159,7 @@
 		// here; updateURL() still skips the write while a restore is applying.
 		void $currentLanguage;
 		reconcileSelectionContext();
-		updateURL(undefined, takeReplaceRequest() || !hasSyncedURL);
+		updateURL(takeReplaceRequest() || !hasSyncedURL);
 		hasSyncedURL = true;
 	});
 

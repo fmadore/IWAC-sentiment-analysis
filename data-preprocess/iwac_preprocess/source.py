@@ -119,6 +119,7 @@ def load_source(
     repo_id: str = HF_REPO_ID,
     token: str | None = None,
     revision: str | None = None,
+    columns: Sequence[str] | None = None,
 ) -> SourceResult:
     requested = revision or os.getenv(
         "IWAC_HF_FULL_REVISION" if repo_id == HF_FULL_REPO_ID else "IWAC_HF_REVISION"
@@ -140,9 +141,20 @@ def load_source(
 
         dataset = load_dataset(repo_id, name=config, revision=resolved, token=token)
         data = pd.DataFrame(dataset["train"])
+        if columns is not None:
+            present = [col for col in columns if col in data.columns]
+            if present:
+                data = data[present]
     else:
         # Parsing failures are data errors, not an excuse to switch sources.
-        data = pd.read_parquet(path)
+        if columns is not None:
+            import pyarrow.parquet as pq
+
+            available = set(pq.read_schema(path).names)
+            present = [col for col in columns if col in available]
+            data = pd.read_parquet(path, columns=present) if present else pd.read_parquet(path)
+        else:
+            data = pd.read_parquet(path)
     return SourceResult(data=data, repository=repo_id, revision=resolved)
 
 
@@ -197,6 +209,23 @@ class TextSource:
     revision: str
 
 
+def load_iwac_metadata_records(
+    columns: Sequence[str],
+    revision: str | None = None,
+) -> list[dict]:
+    """Load only the requested metadata columns from the public articles subset.
+
+    Generation-independent exports (`keywords-export.py`, `places-export.py`)
+    read no sentiment scores and must not couple to frozen v1 columns or
+    materialise unused embeddings/OCR columns.
+    """
+    result = _remember(
+        load_source("articles", HF_PARQUET_FILENAME, revision=revision, columns=columns)
+    )
+    validate_columns(result.data, ["o:id"])
+    return result.data.to_dict("records")
+
+
 def load_iwac_full_text_source(revision: str | None = None) -> TextSource:
     """Return the private mirror's unmasked text and its immutable revision.
 
@@ -214,7 +243,12 @@ def load_iwac_full_text_source(revision: str | None = None) -> TextSource:
         )
     result = _remember(
         load_source(
-            "articles", HF_PARQUET_FILENAME, repo_id=HF_FULL_REPO_ID, token=token, revision=revision
+            "articles",
+            HF_PARQUET_FILENAME,
+            repo_id=HF_FULL_REPO_ID,
+            token=token,
+            revision=revision,
+            columns=("o:id", "OCR"),
         )
     )
     df = result.data

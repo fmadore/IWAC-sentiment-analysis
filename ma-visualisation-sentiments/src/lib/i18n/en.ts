@@ -1174,6 +1174,12 @@ export const en = {
 		arbiterRole: 'Third-party judge',
 		geminiArbiterDesc:
 			'Gemini 3 Pro acts as the arbiter, with its reasoning level set to high so that it works through the article before comparing the two analyses.',
+		configThinkingLevel: 'Thinking level',
+		configThinkingLevelValue: 'High (extended reasoning)',
+		configTemperature: 'Temperature',
+		configTemperatureValue: '0.2 (consistent outputs)',
+		configOutput: 'Output',
+		configOutputValue: 'Structured JSON via Pydantic',
 		evaluationScales: 'Rating scales',
 		viewPrompt: 'View the prompt',
 		promptExplanation:
@@ -1294,7 +1300,7 @@ export const en = {
 		opposite: 'Opposite sides',
 		bothTitle: 'The two judges’ own ratings',
 		noReversalShown:
-			'This judge was shown no reversal here: the only model on one side is {recused}, which was withheld from it.',
+			'{judge} was shown no reversal here: the only model on one side is {recused}, which was withheld from it.',
 		recusalHeard:
 			'A second judge, {judge}, from {developer}, has since read {recused}: its report is in this view.'
 	},
@@ -1360,6 +1366,8 @@ export const en = {
 		whyReviewed: 'Why this article was reviewed',
 		whyReviewedNote:
 			'How far apart the ratings shown to the arbiter sit on each scale, in steps. A reversal of direction on polarity — one model reading the coverage as favourable, another as hostile — is what put the article in front of the arbiter.',
+		whyReviewedNoteCompare:
+			'Full-panel spread in steps; each judge read five models, with its developer’s model withheld.',
 		valenceFlipTag: 'Positive against negative',
 		samplingFrameNoteSpread:
 			'The arbiter did not review the whole corpus. It reviewed the articles where the panel’s ratings were furthest apart on at least one dimension, so every percentage below holds only where such a disagreement already exists. None of them measures which model is better across the corpus as a whole.',
@@ -1418,6 +1426,10 @@ export const en = {
 		arbiterModel: 'Arbiter model',
 		arbiterModelDesc:
 			'Claude Opus 5 judges every analysis of an article in a single call, so its verdicts hold together in a way that {pairs} separate pairwise runs could not.',
+		configMode: 'Mode',
+		configSelection: 'Selection',
+		configSelectionValue: 'polarity valence flip, or spread across the panel ≥ {threshold}',
+		configOutputValue: 'structured JSON, schema-validated',
 		viewPrompt: 'View the prompt',
 		promptExplanation:
 			'The French system instruction and user prompt sent to the arbiter, word for word.',

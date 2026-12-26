@@ -9,9 +9,10 @@
 # which pins the headline agreement figures against the shipped data and will
 # fail loudly if regenerating the corpus moves a published number.
 #
-# The two arbiter generations use different judges and therefore different
-# SDKs: google-genai drives the frozen v1 pairwise arbiter, anthropic the v2
-# panel one. Neither is imported until a paid run actually starts.
+# The arbiter scripts use provider SDKs according to the judge: google-genai
+# drives the v2 second judge (Gemini Carbon) and the frozen v1 pairwise arbiter,
+# anthropic the v2 primary panel arbiter (Claude Opus 5). Neither is imported
+# until a paid run actually starts.
 #
 # Regenerate both locks after deliberately changing these inputs (from repo root):
 # uv pip compile data-preprocess/requirements.txt --generate-hashes --python-version 3.12 --universal --output-file data-preprocess/requirements.lock

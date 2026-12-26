@@ -46,7 +46,12 @@ from .generation import (
     stage_generation,
 )
 from .keywords import KEYWORDS_FILENAME, build_keywords_payload
-from .places import build_place_edges, build_place_lookup, build_places_payload
+from .places import (
+    SPATIAL_IDS_COLUMN,
+    build_place_edges,
+    build_place_lookup,
+    build_places_payload,
+)
 from .publication import publish_generation, staged_publication
 from .serialization import MANIFEST_FILENAMES, provenance_block, safe_save_json
 from .source import BASE_FILENAME, HF_REPO_ID
@@ -166,7 +171,19 @@ def stage_refresh(
         build_places_payload(place_records, edges, source), stage / PLACES_FILENAME, indent=None
     )
     names.append(PLACES_FILENAME)
-    logger.info("Staged places: %d mappable articles", len(edges.edges))
+    logger.info(
+        "Staged places: %d mappable articles (%d unresolved spatial labels, %d mentions)",
+        len(edges.edges),
+        len(edges.unresolved),
+        sum(edges.unresolved.values()),
+    )
+    if edges.label_fallback:
+        logger.warning(
+            "%d articles resolved by label: their source rows carry no %s column, "
+            "so a tag can borrow another authority's alias",
+            edges.label_fallback,
+            SPATIAL_IDS_COLUMN,
+        )
     keywords = build_keywords_payload(records, source)
     safe_save_json(keywords, stage / KEYWORDS_FILENAME, indent=None)
     names.append(KEYWORDS_FILENAME)

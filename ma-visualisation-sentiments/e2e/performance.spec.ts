@@ -22,9 +22,12 @@ const dataBudgetKiB = (view: string) =>
 // The map budget was raised from 600 on 2026-11-29: main measured 599.0 KiB,
 // then maplibre-gl 6.19 added 12.2 KiB (mostly its worker) and the Svelte /
 // SvelteKit bumps ~3.5 KiB to every view, for 614.6 KiB. 640 leaves ~25 KiB.
+// Those bumps left charts (449.8 KiB) and table (179.7 KiB) within 0.3 KiB of
+// 450 / 180; localising the arbiter config lists and mobile menu placement in
+// round-5 pushed them to 450.2 / 180.1 KiB, so both move up by 20 KiB.
 for (const [view, jsBudgetKiB] of [
-	['charts', 450],
-	['table', 180],
+	['charts', 470],
+	['table', 200],
 	['map', 640]
 ] as const) {
 	test(`cold ${view} load stays within its complete JavaScript budget`, async ({

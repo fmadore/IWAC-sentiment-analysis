@@ -14,6 +14,7 @@
 <script lang="ts">
 	import type { Article } from '#lib/types/data.js';
 	import { t } from '#lib/i18n/index.js';
+	import { fmtDate } from '#lib/i18n/utils.js';
 	import ArticleDetail from '#lib/components/data-display/ArticleDetail.svelte';
 	import { getJournalName } from '#lib/utils/format.js';
 	import FullScreenModal from './FullScreenModal.svelte';
@@ -32,7 +33,14 @@
 
 	// Derive subtitle from article metadata
 	let subtitle = $derived(
-		article ? `${getJournalName(article)} • ${article.publication_date ?? ''}` : ''
+		article
+			? [
+					getJournalName(article),
+					article.publication_date ? $fmtDate(article.publication_date) : ''
+				]
+					.filter(Boolean)
+					.join(' • ')
+			: ''
 	);
 </script>
 
