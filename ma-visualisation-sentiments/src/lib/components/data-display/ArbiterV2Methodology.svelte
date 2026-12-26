@@ -116,15 +116,17 @@
 	);
 
 	/**
-	 * The prompt the published verdicts were judged under, not the contract's
-	 * default for new runs: the card shows what produced the file on screen. A
-	 * file without the field predates it and is the v2.2.0 run.
+	 * The prompt the published verdicts were judged under, falling back to the
+	 * contract's current default while no file is loaded (absent/loading/error).
 	 */
 	const publishedPromptVersion = $derived(
-		arbiterV2Evaluations.current?.metadata.prompt_version ?? 'v2.2.0'
+		arbiterV2Evaluations.current?.metadata.prompt_version ??
+			SENTIMENT_CONTRACT_V2.arbiter.promptVersion
 	);
-	// v2.2.0 is the run whose scale reference was shorter than the codebook.
-	const showPromptCaveat = $derived(publishedPromptVersion === 'v2.2.0');
+	// v2.2.0 is the retired run whose scale reference was shorter than the codebook.
+	const showPromptCaveat = $derived(
+		arbiterV2Evaluations.current?.metadata.prompt_version === 'v2.2.0'
+	);
 
 	// ---- Caveat figures, from the loaded file ------------------------------
 

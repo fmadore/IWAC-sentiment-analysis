@@ -69,4 +69,14 @@ describe('typed corpus figures', () => {
 	it('gives the corpus size in the Open Graph alt text', () => {
 		expectBoth(en.meta.ogImageAlt, fr.meta.ogImageAlt, corpus);
 	});
+
+	it('matches the published v2 arbiter single-winner count in the position-bias note', () => {
+		const arbiter = load('iwac_arbiter_evaluations_v2.json') as {
+			evaluations: { arbiter: { overall_winner: string } }[];
+		};
+		const singleWinners = arbiter.evaluations.filter(
+			(row) => row.arbiter.overall_winner !== 'multiple' && row.arbiter.overall_winner !== 'none'
+		).length;
+		expectBoth(en.arbiterV2.randomOrderDesc, fr.arbiterV2.randomOrderDesc, singleWinners);
+	});
 });
