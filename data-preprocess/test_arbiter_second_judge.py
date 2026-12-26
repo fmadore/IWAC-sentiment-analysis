@@ -998,6 +998,8 @@ def envelope(**metadata_overrides) -> dict:
         "contract_schema_version": CONTRACT_V2.schema_version,
         "analysis_version": "v2",
         "mode": CONTRACT_V2.arbiter["mode"],
+        "cache_schema_version": CONTRACT_V2.arbiter["cacheSchemaVersion"],
+        "prompt_version": CONTRACT_V2.arbiter["promptVersion"],
         "successful_evaluations": 1,
     }
     return {

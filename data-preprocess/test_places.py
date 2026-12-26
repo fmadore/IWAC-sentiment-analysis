@@ -303,3 +303,9 @@ def test_edges_are_ordered_by_article_id_and_provenance_is_optional():
     stamped = build_places_payload(records, edges, source)
     assert stamped["source"] == source
     assert {key: stamped[key] for key in ("places", "articles")} == payload
+
+
+def test_missing_index_columns_raise_instead_of_emitting_an_empty_map():
+    renamed = index_frame().rename(columns={"Coordonnées": "coords"})
+    with pytest.raises(ValueError, match="Coordonnées"):
+        build_place_lookup(renamed)

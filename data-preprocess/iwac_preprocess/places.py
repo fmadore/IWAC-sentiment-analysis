@@ -20,6 +20,7 @@ from .source import (
     safe_int_convert,
     safe_str,
     split_pipe_field,
+    validate_columns,
 )
 
 _logger = get_logger(__name__)
@@ -50,6 +51,7 @@ def build_place_lookup(index_df: pd.DataFrame) -> tuple[dict[str, int], dict[int
         Canonical ``Titre`` values win over ``Titre alternatif`` aliases, so a
         title that doubles as another record's alias still resolves to itself.
     """
+    validate_columns(index_df, ["o:id", "Type", "Titre", "Coordonnées"])
     places = index_df[index_df["Type"] == INDEX_TYPE_PLACE]
     _logger.info("Index rows of type %r: %d", INDEX_TYPE_PLACE, len(places))
 

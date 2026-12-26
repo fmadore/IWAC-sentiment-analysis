@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -134,13 +135,54 @@ def validate_extremes(
 def validate_places(base_ids: set[str], data_dir: Path = DATA_DIR) -> None:
     payload = read_json("iwac_places.json", data_dir)
     validate_source_block(payload, "iwac_places.json")
-    place_ids = {place["id"] for place in payload.get("places", [])}
-    require(len(place_ids) == len(payload.get("places", [])), "place IDs must be unique")
-    for article_id, references in payload.get("articles", {}).items():
+    places = payload.get("places")
+    require(isinstance(places, list) and bool(places), "iwac_places.json holds no places")
+    place_ids: set[int] = set()
+    for index, place in enumerate(places):
+        require(isinstance(place, dict), f"place {index} must be an object")
+        pid = place.get("id")
+        require(type(pid) is int, f"place {index} id must be an integer")
+        require(pid not in place_ids, "place IDs must be unique")
+        title = place.get("title")
+        require(
+            isinstance(title, str) and bool(title.strip()),
+            f"place {pid} title must be a non-empty string",
+        )
+        lat, lng = place.get("lat"), place.get("lng")
+        require(
+            isinstance(lat, int | float)
+            and not isinstance(lat, bool)
+            and math.isfinite(lat)
+            and -90 <= lat <= 90,
+            f"place {pid} has invalid latitude {lat!r}",
+        )
+        require(
+            isinstance(lng, int | float)
+            and not isinstance(lng, bool)
+            and math.isfinite(lng)
+            and -180 <= lng <= 180,
+            f"place {pid} has invalid longitude {lng!r}",
+        )
+        place_ids.add(pid)
+    articles = payload.get("articles")
+    require(isinstance(articles, dict) and bool(articles), "iwac_places.json maps no article")
+    used: set[int] = set()
+    for article_id, references in articles.items():
         require(article_id in base_ids, f"place edges contain unknown article {article_id}")
         require(
-            set(references).issubset(place_ids), f"article {article_id} references an unknown place"
+            isinstance(references, list) and bool(references),
+            f"article {article_id} place edges must be a non-empty list",
         )
+        require(
+            all(type(pid) is int and pid in place_ids for pid in references),
+            f"article {article_id} references an unknown place",
+        )
+        require(
+            len(set(references)) == len(references),
+            f"article {article_id} repeats a place",
+        )
+        used.update(references)
+    require(used == place_ids, "iwac_places.json lists a place no article references")
 
 
 def validate_keywords(base_ids: set[str], data_dir: Path = DATA_DIR) -> None:
