@@ -771,6 +771,35 @@ def test_dry_run_reports_the_frame_and_prices_both_frames(stub_pipeline, caplog)
     assert "No API call was made" in text
 
 
+def test_dry_run_frame_estimates_skip_remembered_failures_unless_retrying(
+    stub_pipeline, monkeypatch, caplog
+):
+    client = FakeClient(
+        SimpleNamespace(
+            status="failed",
+            output_text=None,
+            usage=None,
+            errors=[SimpleNamespace(code="content_blocked", message="Blocked: SAFETY")],
+        )
+    )
+    monkeypatch.setitem(second.CLIENT_FACTORIES, "google", lambda api_key: client)
+    assert second.main(["--frame", "recused", "--yes"]) == 0
+
+    caplog.clear()
+    with caplog.at_level("INFO"):
+        assert second.main(["--frame", "recused", "--dry-run"]) == 0
+    assert "0 would be evaluated" in caplog.text
+    assert "(a) --frame recused: 0 call(s)" in caplog.text
+    assert "(b) --frame full: 2 call(s)" in caplog.text
+
+    caplog.clear()
+    with caplog.at_level("INFO"):
+        assert second.main(["--frame", "recused", "--dry-run", "--retry-failed"]) == 0
+    assert "1 would be evaluated" in caplog.text
+    assert "(a) --frame recused: 1 call(s)" in caplog.text
+    assert "(b) --frame full: 3 call(s)" in caplog.text
+
+
 def test_dry_run_prices_a_judge_that_cannot_spend_yet(stub_pipeline, caplog):
     with caplog.at_level("INFO"):
         assert second.main(["--dry-run", "--judge", "gpt-6.1-sol"]) == 0

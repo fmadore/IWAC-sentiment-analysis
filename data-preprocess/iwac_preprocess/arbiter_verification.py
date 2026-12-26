@@ -27,13 +27,14 @@ from .arbiter_lifecycle import (
     load_recorded_provenance,
 )
 from .arbiter_run import (
+    REQUIRED_BASE_COLUMNS,
     ArbiterRunError,
-    load_panel_records,
     load_panel_texts,
     panel_fingerprint,
 )
 from .arbiter_selection import attach_full_text, find_three_way_conflicts, project_to_panel
 from .contract import CONTRACT_V2, SentimentContract
+from .source import load_iwac_dataset_source, validate_columns
 
 PUBLISHED_STEM = "iwac_arbiter_evaluations_v2"
 
@@ -91,12 +92,21 @@ def _compare_with_cache(
         where = f"article {row['article_id']}"
         if held[key] != row:
             report.violations.append(f"{where}: the durable cache holds a different verdict")
-        recorded = provenance.get(key) or {}
-        for name in ("arbiter_model", "prompt_version", "source", "effort", "blind_permutation"):
-            if recorded and recorded.get(name) != metadata.get(name):
-                report.violations.append(
-                    f"{where}: the durable cache records another {name.replace('_', ' ')}"
-                )
+        recorded = provenance.get(key)
+        if not recorded:
+            report.violations.append(f"{where}: the durable cache records no provenance")
+        else:
+            for name in (
+                "arbiter_model",
+                "prompt_version",
+                "source",
+                "effort",
+                "blind_permutation",
+            ):
+                if recorded.get(name) != metadata.get(name):
+                    report.violations.append(
+                        f"{where}: the durable cache records another {name.replace('_', ' ')}"
+                    )
 
 
 def verify_file(
@@ -170,6 +180,22 @@ def verify_file(
     return report
 
 
+def load_historical_records(
+    contract: SentimentContract,
+    revision: str,
+    model_ids: tuple[str, ...],
+) -> tuple[list[dict], str]:
+    """Load the public projection at a recorded revision without binding to today's base.
+
+    Published rows are already checked against the current base offline; a
+    historical revision predating ``--admit-new-articles`` lacks newer base ids
+    and must still verify its own fingerprints.
+    """
+    source = load_iwac_dataset_source(contract, revision, model_ids=model_ids)
+    validate_columns(source.data, REQUIRED_BASE_COLUMNS)
+    return source.data.to_dict("records"), source.revision
+
+
 def verify_published(
     data_dir: Path,
     staging_dir: Path,
@@ -186,9 +212,7 @@ def verify_published(
     """
     _require_token()
     records = load_records or (
-        lambda revision, model_ids: load_panel_records(
-            contract, revision, logger, model_ids=model_ids
-        )
+        lambda revision, model_ids: load_historical_records(contract, revision, model_ids)
     )
     texts = load_texts or load_panel_texts
     paths = sorted(data_dir.glob(f"{PUBLISHED_STEM}*.json"))
@@ -207,4 +231,4 @@ def verify_published(
     return reports
 
 
-__all__ = ["FileReport", "verify_file", "verify_published"]
+__all__ = ["FileReport", "load_historical_records", "verify_file", "verify_published"]

@@ -114,6 +114,40 @@ def test_a_durable_row_that_differs_from_the_published_one_is_reported(opus_run)
     assert any("records another prompt version" in line for line in report.violations)
 
 
+def test_missing_durable_provenance_is_reported(opus_run):
+    directory, records, texts = opus_run
+
+    def drop_provenance(payload):
+        key = payload["evaluations"][0]["cache_fingerprint"]
+        payload["provenance"].pop(key, None)
+
+    rewrite(cache_file(directory), drop_provenance)
+    (report,) = verify(directory, records, texts)
+    assert report.rebuilt == 2
+    assert any("records no provenance" in line for line in report.violations)
+
+
+def test_historical_loader_does_not_depend_on_current_base(monkeypatch):
+    import pandas as pd
+    from iwac_preprocess import arbiter_verification, source
+
+    rows = [
+        {"o:id": 1, "title": "t", "newspaper": "n", "country": "c", "pub_date": "d"},
+    ]
+    monkeypatch.setattr(
+        arbiter_verification,
+        "load_iwac_dataset_source",
+        lambda contract, revision, model_ids=None: source.SourceResult(
+            pd.DataFrame(rows), "public", str(revision)
+        ),
+    )
+    records, revision = arbiter_verification.load_historical_records(
+        arbiter_verification.CONTRACT_V2, "rev-old", ("luna",)
+    )
+    assert [record["o:id"] for record in records] == [1]
+    assert revision == "rev-old"
+
+
 def test_no_durable_cache_is_not_a_failure(opus_run):
     directory, records, texts = opus_run
     cache_file(directory).unlink()
@@ -162,8 +196,8 @@ def test_the_exit_status_follows_the_reports(script, opus_run, monkeypatch, capl
     monkeypatch.setattr(script, "get_staging_dir", lambda: str(directory / ".staging"))
     shown = dict(texts)
     monkeypatch.setattr(
-        "iwac_preprocess.arbiter_verification.load_panel_records",
-        lambda contract, revision, logger, *, model_ids: (list(records), revision),
+        "iwac_preprocess.arbiter_verification.load_historical_records",
+        lambda contract, revision, model_ids: (list(records), revision),
     )
     monkeypatch.setattr(
         "iwac_preprocess.arbiter_verification.load_panel_texts",

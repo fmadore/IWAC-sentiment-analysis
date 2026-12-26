@@ -747,7 +747,7 @@ def run(args: argparse.Namespace, judge: JudgeSpec) -> int:
         ):
             subset_text, _ = attach_full_text(subset, text.texts)
             subset_projected = [project_to_panel(row, panel) for row in subset_text]
-            cached = panel_run.cached_ids(subset_projected)
+            cached = panel_run.cached_ids(subset_projected, include_failures=not args.retry_failed)
             uncached = [a for a in subset_projected if str(a.get("o:id")) not in cached]
             report_estimate(
                 label,
