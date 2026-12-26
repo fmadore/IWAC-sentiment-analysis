@@ -19,6 +19,7 @@
 <script lang="ts">
 	import type { ComparisonData } from '#lib/types/data.js';
 	import { t } from '#lib/i18n/index.js';
+	import { fmtDate } from '#lib/i18n/utils.js';
 	import ComparisonDetail from '#lib/components/data-display/ComparisonDetail.svelte';
 	import FullScreenModal from './FullScreenModal.svelte';
 	import { getJournalName } from '#lib/utils/format.js';
@@ -41,8 +42,10 @@
 	let subtitle = $derived.by(() => {
 		if (!comparison?.article) return '';
 		const journal = getJournalName(comparison.article);
-		const date = comparison.article.publication_date ?? '';
-		return `${journal} • ${date}`;
+		const date = comparison.article.publication_date
+			? $fmtDate(comparison.article.publication_date)
+			: '';
+		return [journal, date].filter(Boolean).join(' • ');
 	});
 
 	// Check if there are discrepancies

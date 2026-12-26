@@ -167,11 +167,10 @@ export async function restoreURLState(params: URLSearchParams): Promise<void> {
 	}
 }
 
-export function updateURL(currentView?: ValidView, replaceState = false): void {
+export function updateURL(replaceState = false): void {
 	if (!browser) return;
 	// Always read dependencies, including during restoration, to keep effects subscribed.
 	const state = getCurrentState();
-	if (currentView) state.view = currentView;
 	void buildURLSearchParams(state);
 	if (restoring) return;
 	replacePending = replacePending && replaceState;

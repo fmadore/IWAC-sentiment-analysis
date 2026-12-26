@@ -189,6 +189,11 @@ def scope_to_published_corpus(
         )
     if owns_base(generation) and (admit_new_articles or not os.path.exists(base_path)):
         return records
+    if not os.path.exists(base_path):
+        raise SystemExit(
+            f"{BASE_FILENAME} is missing. Generate it with `--generation v1` before "
+            "publishing another generation."
+        )
     return restrict_to_base_articles(
         records,
         read_base_article_ids(os.fspath(base_path)),

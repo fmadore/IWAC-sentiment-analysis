@@ -193,8 +193,8 @@ const MODEL_ENTRIES: ModelEntry[] = [
 			fr: 'Le modèle à poids ouverts d’Alibaba, et le seul membre du panel exécuté sur du matériel que le projet maîtrise : auto-hébergé avec vLLM sur le cluster Festus de l’université de Bayreuth.'
 		},
 		detail: {
-			en: 'It is also the only member with a verified reasoning-effort ladder, so it genuinely ran at medium. Its coverage is 200 articles short of the rest of the panel, and that gap is permanent — see the limitations.',
-			fr: 'C’est aussi le seul dont l’échelle d’effort de raisonnement a été vérifiée : il a réellement tourné à un niveau moyen. Sa couverture accuse 200 articles de moins que le reste du panel, et ce manque est définitif — voir les limites.'
+			en: 'Alongside GPT-5.6 Luna and Claude Haiku 5.5, it is one of the three panel members with a verified reasoning-effort ladder, so it genuinely ran at medium. Its coverage is 200 articles short of the full-coverage models, and that gap is permanent — see the limitations.',
+			fr: 'Avec GPT-5.6 Luna et Claude Haiku 5.5, c’est l’un des trois membres du panel dont l’échelle d’effort de raisonnement a été vérifiée : il a réellement tourné à un niveau moyen. Sa couverture compte 200 articles de moins que celle des modèles à couverture complète, et ce manque est définitif — voir les limites.'
 		},
 		cost: {
 			en: 'No API fee: run on University of Bayreuth GPU hours.',

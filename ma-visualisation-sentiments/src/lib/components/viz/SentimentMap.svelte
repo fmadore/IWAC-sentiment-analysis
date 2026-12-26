@@ -256,13 +256,18 @@
 	/**
 	 * Means are aggregated on ranks 1-5 for every dimension; polarity is shown
 	 * on the −2..+2 scale the Newspapers view uses, so one place's figure can be
-	 * read against one newspaper's.
+	 * read against one newspaper's — in both the popup and the data table below.
 	 */
+	function displayMean(mean: number | null): number | null {
+		if (mean === null) return null;
+		return viewOptionsState.mapDimension === 'polarity' ? mean - 3 : mean;
+	}
+
 	function formatMean(mean: number | null): string {
-		if (mean === null) return '—';
-		if (viewOptionsState.mapDimension !== 'polarity') return $dec(mean, 2);
-		const centred = mean - 3;
-		return `${centred > 0 ? '+' : ''}${$dec(centred, 2)}`;
+		const shown = displayMean(mean);
+		if (shown === null) return '—';
+		if (viewOptionsState.mapDimension !== 'polarity') return $dec(shown, 2);
+		return `${shown > 0 ? '+' : ''}${$dec(shown, 2)}`;
 	}
 </script>
 
@@ -427,7 +432,7 @@
 		rows={aggregates.map((p) => [
 			p.title,
 			p.count,
-			p.stats[viewOptionsState.mapDimension].mean,
+			displayMean(p.stats[viewOptionsState.mapDimension].mean),
 			p.stats[viewOptionsState.mapDimension].scored
 		])}
 		caption={$t.nav.map}

@@ -25,9 +25,14 @@
 	}
 
 	let { blocks }: PromptBlocksProps = $props();
+	let loadError = $state(false);
 
 	onMount(() => {
-		loadPromptTexts().catch((error) => console.error('Failed to load the prompt texts:', error));
+		loadError = false;
+		loadPromptTexts().catch((error) => {
+			console.error('Failed to load the prompt texts:', error);
+			loadError = true;
+		});
 	});
 </script>
 
@@ -40,6 +45,8 @@
 			</div>
 		</section>
 	{/each}
+{:else if loadError}
+	<p class="prompt-loading" role="alert">{$t.messages.dataLoadError}</p>
 {:else}
 	<p class="prompt-loading" role="status">{$t.messages.loading}</p>
 {/if}

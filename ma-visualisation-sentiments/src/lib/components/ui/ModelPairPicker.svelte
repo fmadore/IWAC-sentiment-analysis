@@ -14,7 +14,7 @@
   between models.
 -->
 <script lang="ts">
-	import { datasetState, uiState } from '#lib/stores/index.js';
+	import { datasetState } from '#lib/stores/index.js';
 	import { getModelsFromPair, type DatasetId, type ModelPair } from '#lib/types/data.js';
 	import { t } from '#lib/i18n/index.js';
 	import { asset } from '$app/paths';
@@ -53,7 +53,7 @@
 		anchor = a;
 		if (pair !== datasetState.pair) {
 			datasetState.pair = pair;
-			updateURL(uiState.activeView);
+			updateURL();
 		}
 	}
 

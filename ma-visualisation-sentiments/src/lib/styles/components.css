@@ -230,7 +230,7 @@
 	font-size: var(--font-size-base);
 }
 
-.table th {
+.table thead th {
 	padding: var(--space-3) var(--space-4);
 	text-align: left;
 	/* Monospace eyebrow column headers — wire-service table idiom. Single source
@@ -252,6 +252,15 @@
 	border-bottom: 1px solid var(--border-subtle);
 }
 
+.table tbody th {
+	padding: var(--space-3) var(--space-4);
+	text-align: left;
+	font-size: var(--font-size-sm);
+	font-weight: var(--font-weight-medium);
+	color: var(--text-primary);
+	border-bottom: 1px solid var(--border-subtle);
+}
+
 .table td {
 	padding: var(--space-3) var(--space-4);
 	color: var(--text-secondary);
@@ -266,7 +275,8 @@
 	background: var(--surface-muted);
 }
 
-.table tbody tr:last-child td {
+.table tbody tr:last-child td,
+.table tbody tr:last-child th {
 	border-bottom: none;
 }
 

@@ -45,7 +45,7 @@ export function createPagination(options: PaginationOptions): PaginationState {
 	const endIndex = $derived(Math.min(startIndex + state.itemsPerPage, totalItems()));
 
 	// Reset to page 1 when total items changes (e.g. filter change)
-	let previousTotal = $state<number | null>(null);
+	let previousTotal: number | null = null;
 	$effect(() => {
 		const current = totalItems();
 		if (!options.state && previousTotal !== null && previousTotal !== current) {

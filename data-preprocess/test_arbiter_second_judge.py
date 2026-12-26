@@ -427,8 +427,14 @@ def blocked(**fields):
     [
         blocked(errors=[SimpleNamespace(code="content_blocked", message="Blocked: SAFETY")]),
         blocked(steps=[SimpleNamespace(error=SimpleNamespace(code=7, message="RECITATION"))]),
+        SimpleNamespace(
+            status="failed",
+            output_text=None,
+            usage=None,
+            errors=[SimpleNamespace(code="content_blocked", message="Blocked: SAFETY")],
+        ),
     ],
-    ids=["interaction-error", "step-error"],
+    ids=["interaction-error", "step-error", "failed-status-safety-block"],
 )
 def test_an_empty_answer_is_a_refusal_only_with_a_block_reason(response):
     assert evaluate(FakeClient(response)).outcome == second.OUTCOME_REFUSED
@@ -443,9 +449,10 @@ def test_an_empty_answer_is_a_refusal_only_with_a_block_reason(response):
         (SimpleNamespace(status="incomplete", output_text=None, usage=None), 1),
         (SimpleNamespace(status="completed", output_text="", usage=SimpleNamespace()), 1),
         (SimpleNamespace(status="failed", output_text=None, usage=None), 0),
+        (SimpleNamespace(status="failed", output_text=None, usage=SimpleNamespace()), 0),
         (RuntimeError("network"), 0),
     ],
-    ids=["verdict", "truncated", "zero-counts", "failed", "raised"],
+    ids=["verdict", "truncated", "zero-counts", "failed", "failed-zero-usage", "raised"],
 )
 def test_a_billed_answer_without_usage_is_counted_as_unmetered(response, unmetered):
     spent = ArbiterUsage(PROVIDER_GOOGLE)
@@ -764,6 +771,35 @@ def test_dry_run_reports_the_frame_and_prices_both_frames(stub_pipeline, caplog)
     assert "No API call was made" in text
 
 
+def test_dry_run_frame_estimates_skip_remembered_failures_unless_retrying(
+    stub_pipeline, monkeypatch, caplog
+):
+    client = FakeClient(
+        SimpleNamespace(
+            status="failed",
+            output_text=None,
+            usage=None,
+            errors=[SimpleNamespace(code="content_blocked", message="Blocked: SAFETY")],
+        )
+    )
+    monkeypatch.setitem(second.CLIENT_FACTORIES, "google", lambda api_key: client)
+    assert second.main(["--frame", "recused", "--yes"]) == 0
+
+    caplog.clear()
+    with caplog.at_level("INFO"):
+        assert second.main(["--frame", "recused", "--dry-run"]) == 0
+    assert "0 would be evaluated" in caplog.text
+    assert "(a) --frame recused: 0 call(s)" in caplog.text
+    assert "(b) --frame full: 2 call(s)" in caplog.text
+
+    caplog.clear()
+    with caplog.at_level("INFO"):
+        assert second.main(["--frame", "recused", "--dry-run", "--retry-failed"]) == 0
+    assert "1 would be evaluated" in caplog.text
+    assert "(a) --frame recused: 1 call(s)" in caplog.text
+    assert "(b) --frame full: 3 call(s)" in caplog.text
+
+
 def test_dry_run_prices_a_judge_that_cannot_spend_yet(stub_pipeline, caplog):
     with caplog.at_level("INFO"):
         assert second.main(["--dry-run", "--judge", "gpt-6.1-sol"]) == 0
@@ -962,6 +998,8 @@ def envelope(**metadata_overrides) -> dict:
         "contract_schema_version": CONTRACT_V2.schema_version,
         "analysis_version": "v2",
         "mode": CONTRACT_V2.arbiter["mode"],
+        "cache_schema_version": CONTRACT_V2.arbiter["cacheSchemaVersion"],
+        "prompt_version": CONTRACT_V2.arbiter["promptVersion"],
         "successful_evaluations": 1,
     }
     return {

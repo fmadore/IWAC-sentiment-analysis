@@ -69,6 +69,9 @@ def recover_publication(target: Path) -> None:
     target = target.resolve()
     journal = target / JOURNAL
     if not journal.exists():
+        # A backup without a pending journal is pre-journal or post-commit
+        # litter (e.g. a kill or sharing violation after unlinking the journal).
+        _remove_backup(target)
         return
     state = json.loads(journal.read_text(encoding="utf-8"))
     backup = target / BACKUP
@@ -94,12 +97,20 @@ def _restore_with_retry(source: Path, destination: Path) -> None:
         temp.unlink(missing_ok=True)
 
 
-def _remove_backup(target: Path) -> None:
+def _remove_backup(target: Path, *, sleep: Callable[[float], None] = time.sleep) -> None:
     backup = (target / BACKUP).resolve()
     if backup.parent != target.resolve() or backup.name != BACKUP:
         raise ValueError("Backup escaped publication directory")
-    if backup.exists():
-        shutil.rmtree(backup)
+    if not backup.exists():
+        return
+    for attempt in range(1, REPLACE_ATTEMPTS + 1):
+        try:
+            shutil.rmtree(backup)
+            return
+        except PermissionError:
+            if attempt == REPLACE_ATTEMPTS:
+                raise
+            sleep(REPLACE_BACKOFF_SECONDS * attempt)
 
 
 def publish_generation(stage: Path, target: Path, names: list[str]) -> None:

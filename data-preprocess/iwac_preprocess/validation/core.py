@@ -16,6 +16,19 @@ from ..source import BASE_FILENAME
 ROOT = Path(__file__).resolve().parents[3]
 DATA_DIR = ROOT / "ma-visualisation-sentiments" / "static" / "data"
 DATE_RE = re.compile(r"^\d{4}(?:-\d{2}(?:-\d{2})?)?(?:/\d{4}(?:-\d{2}(?:-\d{2})?)?)?$")
+ALLOWED_BASE_FIELDS = frozenset(
+    {
+        "o:id",
+        "o:title",
+        "Newspaper",
+        "Country",
+        "dcterms:date",
+        "hijri_year",
+        "hijri_month",
+        "hijri_day",
+        "iiif_manifest",
+    }
+)
 Sentiments = dict[str, dict[str, dict | None]]
 
 
@@ -60,10 +73,17 @@ def validate_source_block(payload: Mapping[str, Any], name: str) -> None:
 
 def validate_base(data_dir: Path = DATA_DIR) -> set[str]:
     base = read_json(BASE_FILENAME, data_dir)
-    require(isinstance(base, list), "iwac_articles_base.json must be an array")
+    require(
+        isinstance(base, list) and bool(base), "iwac_articles_base.json must be a non-empty array"
+    )
     ids: list[str] = []
     for index, row in enumerate(base):
         require(isinstance(row, dict), f"base row {index} must be an object")
+        unexpected = sorted(set(row) - ALLOWED_BASE_FIELDS)
+        require(
+            not unexpected,
+            f"base row {index} carries field(s) outside the public base schema: {unexpected}",
+        )
         require(row.get("o:id") is not None, f"base row {index} has no o:id")
         article_id = str(row["o:id"])
         ids.append(article_id)
@@ -74,7 +94,7 @@ def validate_base(data_dir: Path = DATA_DIR) -> set[str]:
         )
         month = row.get("hijri_month")
         require(
-            month is None or isinstance(month, int) and 1 <= month <= 12,
+            month is None or type(month) is int and 1 <= month <= 12,
             f"article {article_id} has invalid hijri_month",
         )
     require(len(ids) == len(set(ids)), "base article IDs must be unique")
@@ -143,9 +163,20 @@ def validate_core_model(
     model_sentiments = payload.get("sentiments")
     require(isinstance(model_sentiments, dict), f"sentiment {model_id} has no map")
     require(set(model_sentiments) == id_set, f"sentiment/base ID coverage mismatch for {model_id}")
+    allowed_score_fields = set(contract.score_suffixes)
     for article_id, analysis in model_sentiments.items():
         if analysis is None:
             continue
+        require(
+            isinstance(analysis, dict),
+            f"sentiment {model_id}/{article_id} must be an object or null",
+        )
+        unexpected = sorted(set(analysis) - allowed_score_fields)
+        require(
+            not unexpected,
+            f"sentiment {model_id}/{article_id} carries field(s) outside the contract's scores: "
+            f"{unexpected}",
+        )
         require(
             analysis.get("polarite") in contract.polarity_scores
             or analysis.get("polarite") is None,
@@ -161,7 +192,7 @@ def validate_core_model(
         score = analysis.get("subjectivite_score")
         require(
             score is None
-            or isinstance(score, int)
+            or type(score) is int
             and contract.subjectivity_minimum <= score <= contract.subjectivity_maximum,
             f"invalid subjectivity for {model_id}/{article_id}",
         )

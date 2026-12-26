@@ -207,8 +207,8 @@ def test_an_article_ingested_after_the_panel_run_is_left_off_the_map(stub_export
     script, data_dir = stub_export
     monkeypatch.setattr(
         script,
-        "load_iwac_records",
-        lambda: [
+        "load_iwac_metadata_records",
+        lambda columns: [
             {"o:id": 1, "spatial": "Lomé"},
             {"o:id": 2, "spatial": "Bamako"},
             {"o:id": 3, "spatial": "Niamey"},  # ingested after the run
@@ -224,9 +224,9 @@ def test_the_export_joins_on_authority_ids_when_the_source_has_them(stub_export,
     script, data_dir = stub_export
     monkeypatch.setattr(
         script,
-        "load_iwac_records",
+        "load_iwac_metadata_records",
         # "Bamako" is Lomé's alias too; the id says which authority was tagged.
-        lambda: [
+        lambda columns: [
             {"o:id": 1, "spatial": "Bamako", "spatial_ids": "11"},
             {"o:id": 2, "spatial": "Nowhere", "spatial_ids": "12"},
         ],
@@ -242,7 +242,9 @@ def test_a_payload_the_validator_rejects_is_never_published(stub_export, monkeyp
     previous = '{"places": [], "articles": {}}'
     (data_dir / "iwac_places.json").write_text(previous, encoding="utf-8")
     monkeypatch.setattr(
-        script, "load_iwac_records", lambda: [{"o:id": 1}, {"o:id": 2, "spatial": "Lomé"}]
+        script,
+        "load_iwac_metadata_records",
+        lambda columns: [{"o:id": 1}, {"o:id": 2, "spatial": "Lomé"}],
     )
     # A registry with a duplicate id is a contract violation.
     monkeypatch.setattr(
@@ -275,8 +277,8 @@ def test_an_interrupted_publication_is_recovered_before_the_base_is_read(stub_ex
     )
     monkeypatch.setattr(
         script,
-        "load_iwac_records",
-        lambda: [
+        "load_iwac_metadata_records",
+        lambda columns: [
             {"o:id": 1, "spatial": "Lomé"},
             {"o:id": 2, "spatial": "Bamako"},
             {"o:id": 3, "spatial": "Niamey"},
@@ -303,3 +305,9 @@ def test_edges_are_ordered_by_article_id_and_provenance_is_optional():
     stamped = build_places_payload(records, edges, source)
     assert stamped["source"] == source
     assert {key: stamped[key] for key in ("places", "articles")} == payload
+
+
+def test_missing_index_columns_raise_instead_of_emitting_an_empty_map():
+    renamed = index_frame().rename(columns={"Coordonnées": "coords"})
+    with pytest.raises(ValueError, match="Coordonnées"):
+        build_place_lookup(renamed)

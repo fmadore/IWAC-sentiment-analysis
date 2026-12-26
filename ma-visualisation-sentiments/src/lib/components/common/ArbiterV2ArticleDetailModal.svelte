@@ -39,14 +39,25 @@
 
 	const row = $derived(verdicts[0]?.row ?? null);
 	const judge = $derived(verdicts[0]?.judge ?? publishedJudge);
+	const secondEntry = $derived(verdicts.find((entry) => entry.judge.id === 'second') ?? null);
+	const isCompare = $derived(verdicts.length > 1);
 
 	const open = $derived(row !== null);
 	const title = $derived(row?.title || $t.arbiterV2.articleWithVerdict);
 	const subtitle = $derived(row?.article ? `${row.journal} • ${$fmtDate(row.date)}` : '');
 
-	// The models the judge read, not the whole panel: a recused model never put
-	// an article in front of it, so it must not decide why one was selected.
-	const panelIds = $derived(datasetIdsOf('v2').filter((id) => !judge.recusedIds.includes(id)));
+	// When showing one judge, measure only the models that judge read; in
+	// compare mode, show the full panel spread so two different five-model
+	// subsets are not silently presented as one.
+	const useFullFrame = $derived(isCompare && Boolean(secondEntry?.row.evaluation.frame_spread));
+	const displayedSpread = $derived(
+		useFullFrame ? secondEntry!.row.evaluation.frame_spread! : (row?.evaluation.spread ?? null)
+	);
+	const panelIds = $derived(
+		useFullFrame
+			? datasetIdsOf('v2')
+			: datasetIdsOf('v2').filter((id) => !judge.recusedIds.includes(id))
+	);
 
 	/**
 	 * Whether the panel reads the coverage as both favourable and hostile — the
@@ -59,14 +70,34 @@
 		return hasPolarityValenceFlip(panelIds.map((id) => row.analyses[id]));
 	});
 
+	/**
+	 * Whether the second judge's own five-model panel contained a reversal.
+	 * Checked independently of `verdicts[0]` so compare mode keeps disclosing
+	 * rows whose only dissent came from the second judge's recused model.
+	 */
+	const secondValenceFlip = $derived.by(() => {
+		if (!secondEntry) return null;
+		if (typeof secondEntry.row.evaluation.panel_valence_flip === 'boolean') {
+			return secondEntry.row.evaluation.panel_valence_flip;
+		}
+		const secondPanelIds = datasetIdsOf('v2').filter(
+			(id) => !secondEntry.judge.recusedIds.includes(id)
+		);
+		if (!secondPanelIds.every((id) => id in secondEntry.row.analyses)) return null;
+		return hasPolarityValenceFlip(secondPanelIds.map((id) => secondEntry.row.analyses[id]));
+	});
+
 	/** A second judge also reads articles whose reversal its own panel does not show. */
-	const hiddenNote = $derived(
-		judge.id === 'second' && valenceFlip === false
-			? fillTemplate($t.judges.noReversalShown, {
-					recused: judge.recusedIds.map((id) => datasetState.getById(id)?.name ?? id).join(', ')
-				})
-			: ''
-	);
+	const hiddenNote = $derived.by(() => {
+		if (!secondEntry || secondValenceFlip !== false) return '';
+		const recused = secondEntry.judge.recusedIds
+			.map((id) => datasetState.getById(id)?.name ?? id)
+			.join(', ');
+		return fillTemplate($t.judges.noReversalShown, {
+			judge: secondEntry.judge.name ?? $t.judges.second,
+			recused
+		});
+	});
 
 	/** Both judges' own ratings, when both read this article. */
 	const ratings = $derived(
@@ -137,25 +168,29 @@
 						<span class="flip-tag">{$t.arbiterV2.valenceFlipTag}</span>
 					{/if}
 				</div>
-				<div class="spread-grid">
-					<div class="spread-cell">
-						<span class="spread-label">{$t.arbiterV2.polarity}</span>
-						<span class="spread-value">{row.evaluation.spread.polarity_spread}</span>
+				{#if displayedSpread}
+					<div class="spread-grid">
+						<div class="spread-cell">
+							<span class="spread-label">{$t.arbiterV2.polarity}</span>
+							<span class="spread-value">{displayedSpread.polarity_spread}</span>
+						</div>
+						<div class="spread-cell">
+							<span class="spread-label">{$t.arbiterV2.subjectivity}</span>
+							<span class="spread-value">{displayedSpread.subjectivity_spread}</span>
+						</div>
+						<div class="spread-cell">
+							<span class="spread-label">{$t.arbiterV2.centrality}</span>
+							<span class="spread-value">{displayedSpread.centrality_spread}</span>
+						</div>
+						<div class="spread-cell spread-total">
+							<span class="spread-label">{$t.arbiterV2.spread}</span>
+							<span class="spread-value">{displayedSpread.total_spread}</span>
+						</div>
 					</div>
-					<div class="spread-cell">
-						<span class="spread-label">{$t.arbiterV2.subjectivity}</span>
-						<span class="spread-value">{row.evaluation.spread.subjectivity_spread}</span>
-					</div>
-					<div class="spread-cell">
-						<span class="spread-label">{$t.arbiterV2.centrality}</span>
-						<span class="spread-value">{row.evaluation.spread.centrality_spread}</span>
-					</div>
-					<div class="spread-cell spread-total">
-						<span class="spread-label">{$t.arbiterV2.spread}</span>
-						<span class="spread-value">{row.evaluation.spread.total_spread}</span>
-					</div>
-				</div>
-				<p class="selection-note">{$t.arbiterV2.whyReviewedNote}</p>
+				{/if}
+				<p class="selection-note">
+					{useFullFrame ? $t.arbiterV2.whyReviewedNoteCompare : $t.arbiterV2.whyReviewedNote}
+				</p>
 				{#if hiddenNote}<p class="selection-note">{hiddenNote}</p>{/if}
 			</section>
 

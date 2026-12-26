@@ -99,7 +99,7 @@
 
 	function viewArchive() {
 		datasetState.setGeneration(ARCHIVED_GENERATION);
-		updateURL(uiState.activeView);
+		updateURL();
 	}
 
 	// Evaluation-scale items: the steps and their variants come from

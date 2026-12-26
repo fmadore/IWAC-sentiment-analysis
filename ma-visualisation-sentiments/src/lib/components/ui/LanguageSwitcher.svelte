@@ -4,6 +4,12 @@
 	import DropdownMenu from '#lib/components/common/DropdownMenu.svelte';
 	import GlobeIcon from '@lucide/svelte/icons/globe';
 
+	interface Props {
+		placement?: 'down' | 'up';
+	}
+
+	let { placement = 'down' }: Props = $props();
+
 	let languages = getAvailableLanguages();
 
 	// Transform languages to DropdownMenu items
@@ -27,6 +33,7 @@
 	onSelect={handleSelect}
 	menuMinWidth="120px"
 	buttonMinWidth="120px"
+	{placement}
 	ariaLabel={$t.audit.changeLanguage}
 >
 	{#snippet trigger()}

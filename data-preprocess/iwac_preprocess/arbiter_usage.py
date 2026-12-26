@@ -157,7 +157,7 @@ class ArbiterUsage:
         self.cache_read_input_tokens += read
         self.usd += _anthropic_usd(fresh, output, write, read, rates)
 
-    def add_gemini(self, usage: Any, rates: Rates) -> None:
+    def add_gemini(self, usage: Any, rates: Rates, *, allow_unmetered: bool = True) -> None:
         """Record one billed Interactions API call, priced at the rates of the day."""
 
         def count(name: str) -> int:
@@ -170,7 +170,8 @@ class ArbiterUsage:
         total = count("total_tokens")
         generated = total - total_input if total > total_input else output + thought
         if not (total_input or generated):
-            self.add_unmetered()
+            if allow_unmetered:
+                self.add_unmetered()
             return
 
         self.calls += 1

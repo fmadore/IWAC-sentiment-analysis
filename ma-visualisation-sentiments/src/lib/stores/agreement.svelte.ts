@@ -108,12 +108,13 @@ export const panelSlice = {
 
 /** Per-dimension agreement for the active model pair. */
 const pairJoin = $derived(pairJoinCache(articleState.datasets, getPairModels(datasetState.pair)));
+const pairLabels = $derived(pairJoin ? buildLabelColumns(pairJoin) : null);
 
 const pairSummary = $derived.by(() => {
 	const join = pairJoin;
-	if (!join) return null;
+	const columns = pairLabels;
+	if (!join || !columns) return null;
 	const rows = filterPanelRows(join, filterState.countries, filterState.journals);
-	const columns = buildLabelColumns(join);
 	const generation = datasetState.generation;
 	return perDimension((dimension) =>
 		summarizeAgreement(
@@ -171,11 +172,13 @@ export const panelLeaveOneOut = {
 	}
 };
 
+const panelApplicabilityColumns = $derived(panelJoin ? buildApplicabilityColumns(panelJoin) : null);
+
 /** Agreement on whether each article is about Islam at all. */
 const applicabilitySummary = $derived.by(() => {
-	if (!panelJoin) return null;
+	if (!panelJoin || !panelApplicabilityColumns) return null;
 	return applicabilityAgreement(
-		buildApplicabilityColumns(panelJoin),
+		panelApplicabilityColumns,
 		panelJoin.modelIds as readonly DatasetId[],
 		panelRows,
 		datasetState.generation

@@ -16,6 +16,7 @@
 -->
 <script lang="ts">
 	import { getPairModelNames } from '#lib/types/data.js';
+	import { toPairOrderVerdict } from '#lib/utils/arbiter.js';
 	import SentimentBadge from '#lib/components/common/SentimentBadge.svelte';
 	import Spinner from './Spinner.svelte';
 	import ConfidenceBadge from './ConfidenceBadge.svelte';
@@ -145,7 +146,7 @@
 			<div class="flex items-center gap-2">
 				<SentimentBadge type={dimension.badge} value={dimension.score(verdict)} size="sm" />
 				<VerdictBadge
-					verdict={verdict.preferred_model}
+					verdict={toPairOrderVerdict(verdict.preferred_model, arbiterModelAIsFirst.current)}
 					label={getPreferredModelLabel(verdict.preferred_model)}
 				/>
 			</div>

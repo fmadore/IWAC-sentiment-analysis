@@ -154,6 +154,23 @@ describe('aggregatePlaces — centrality', () => {
 		expect(ouaga.stats.centrality.scored).toBe(2);
 		expect(ouaga.stats.centrality.mean).toBeCloseTo(2.5);
 	});
+
+	it('excludes "Non applicable" from the centrality mean while keeping it counted', () => {
+		const mixed = aggregatePlaces(
+			[article(11, { centrality: 'Central' }), article(13, { centrality: 'Non applicable' })],
+			PAYLOAD
+		);
+		const ouaga = mixed.find((p) => p.title === 'Ouagadougou')!;
+		expect(ouaga.count).toBe(2);
+		expect(ouaga.stats.centrality.scored).toBe(1);
+		expect(ouaga.stats.centrality.mean).toBeCloseTo(4);
+		expect(ouaga.stats.centrality.buckets['Non applicable']).toBe(1);
+
+		const onlyNA = aggregatePlaces([article(11, { centrality: 'Non applicable' })], PAYLOAD);
+		const ouagaNA = onlyNA.find((p) => p.title === 'Ouagadougou')!;
+		expect(ouagaNA.stats.centrality.mean).toBeNull();
+		expect(ouagaNA.stats.centrality.scored).toBe(0);
+	});
 });
 
 describe('aggregatePlaces — subjectivity', () => {

@@ -193,7 +193,7 @@ jobs:
   deploy:
     # A manual dispatch on a feature branch must never publish it.
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: [frontend, python]
+    needs: [frontend, python, python-windows]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

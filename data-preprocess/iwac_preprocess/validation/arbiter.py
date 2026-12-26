@@ -156,6 +156,17 @@ def validate_arbiter_envelope(
         "panel arbiter metadata mode does not match the contract's",
     )
     require(
+        metadata.get("cache_schema_version") == contract.arbiter.get("cacheSchemaVersion"),
+        "panel arbiter cache_schema_version does not match the contract's",
+    )
+    accepted_prompts = contract.arbiter.get("acceptedPromptVersions") or [
+        contract.arbiter.get("promptVersion")
+    ]
+    require(
+        metadata.get("prompt_version") in accepted_prompts,
+        f"panel arbiter prompt_version {metadata.get('prompt_version')!r} is not accepted by the contract",
+    )
+    require(
         list(metadata.get("models", [])) == model_ids,
         "panel arbiter metadata does not list the contract's arbiter panel",
     )
@@ -402,6 +413,10 @@ def validate_second_judge_envelope(contract: SentimentContract, payload: dict) -
     require(
         developer in contract.developers,
         f"second judge names unregistered developer {developer!r}",
+    )
+    require(
+        developer != contract.arbiter_developer,
+        f"second judge must come from another developer than {contract.arbiter_developer!r}",
     )
     require(
         list(metadata.get("recused_models", [])) == list(contract.recused_for(developer)),

@@ -5,6 +5,7 @@
  * ArbiterMethodology.svelte — do not rewrite them.
  */
 import type { Language } from '#lib/i18n/index.js';
+import contractV2 from './sentiment-v2.json';
 
 /**
  * Full sentiment-analysis prompt shown in the AnalysisInfo prompt modal.
@@ -357,10 +358,10 @@ Provide your independent evaluation for each dimension, determine which model is
  * them). A methodology card that paraphrases the prompt is not a methodology
  * card, so the card shows the version recorded in the published file.
  *
- * v2.2.0 judged the published run: a short scale reference and four
+ * v2.2.0 judged the original run: a short scale reference and four
  * demarcation rules, one of which (a bare proper name counts as Marginal)
  * contradicted the annotators' codebook. v2.3.0 carries the codebook's scales
- * and rules verbatim and is the default for new runs.
+ * and rules verbatim, judged the published run, and is the default for new runs.
  */
 export const ARBITER_SYSTEM_INSTRUCTION_V2_2_0 = `Vous êtes un arbitre expert évaluant l'analyse de sentiment d'articles de presse sur l'islam et les musulmans en Afrique de l'Ouest francophone.
 
@@ -512,12 +513,13 @@ export const ARBITER_SYSTEM_INSTRUCTIONS_V2: Readonly<Record<string, string>> = 
 };
 
 /**
- * The instruction a published file was judged under. A file without a
- * `prompt_version` predates the field and is the v2.2.0 run.
+ * The instruction a published file was judged under, falling back to the
+ * contract's current default when no file is loaded yet (absent/loading/error).
  */
 export function arbiterSystemInstructionV2(promptVersion: string | null | undefined): string {
 	return (
-		ARBITER_SYSTEM_INSTRUCTIONS_V2[promptVersion ?? 'v2.2.0'] ?? ARBITER_SYSTEM_INSTRUCTION_V2_2_0
+		ARBITER_SYSTEM_INSTRUCTIONS_V2[promptVersion ?? contractV2.arbiter.promptVersion] ??
+		ARBITER_SYSTEM_INSTRUCTION_V2_3_0
 	);
 }
 

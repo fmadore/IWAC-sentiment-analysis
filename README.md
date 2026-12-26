@@ -55,7 +55,7 @@ Four further caveats specific to v2:
 
 ## What you can explore
 
-Thirteen views, all sharing one filter rail (country → newspaper → polarity → subjectivity → centrality) except the three self-contained ones. Filter state round-trips through the URL, so any view is shareable.
+Fourteen views, all sharing one filter rail (country → newspaper → polarity → subjectivity → centrality) except the three self-contained ones. Filter state round-trips through the URL, so any view is shareable.
 
 | View             | What it answers                                                                                                                                       |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -321,7 +321,7 @@ Built with Svelte 5 (runes), SvelteKit 3 + `adapter-static`, TypeScript in stric
 
 ### Performance
 
-HTML-referenced JavaScript is measured at build time against a **300 KiB gzip budget** — currently 136 KiB. The production browser tests additionally count actual transitive and dynamic imports: default charts, direct table and map links have budgets of **450, 180 and 600 KiB gzip**, respectively. Data transfer is reported separately, including all six background score prefetches. The tests verify chart/map isolation using the generated chunk manifest. These measurements are build-size budgets, not claims about latency on every device.
+HTML-referenced JavaScript is measured at build time against a **300 KiB gzip budget** — currently 146 KiB. The production browser tests additionally count actual transitive and dynamic imports: default charts, direct table and map links have budgets of **470, 200 and 640 KiB gzip**, respectively. Data transfer is reported separately, including all six background score prefetches. The tests verify chart/map isolation using the generated chunk manifest. These measurements are build-size budgets, not claims about latency on every device.
 
 Views load their modules on demand and offer a localised reload action when a chunk fails. Data URLs include a content-derived release identifier; unchanged data keeps its cache across code-only deployments, while a changed dataset gets a new namespace. Offline requests never substitute another release's files. The build intentionally emits no `.gz`/`.br` siblings — GitHub Pages negotiates transfer compression. `npm run preview` serves the final static artifact so browser tests exercise the same release paths and stamped service worker that Pages receives.
 

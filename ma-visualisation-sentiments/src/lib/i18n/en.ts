@@ -1174,6 +1174,12 @@ export const en = {
 		arbiterRole: 'Third-party judge',
 		geminiArbiterDesc:
 			'Gemini 3 Pro acts as the arbiter, with its reasoning level set to high so that it works through the article before comparing the two analyses.',
+		configThinkingLevel: 'Thinking level',
+		configThinkingLevelValue: 'High (extended reasoning)',
+		configTemperature: 'Temperature',
+		configTemperatureValue: '0.2 (consistent outputs)',
+		configOutput: 'Output',
+		configOutputValue: 'Structured JSON via Pydantic',
 		evaluationScales: 'Rating scales',
 		viewPrompt: 'View the prompt',
 		promptExplanation:
@@ -1294,7 +1300,7 @@ export const en = {
 		opposite: 'Opposite sides',
 		bothTitle: 'The two judges’ own ratings',
 		noReversalShown:
-			'This judge was shown no reversal here: the only model on one side is {recused}, which was withheld from it.',
+			'{judge} was shown no reversal here: the only model on one side is {recused}, which was withheld from it.',
 		recusalHeard:
 			'A second judge, {judge}, from {developer}, has since read {recused}: its report is in this view.'
 	},
@@ -1360,6 +1366,8 @@ export const en = {
 		whyReviewed: 'Why this article was reviewed',
 		whyReviewedNote:
 			'How far apart the ratings shown to the arbiter sit on each scale, in steps. A reversal of direction on polarity — one model reading the coverage as favourable, another as hostile — is what put the article in front of the arbiter.',
+		whyReviewedNoteCompare:
+			'Full-panel spread in steps; each judge read five models, with its developer’s model withheld.',
 		valenceFlipTag: 'Positive against negative',
 		samplingFrameNoteSpread:
 			'The arbiter did not review the whole corpus. It reviewed the articles where the panel’s ratings were furthest apart on at least one dimension, so every percentage below holds only where such a disagreement already exists. None of them measures which model is better across the corpus as a whole.',
@@ -1387,7 +1395,7 @@ export const en = {
 			'The panel agrees far more about centrality than about polarity: all {models} models the arbiter reads give the same centrality rating on {centrality} of the articles they all rated, against {polarity} for polarity, leaving aside “Not applicable” answers. Paying a judge to settle centrality would mostly buy verdicts on questions the panel already answers consistently on its own. It is also the dimension where Mistral Small 4 diverges most from the others, so a centrality-led selection fills up with one model standing alone against the rest. Choosing on polarity keeps both the dimension the research question turns on and the one the panel finds hardest.',
 		randomOrder: 'The order is shuffled per article',
 		randomOrderDesc:
-			'The analyses are anonymised as {firstLabel} to {lastLabel} by a single shuffle fixed for the whole run, so a label always means the same model. The order the blocks are laid out in is then shuffled again for each article. Without that second shuffle one model would hold the first position on every article, and a judge’s tendency to favour what it reads first would be impossible to tell apart from a genuine preference for that model. Over the 231 verdicts naming a single model, the winning analysis sat first in only 30. Against an even split that is χ² = 8.9 on 4 degrees of freedom (p = 0.06); allowing for which model happened to sit where, χ² = 3.8 (permutation p = 0.33). Neither is significant, but the check has little power.',
+			'The analyses are anonymised as {firstLabel} to {lastLabel} by a single shuffle fixed for the whole run, so a label always means the same model. The order the blocks are laid out in is then shuffled again for each article. Without that second shuffle one model would hold the first position on every article, and a judge’s tendency to favour what it reads first would be impossible to tell apart from a genuine preference for that model. Over the 228 verdicts naming a single model, the winning analysis sat first in 34. Against an even split that is χ² = 4.33 on 4 degrees of freedom (p = 0.36); allowing for which model happened to sit where, χ² = 1.89 (permutation p = 0.66). Neither is significant, but the check has little power.',
 		frameCaveat: 'What the sample mostly contains',
 		frameCaveatDesc:
 			'Selecting on reversals of direction does not make the sample balanced across models. In {count} of the {total} articles, {dissenter} stands alone on one side of the neutral line while the others stand on the other — in {negative} of them it is the one reading the coverage as negative. A strict split of one against the rest, where the other {rest} carry exactly the same label, is rarer: {strict} articles. The arbiter’s own polarity rating coincides with {dissenter}’s in {match} articles, against {othersLow} to {othersHigh} for each of the others. Much of what the verdicts document is therefore one model’s calibration on polarity, and the head-to-head shares should be read with that in mind.',
@@ -1418,6 +1426,10 @@ export const en = {
 		arbiterModel: 'Arbiter model',
 		arbiterModelDesc:
 			'Claude Opus 5 judges every analysis of an article in a single call, so its verdicts hold together in a way that {pairs} separate pairwise runs could not.',
+		configMode: 'Mode',
+		configSelection: 'Selection',
+		configSelectionValue: 'polarity valence flip, or spread across the panel ≥ {threshold}',
+		configOutputValue: 'structured JSON, schema-validated',
 		viewPrompt: 'View the prompt',
 		promptExplanation:
 			'The French system instruction and user prompt sent to the arbiter, word for word.',

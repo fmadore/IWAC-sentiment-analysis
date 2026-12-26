@@ -39,9 +39,10 @@ describe('arbiter codebook parity', () => {
 		}
 	});
 
-	it('shows the published run’s prompt when a file predates the field', () => {
-		expect(arbiterSystemInstructionV2(undefined)).toBe(ARBITER_SYSTEM_INSTRUCTION_V2_2_0);
+	it('defaults to the contract’s current prompt when no file or version is given', () => {
+		expect(arbiterSystemInstructionV2(undefined)).toBe(current);
+		expect(arbiterSystemInstructionV2('v2.2.0')).toBe(ARBITER_SYSTEM_INSTRUCTION_V2_2_0);
 		expect(arbiterSystemInstructionV2('v2.3.0')).toBe(current);
-		expect(arbiterSystemInstructionV2('v0.0.0')).toBe(ARBITER_SYSTEM_INSTRUCTION_V2_2_0);
+		expect(arbiterSystemInstructionV2('v0.0.0')).toBe(current);
 	});
 });

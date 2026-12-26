@@ -13,7 +13,12 @@
  */
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { SENTIMENT_ANALYSIS_PROMPT_V2 } from './prompts';
+import {
+	ARBITER_SYSTEM_INSTRUCTION_V2_2_0,
+	ARBITER_SYSTEM_INSTRUCTION_V2_3_0,
+	SENTIMENT_ANALYSIS_PROMPT_V2,
+	arbiterSystemInstructionV2
+} from './prompts';
 import contractV2 from './sentiment-v2.json';
 
 function fingerprint(text: string): string {
@@ -34,5 +39,12 @@ describe('generation-2 sentiment prompt', () => {
 		expect(headings(SENTIMENT_ANALYSIS_PROMPT_V2.en)).toBe(
 			headings(SENTIMENT_ANALYSIS_PROMPT_V2.fr)
 		);
+	});
+
+	it('defaults missing arbiter prompt versions to the current contract version', () => {
+		expect(arbiterSystemInstructionV2(undefined)).toBe(ARBITER_SYSTEM_INSTRUCTION_V2_3_0);
+		expect(arbiterSystemInstructionV2(null)).toBe(ARBITER_SYSTEM_INSTRUCTION_V2_3_0);
+		expect(arbiterSystemInstructionV2('v2.2.0')).toBe(ARBITER_SYSTEM_INSTRUCTION_V2_2_0);
+		expect(arbiterSystemInstructionV2('v2.3.0')).toBe(ARBITER_SYSTEM_INSTRUCTION_V2_3_0);
 	});
 });

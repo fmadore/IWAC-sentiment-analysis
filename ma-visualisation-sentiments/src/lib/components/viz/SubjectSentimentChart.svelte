@@ -37,12 +37,14 @@
 		twinValueAxes
 	} from '#lib/utils/intervalChart.js';
 	import { fittedScale, measureColor, neutralPoint } from '#lib/utils/measureDisplay.js';
+	import { datasetReadiness } from '#lib/utils/datasetReadiness.js';
 	import { isProportionMeasure } from '#lib/utils/newspaperRanking.js';
 	import { LOW_N_THRESHOLD } from '#lib/utils/stats.js';
 	import { shortSubjectList, subjectSentiment } from '#lib/utils/subjectSentiment.js';
 	import { isCompactWidth } from '#lib/utils/viewport.svelte.js';
 	import { useChartCardHeading } from '#lib/components/ui/chartCardHeading.svelte.js';
 	import ChartDataTable from '../common/ChartDataTable.svelte';
+	import DatasetLoadError from '../common/DatasetLoadError.svelte';
 	import LoadingState from '../common/LoadingState.svelte';
 	import ResourceLoadError from '../common/ResourceLoadError.svelte';
 	import DatasetBadge from '../ui/DatasetBadge.svelte';
@@ -70,6 +72,12 @@
 			id,
 			name: datasetState.getById(id)?.name ?? id
 		}))
+	);
+	const readiness = $derived(
+		datasetReadiness(
+			models.map((model) => model.id),
+			articleState.loadStates
+		)
 	);
 	const selectedName = $derived(
 		models.find((model) => model.id === datasetState.selected)?.name ?? datasetState.selected
@@ -278,6 +286,10 @@
 		<input type="number" min="30" max="5000" step="10" value={minArticles} onchange={setMinimum} />
 	</label>
 </div>
+
+{#if readiness.failed.length > 0}
+	<DatasetLoadError ids={readiness.failed} />
+{/if}
 
 {#if keywordState.loadState.status === 'error'}
 	<ResourceLoadError error={keywordState.loadState.error} onRetry={() => retryKeywords(fetch)} />

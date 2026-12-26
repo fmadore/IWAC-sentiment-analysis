@@ -154,4 +154,20 @@ describe('citable research snapshots', () => {
 		applyURLState(parseURLState(params));
 		expect(snapshot().chartState).toEqual({ 'polarity-trend': { hidden: [0, 2], zoom: [20, 80] } });
 	});
+	it('emits country and newspaper facets on extremes while suppressing sentiment facets', () => {
+		const params = buildURLSearchParams({
+			view: 'extremes',
+			dataset: 'luna',
+			countries: ['Togo'],
+			journals: ['Togo-Presse'],
+			polarities: ['Positif'],
+			subjectivities: ['3'],
+			centralities: ['Central']
+		});
+		expect(params.getAll('countries')).toEqual(['Togo']);
+		expect(params.getAll('journals')).toEqual(['Togo-Presse']);
+		expect(params.has('polarities')).toBe(false);
+		expect(params.has('subjectivities')).toBe(false);
+		expect(params.has('centralities')).toBe(false);
+	});
 });

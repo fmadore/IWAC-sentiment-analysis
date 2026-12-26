@@ -130,7 +130,7 @@
 	{#if !desktop.current}
 		<div class="drawer-footer">
 			<span class="drawer-label">{$t.language ?? 'Language'}</span>
-			<LanguageSwitcher />
+			<LanguageSwitcher placement="up" />
 		</div>
 	{/if}
 </Drawer>

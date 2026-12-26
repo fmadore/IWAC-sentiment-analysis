@@ -13,6 +13,15 @@ describe('fittedScale', () => {
 		expect(fittedScale('positive', [0.95, 1.02])).toEqual({ min: 0, max: 1 });
 		expect(fittedScale('polarity', [])).toEqual({ min: -2, max: 2 });
 	});
+
+	it('widens a degenerate all-neutral range by one step so axes never collapse', () => {
+		expect(fittedScale('polarity', [0, 0])).toEqual({ min: -0.5, max: 0.5 });
+		expect(fittedScale('net', [0, 0])).toEqual({ min: -0.2, max: 0.2 });
+		expect(fittedScale('subjectivity', [3, 3])).toEqual({ min: 2.5, max: 3.5 });
+		expect(fittedScale('centrality', [3, 3])).toEqual({ min: 2.5, max: 3.5 });
+		expect(fittedScale('positive', [0, 0])).toEqual({ min: 0, max: 0.1 });
+		expect(fittedScale('negative', [0, 0])).toEqual({ min: 0, max: 0.1 });
+	});
 });
 
 describe('neutralPoint', () => {

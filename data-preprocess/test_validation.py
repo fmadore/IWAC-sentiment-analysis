@@ -564,3 +564,104 @@ def test_collect_violations_reports_a_missing_basemap_even_without_a_base(tmp_pa
     violations = collect_violations(tmp_path)
     assert any(line.startswith("base:") for line in violations)
     assert any(line.startswith("basemap:") for line in violations)
+
+
+@pytest.mark.parametrize(
+    ("payload", "message"),
+    [
+        ({"places": [], "articles": {}}, "holds no places"),
+        (
+            {"places": [{"id": 10, "title": "Lomé", "lat": 6.13, "lng": 1.22}], "articles": {}},
+            "maps no article",
+        ),
+        (
+            {
+                "places": [{"id": 10, "title": "", "lat": 6.13, "lng": 1.22}],
+                "articles": {"1": [10]},
+            },
+            "title must be a non-empty string",
+        ),
+        (
+            {
+                "places": [{"id": 10, "title": "Lomé", "lat": 95.0, "lng": 1.22}],
+                "articles": {"1": [10]},
+            },
+            "invalid latitude",
+        ),
+        (
+            {
+                "places": [{"id": 10, "title": "Lomé", "lat": 6.13, "lng": 1.22}],
+                "articles": {"1": [10, 10]},
+            },
+            "repeats a place",
+        ),
+        (
+            {
+                "places": [
+                    {"id": 10, "title": "Lomé", "lat": 6.13, "lng": 1.22},
+                    {"id": 11, "title": "Bamako", "lat": 12.64, "lng": -8.0},
+                ],
+                "articles": {"1": [10]},
+            },
+            "lists a place no article references",
+        ),
+    ],
+    ids=["empty", "no-articles", "blank-title", "bad-lat", "duplicate-edge", "uncited-place"],
+)
+def test_empty_or_malformed_places_payload_is_rejected(tmp_path, payload, message):
+    write(tmp_path, "iwac_places.json", payload)
+    with pytest.raises(ContractError, match=message):
+        validate_places(set(IDS), tmp_path)
+
+
+def test_arbiter_envelope_rejects_unaccepted_prompt_version_and_cache_schema():
+    payload = published_arbiter()
+    payload["metadata"]["prompt_version"] = "v9.9.9"
+    with pytest.raises(ContractError, match="prompt_version"):
+        validate_arbiter_envelope(CONTRACT_V2, payload)
+
+    payload = published_arbiter()
+    payload["metadata"]["cache_schema_version"] = 999
+    with pytest.raises(ContractError, match="cache_schema_version"):
+        validate_arbiter_envelope(CONTRACT_V2, payload)
+
+
+def test_second_judge_envelope_rejects_same_developer_as_published_arbiter():
+    from validate_generated_data import validate_second_judge_envelope
+
+    payload = published_arbiter()
+    payload["metadata"]["arbiter_developer"] = CONTRACT_V2.arbiter_developer
+    payload["metadata"]["recused_models"] = list(CONTRACT_V2.arbiter_recused_ids)
+    with pytest.raises(ContractError, match="another developer"):
+        validate_second_judge_envelope(CONTRACT_V2, payload)
+
+
+def test_base_rejects_empty_array_unexpected_fields_and_boolean_hijri_month(tmp_path):
+    write(tmp_path, BASE_FILENAME, [])
+    with pytest.raises(ContractError, match="non-empty array"):
+        validate_base(tmp_path)
+
+    write(tmp_path, BASE_FILENAME, [{"o:id": 1, "OCR": "private"}])
+    with pytest.raises(ContractError, match="outside the public base schema"):
+        validate_base(tmp_path)
+
+    write(tmp_path, BASE_FILENAME, [{"o:id": 1, "hijri_month": True}])
+    with pytest.raises(ContractError, match="invalid hijri_month"):
+        validate_base(tmp_path)
+
+
+def test_core_scores_reject_unexpected_fields_and_boolean_subjectivity(tmp_path):
+    directory = core_directory(tmp_path)
+    model_id = next(iter(CONTRACT_V1.model_names))
+    scores_path = directory / f"iwac_sentiment_{model_id}.json"
+
+    payload = json.loads(scores_path.read_text(encoding="utf-8"))
+    payload["sentiments"]["1"] = {"polarite": "Neutre", "OCR": "private"}
+    scores_path.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ContractError, match="outside the contract's scores"):
+        validate_core(CONTRACT_V1, validate_base(directory), directory)
+
+    payload["sentiments"]["1"] = {"polarite": "Neutre", "subjectivite_score": True}
+    scores_path.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ContractError, match="invalid subjectivity"):
+        validate_core(CONTRACT_V1, validate_base(directory), directory)

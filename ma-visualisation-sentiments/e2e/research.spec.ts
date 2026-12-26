@@ -55,6 +55,16 @@ test('mobile navigation returns keyboard focus to its trigger', async ({ page })
 	const opener = page.locator('.nav-toggle');
 	await opener.click();
 	await expect(opener).toHaveAttribute('aria-expanded', 'true');
+	const switcher = page.getByRole('button', { name: /Changer de langue/ });
+	await switcher.click();
+	for (const label of ['Français', 'English']) {
+		const option = page.getByRole('option', { name: label });
+		await expect(option).toBeVisible();
+		const box = (await option.boundingBox())!;
+		expect(box.y).toBeGreaterThanOrEqual(0);
+		expect(box.y + box.height).toBeLessThanOrEqual(844);
+	}
+	await page.keyboard.press('Escape');
 	await page.keyboard.press('Escape');
 	await expect(opener).toHaveAttribute('aria-expanded', 'false');
 	await expect(opener).toBeFocused();
@@ -460,6 +470,19 @@ test('the subject view answers the filter rail and names every model', async ({ 
 	await page.getByRole('spinbutton', { name: 'Minimum articles' }).press('Enter');
 	await expect(page).toHaveURL(/subjectMinCount=600/);
 	expect(await table.locator('tbody tr').count()).toBeLessThan(all);
+});
+
+test('the subject view surfaces a failed panel model with a retry action', async ({ page }) => {
+	let fail = true;
+	await page.route('**/iwac_sentiment_gemma.json', (route) =>
+		fail ? route.abort() : route.continue()
+	);
+	await page.goto('?view=subjects&dataset=luna&lang=en');
+	const alert = page.getByRole('alert');
+	await expect(alert).toContainText('Gemma');
+	fail = false;
+	await alert.getByRole('button', { name: 'Retry' }).click();
+	await expect(alert).toHaveCount(0);
 });
 
 test('the panel view jumps to a section clear of the header', async ({ page }) => {

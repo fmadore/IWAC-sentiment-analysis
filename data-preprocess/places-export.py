@@ -43,6 +43,7 @@ from iwac_preprocess.places import (
 )
 from iwac_preprocess.publication import publish_json_stage, staged_publication
 from iwac_preprocess.serialization import provenance_block
+from iwac_preprocess.source import load_iwac_metadata_records
 from shared import (
     HF_REPO_ID,
     get_base_article_ids,
@@ -51,13 +52,13 @@ from shared import (
     get_staging_dir,
     get_webapp_data_dir,
     load_iwac_index,
-    load_iwac_records,
     restrict_to_base_articles,
 )
 from validate_generated_data import validate_places
 
 logger = get_logger(__name__)
 OUTPUT_FILENAME = "iwac_places.json"
+PLACE_COLUMNS = ("o:id", "spatial", SPATIAL_IDS_COLUMN)
 
 
 def main() -> None:
@@ -66,7 +67,7 @@ def main() -> None:
 
     lookup, place_records = build_place_lookup(load_iwac_index())
 
-    records = load_iwac_records()
+    records = load_iwac_metadata_records(PLACE_COLUMNS)
     output_dir = get_webapp_data_dir()
     # Locked and recovered before the base is read, so the scoping and the
     # validation see the set this run publishes against.

@@ -252,3 +252,37 @@ def test_rollback_retries_a_transient_sharing_violation(tmp_path, monkeypatch):
     assert restore_failures["left"] == 0
     assert (target / "scores.json").read_text() == "old"
     assert sorted(path.name for path in target.iterdir()) == ["scores.json"]
+
+
+def test_post_commit_backup_cleanup_retries_transient_sharing_violation(tmp_path, monkeypatch):
+    stage, target = tmp_path / "stage", tmp_path / "data"
+    stage.mkdir()
+    target.mkdir()
+    (target / "scores.json").write_text("old")
+    (stage / "scores.json").write_text("new")
+    rmtree = publication.shutil.rmtree
+    failures = {"left": 2}
+
+    def flaky_rmtree(path, *args, **kwargs):
+        if Path(path).name == publication.BACKUP and failures["left"]:
+            failures["left"] -= 1
+            raise PermissionError("sharing violation")
+        return rmtree(path, *args, **kwargs)
+
+    monkeypatch.setattr(publication.shutil, "rmtree", flaky_rmtree)
+    monkeypatch.setattr(publication.time, "sleep", lambda seconds: None)
+    publication.publish_generation(stage, target, ["scores.json"])
+    assert failures["left"] == 0
+    assert (target / "scores.json").read_text() == "new"
+    assert sorted(path.name for path in target.iterdir()) == ["scores.json"]
+
+
+def test_recover_publication_cleans_orphaned_backup_without_journal(tmp_path):
+    target = tmp_path / "data"
+    backup = target / publication.BACKUP
+    backup.mkdir(parents=True)
+    (target / "scores.json").write_text("new")
+    (backup / "scores.json").write_text("old")
+    publication.recover_publication(target)
+    assert (target / "scores.json").read_text() == "new"
+    assert not backup.exists()

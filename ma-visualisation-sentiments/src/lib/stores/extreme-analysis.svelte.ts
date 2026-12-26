@@ -30,18 +30,25 @@ const archiveResource = createResource<DatasetId, ExtremeAnalysisData>((datasetI
 
 const isArchived = (datasetId: DatasetId) => generationOf(datasetId) === 'v1';
 
+/** Selected model's corpus, isolated so unrelated background prefetches do not rebuild extremes. */
+const _selectedArticles = $derived(articleState.datasets[datasetState.selected]);
+
 /** Current extreme analysis for the selected dataset */
 const _currentExtremeAnalysisRune = $derived.by((): ExtremeAnalysisData | null => {
 	const model = datasetState.selected;
 	if (isArchived(model)) return archiveResource.data(model);
-	const articles = articleState.datasets[model];
+	const articles = _selectedArticles;
 	const keywords = keywordState.payload;
 	return articles?.length && keywords ? buildExtremeAnalysis(model, articles, keywords) : null;
 });
 
-/** Filtered extreme analysis (respects country filters only) */
+/** Filtered extreme analysis (respects country and newspaper filters) */
 const _filteredExtremeAnalysisRune = $derived.by(() =>
-	filterExtremeAnalysisData(_currentExtremeAnalysisRune, filterState.countries, [])
+	filterExtremeAnalysisData(
+		_currentExtremeAnalysisRune,
+		filterState.countries,
+		filterState.journals
+	)
 );
 
 /** Load what one model's analysis needs. Idempotent; never retries a failure unasked. */
@@ -72,7 +79,7 @@ export const extremeState = {
 		return _currentExtremeAnalysisRune;
 	},
 
-	/** The analysis narrowed to the selected countries. */
+	/** The analysis narrowed to the selected countries and newspapers. */
 	get filtered() {
 		return _filteredExtremeAnalysisRune;
 	}

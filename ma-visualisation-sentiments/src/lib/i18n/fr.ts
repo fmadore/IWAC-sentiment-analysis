@@ -731,7 +731,8 @@ export const fr: Translations = {
 		shareMode: 'Part',
 		pie: 'Camembert',
 		polaritySubjectivityDistribution: 'Distribution polarité × subjectivité',
-		subtitle: 'Comment le corpus se répartit sur les échelles de polarité et de subjectivité.'
+		subtitle:
+			'Comment le corpus se répartit sur les échelles de polarité, de subjectivité et de centralité.'
 	},
 
 	// Trends view
@@ -1176,6 +1177,12 @@ export const fr: Translations = {
 		arbiterRole: 'Juge tiers',
 		geminiArbiterDesc:
 			'Gemini 3 Pro tient le rôle d’arbitre, avec son niveau de raisonnement réglé sur élevé pour qu’il examine l’article avant de comparer les deux analyses.',
+		configThinkingLevel: 'Niveau de raisonnement',
+		configThinkingLevelValue: 'Élevé (raisonnement étendu)',
+		configTemperature: 'Température',
+		configTemperatureValue: '0,2 (sorties constantes)',
+		configOutput: 'Sortie',
+		configOutputValue: 'JSON structuré via Pydantic',
 		evaluationScales: 'Échelles de notation',
 		viewPrompt: 'Voir le prompt',
 		promptExplanation:
@@ -1293,7 +1300,7 @@ export const fr: Translations = {
 		opposite: 'Côtés opposés',
 		bothTitle: 'Les notes propres des deux juges',
 		noReversalShown:
-			'Aucun renversement n’a été montré à ce juge ici : le seul modèle d’un des deux côtés est {recused}, qui ne lui a pas été soumis.',
+			'Aucun renversement n’a été montré à {judge} ici : le seul modèle d’un des deux côtés est {recused}, qui ne lui a pas été soumis.',
 		recusalHeard:
 			'Un second juge, {judge}, de {developer}, a depuis lu {recused} : son rapport figure dans cette vue.'
 	},
@@ -1360,6 +1367,8 @@ export const fr: Translations = {
 		whyReviewed: 'Pourquoi cet article a été examiné',
 		whyReviewedNote:
 			'Écart entre les notes soumises à l’arbitre sur chaque échelle, en échelons. Un renversement de sens sur la polarité — un modèle lisant la couverture comme favorable, un autre comme hostile — est ce qui a placé l’article devant l’arbitre.',
+		whyReviewedNoteCompare:
+			'Écart sur tout le panel, en échelons ; chaque juge a lu cinq modèles, celui de son concepteur étant récusé.',
 		valenceFlipTag: 'Positif contre négatif',
 		samplingFrameNoteSpread:
 			'L’arbitre n’a pas examiné tout le corpus. Il a examiné les articles où les notes du panel étaient les plus éloignées sur au moins une dimension : chaque pourcentage ci-dessous ne vaut donc que là où un tel désaccord existe déjà. Aucun ne mesure quel modèle est meilleur sur l’ensemble du corpus.',
@@ -1388,7 +1397,7 @@ export const fr: Translations = {
 			'Le panel s’accorde bien davantage sur la centralité que sur la polarité : les {models} modèles que lit l’arbitre donnent la même note de centralité sur {centrality} des articles qu’ils ont tous notés, contre {polarity} pour la polarité, réponses « Non applicable » mises à part. Payer un juge pour trancher la centralité reviendrait surtout à acheter des verdicts sur des questions que le panel règle déjà seul et de façon constante. C’est aussi la dimension où Mistral Small 4 s’écarte le plus des autres : une sélection menée sur la centralité se remplit d’articles où un seul modèle tient tête au reste du panel. Choisir sur la polarité retient à la fois la dimension sur laquelle porte la question de recherche et celle que le panel trouve la plus difficile.',
 		randomOrder: 'L’ordre est tiré au sort à chaque article',
 		randomOrderDesc:
-			'Les analyses sont anonymisées de {firstLabel} à {lastLabel} par un tirage unique, fixé pour toute la campagne, si bien qu’une lettre désigne toujours le même modèle. L’ordre dans lequel les blocs sont présentés est ensuite tiré au sort pour chaque article. Sans ce second tirage, un modèle occuperait la première position sur tous les articles, et la tendance d’un juge à privilégier ce qu’il lit en premier serait impossible à distinguer d’une véritable préférence pour ce modèle. Sur les 231 verdicts désignant un seul modèle, l’analyse retenue n’occupait la première place que 30 fois : χ² = 8,9 à 4 degrés de liberté face à une répartition égale (p = 0,06) ; compte tenu du placement de chaque modèle, χ² = 3,8 (p de permutation = 0,33). Aucun n’est significatif, mais le test a peu de puissance.',
+			'Les analyses sont anonymisées de {firstLabel} à {lastLabel} par un tirage unique, fixé pour toute la campagne, si bien qu’une lettre désigne toujours le même modèle. L’ordre dans lequel les blocs sont présentés est ensuite tiré au sort pour chaque article. Sans ce second tirage, un modèle occuperait la première position sur tous les articles, et la tendance d’un juge à privilégier ce qu’il lit en premier serait impossible à distinguer d’une véritable préférence pour ce modèle. Sur les 228 verdicts désignant un seul modèle, l’analyse retenue occupait la première place 34 fois : χ² = 4,33 à 4 degrés de liberté face à une répartition égale (p = 0,36) ; compte tenu du placement de chaque modèle, χ² = 1,89 (p de permutation = 0,66). Aucun n’est significatif, mais le test a peu de puissance.',
 		frameCaveat: 'Ce que contient surtout l’échantillon',
 		frameCaveatDesc:
 			'Retenir les renversements de sens ne rend pas l’échantillon équilibré entre les modèles. Dans {count} des {total} articles, {dissenter} se tient seul d’un côté de la ligne neutre tandis que les autres se tiennent de l’autre — dans {negative} d’entre eux, c’est lui qui lit la couverture comme négative. Un partage strict d’un seul contre tous, où les {rest} autres portent exactement la même étiquette, est plus rare : {strict} articles. La note de polarité propre de l’arbitre coïncide avec celle de {dissenter} dans {match} articles, contre {othersLow} à {othersHigh} pour chacun des autres. Une bonne part de ce que documentent les verdicts est donc la calibration d’un seul modèle sur la polarité, et les parts en face-à-face se lisent en gardant cela à l’esprit.',
@@ -1419,6 +1428,10 @@ export const fr: Translations = {
 		arbiterModel: 'Modèle arbitre',
 		arbiterModelDesc:
 			'Claude Opus 5 juge toutes les analyses d’un article en un seul appel : ses verdicts se tiennent donc entre eux, ce que {pairs} campagnes deux à deux ne pourraient pas garantir.',
+		configMode: 'Mode',
+		configSelection: 'Sélection',
+		configSelectionValue: 'renversement de polarité, ou écart au sein du panel ≥ {threshold}',
+		configOutputValue: 'JSON structuré, validé par schéma',
 		viewPrompt: 'Voir le prompt',
 		promptExplanation:
 			'L’instruction système et le prompt utilisateur envoyés à l’arbitre, mot pour mot.',

@@ -776,7 +776,7 @@ class PanelRun:
     evaluations: list[dict] = field(default_factory=list)
     remaining: list[dict] = field(default_factory=list)
     skipped_failures: int = 0
-    errors: int = 0
+    _error_keys: set[str] = field(default_factory=set)
     _fingerprints: dict[str, str] = field(default_factory=dict)
     _public_rows: list[dict] = field(default_factory=list)
     _public_metadata: dict = field(default_factory=dict)
@@ -875,23 +875,33 @@ class PanelRun:
     # -- bookkeeping ---------------------------------------------------------
 
     @property
+    def errors(self) -> int:
+        return len(self._error_keys)
+
+    @property
     def evaluated_ids(self) -> set[str]:
         return {str(row["article_id"]) for row in self.evaluations}
 
-    def cached_ids(self, articles: Sequence[dict]) -> set[str]:
-        """Which of ``articles`` already have a verdict in the durable cache."""
+    def cached_ids(self, articles: Sequence[dict], *, include_failures: bool = False) -> set[str]:
+        """Which of ``articles`` already have a verdict (or remembered failure) in cache."""
+        failures = self.cache.failures if include_failures else ()
         return {
             str(article.get("o:id"))
             for article in articles
-            if self.fingerprint(article) in self.cache.evaluations
+            if (key := self.fingerprint(article)) in self.cache.evaluations or key in failures
         }
 
     def counts(self) -> dict[str, int]:
         """Published counts, derived from the durable record so a no-call run keeps them."""
         refused = failed = 0
         for key in set(self._fingerprints.values()):
+            if key in self.cache.evaluations:
+                continue
+            if key in self._error_keys:
+                failed += 1
+                continue
             failure = self.cache.failures.get(key)
-            if failure is None or key in self.cache.evaluations:
+            if failure is None:
                 continue
             if failure.get("outcome") == OUTCOME_REFUSED:
                 refused += 1
@@ -900,7 +910,7 @@ class PanelRun:
         return {
             "total": len(self.selected),
             "successful": len(self.evaluations),
-            "failed": failed + self.errors,
+            "failed": failed,
             "refused": refused,
             "missing_text": self.missing_text,
         }
@@ -1198,7 +1208,7 @@ class PanelRun:
                         if billed % save_interval == 0:
                             self._checkpoint_mid_run()
                     else:
-                        self.errors += 1
+                        self._error_keys.add(key)
                         failed += 1
                         consecutive += result.outcome == OUTCOME_ERROR
                         if consecutive >= max_consecutive_errors:
@@ -1212,6 +1222,7 @@ class PanelRun:
                             break
                     continue
                 consecutive = consecutive_failures = 0
+                self._error_keys.discard(key)
                 self.cache.clear_failure(key)
                 self.evaluations.append(make_row(article, result.analysis, key))
                 successful += 1

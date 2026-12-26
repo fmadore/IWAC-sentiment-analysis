@@ -537,6 +537,28 @@ def test_a_refusal_is_remembered_and_counted_apart(tmp_path):
     assert [article["o:id"] for article in retry.remaining] == [1]
 
 
+def test_retrying_a_cached_failure_that_errors_does_not_double_count(tmp_path):
+    first, _ = open_run(tmp_path, articles(1, 2))
+    first.evaluate_remaining(scripted_outcomes(OUTCOME_INVALID, OUTCOME_OK)[0], row, desc="t")
+    retry, _ = open_run(tmp_path, articles(1, 2), retry_failed=True)
+    retry.evaluate_remaining(lambda a: EvaluationResult(OUTCOME_ERROR), row, desc="t")
+    assert retry.counts() == {
+        "total": 2,
+        "successful": 1,
+        "failed": 1,
+        "refused": 0,
+        "missing_text": 0,
+    }
+
+
+def test_cached_ids_can_exclude_remembered_failures(tmp_path):
+    first, _ = open_run(tmp_path, articles(1, 2))
+    first.evaluate_remaining(scripted_outcomes(OUTCOME_REFUSED, OUTCOME_OK)[0], row, desc="t")
+    again, _ = open_run(tmp_path, articles(1, 2))
+    assert again.cached_ids(articles(1, 2)) == {"2"}
+    assert again.cached_ids(articles(1, 2), include_failures=True) == {"1", "2"}
+
+
 def all_failure_cache(tmp_path: Path) -> Path:
     """A durable cache whose only paid history is two billed truncations."""
     evaluate, _ = scripted_outcomes(OUTCOME_TRUNCATED, OUTCOME_TRUNCATED)

@@ -73,7 +73,9 @@
 	 * valence flip is two ranks wide, so it is worth paying to settle without
 	 * being worth flagging to a reader as a significant discrepancy.
 	 */
-	const selectionRule = `polarity valence flip, or spread across the panel ≥ ${spreadThreshold}`;
+	const selectionRule = $derived(
+		fill($t.arbiterV2.configSelectionValue, { threshold: $num(spreadThreshold) })
+	);
 
 	/**
 	 * What the judge was shown, from the contract: the arbiter panel is exactly
@@ -116,15 +118,17 @@
 	);
 
 	/**
-	 * The prompt the published verdicts were judged under, not the contract's
-	 * default for new runs: the card shows what produced the file on screen. A
-	 * file without the field predates it and is the v2.2.0 run.
+	 * The prompt the published verdicts were judged under, falling back to the
+	 * contract's current default while no file is loaded (absent/loading/error).
 	 */
 	const publishedPromptVersion = $derived(
-		arbiterV2Evaluations.current?.metadata.prompt_version ?? 'v2.2.0'
+		arbiterV2Evaluations.current?.metadata.prompt_version ??
+			SENTIMENT_CONTRACT_V2.arbiter.promptVersion
 	);
-	// v2.2.0 is the run whose scale reference was shorter than the codebook.
-	const showPromptCaveat = $derived(publishedPromptVersion === 'v2.2.0');
+	// v2.2.0 is the retired run whose scale reference was shorter than the codebook.
+	const showPromptCaveat = $derived(
+		arbiterV2Evaluations.current?.metadata.prompt_version === 'v2.2.0'
+	);
 
 	// ---- Caveat figures, from the loaded file ------------------------------
 
@@ -309,10 +313,10 @@
 					})}
 				</p>
 				<ul class="config-list">
-					<li><strong>Model:</strong> {arbiterModel}</li>
-					<li><strong>Mode:</strong> {SENTIMENT_CONTRACT_V2.arbiter.mode}</li>
-					<li><strong>Selection:</strong> {selectionRule}</li>
-					<li><strong>Output:</strong> structured JSON, schema-validated</li>
+					<li><strong>{$t.viewMeta.model}:</strong> {arbiterModel}</li>
+					<li><strong>{$t.arbiterV2.configMode}:</strong> {SENTIMENT_CONTRACT_V2.arbiter.mode}</li>
+					<li><strong>{$t.arbiterV2.configSelection}:</strong> {selectionRule}</li>
+					<li><strong>{$t.arbiter.configOutput}:</strong> {$t.arbiterV2.configOutputValue}</li>
 				</ul>
 			</div>
 		</AccordionItem>

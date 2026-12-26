@@ -670,7 +670,7 @@
 
 	/* Narrowest a model card may be laid out in the methodology panel's grid.
 	   Same auto-fit contract as --width-chart-min: the panel holds three cards
-	   for the archived generation and five for the current one, and the count
+	   for the archived generation and six for the current one, and the count
 	   will change again, so the floor reflows it rather than a column count. */
 	--width-model-card-min: 15rem; /* 240px */
 

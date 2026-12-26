@@ -300,9 +300,9 @@ def evaluate_with_gemini(
     status = getattr(interaction, "status", None)
     spent = getattr(interaction, "usage", None)
     answered = status == "completed" or status in TRUNCATED_STATUSES
-    # A failed interaction that reports no usage was not billed; an answer was.
+    # A failed interaction that reports no usage (or zero-token usage) was not billed; an answer was.
     if usage is not None and rates is not None and (spent is not None or answered):
-        usage.add_gemini(spent, rates)
+        usage.add_gemini(spent, rates, allow_unmetered=answered)
 
     if status in TRUNCATED_STATUSES:
         logger.error(
@@ -313,6 +313,10 @@ def evaluate_with_gemini(
         )
         return EvaluationResult(OUTCOME_TRUNCATED)
     if status != "completed":
+        reason = block_reason(interaction)
+        if reason:
+            logger.warning("Judge declined article %s (%s): %s", article_id, status, reason)
+            return EvaluationResult(OUTCOME_REFUSED)
         logger.error(
             "Article %s ended %s: %s", article_id, status, getattr(interaction, "errors", None)
         )
@@ -743,7 +747,7 @@ def run(args: argparse.Namespace, judge: JudgeSpec) -> int:
         ):
             subset_text, _ = attach_full_text(subset, text.texts)
             subset_projected = [project_to_panel(row, panel) for row in subset_text]
-            cached = panel_run.cached_ids(subset_projected)
+            cached = panel_run.cached_ids(subset_projected, include_failures=not args.retry_failed)
             uncached = [a for a in subset_projected if str(a.get("o:id")) not in cached]
             report_estimate(
                 label,

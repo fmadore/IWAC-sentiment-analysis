@@ -422,7 +422,7 @@ export function partialFinalYear(
 	let lastYear = '';
 	for (const { publication_date: date } of articles) {
 		if (!date) continue;
-		if (date.slice(0, 4) > lastYear) lastYear = date.slice(0, 4);
+		if (/^\d{4}/.test(date) && date.slice(0, 4) > lastYear) lastYear = date.slice(0, 4);
 		if (/^\d{4}-\d{2}/.test(date) && date.slice(0, 7) > last) last = date.slice(0, 7);
 	}
 	if (!last || last.slice(0, 4) !== lastYear || last.endsWith('-12')) return null;

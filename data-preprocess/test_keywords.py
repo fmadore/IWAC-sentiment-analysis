@@ -79,14 +79,16 @@ def test_the_export_scopes_to_the_base_and_records_its_revision(tmp_path, monkey
     )
     monkeypatch.setattr(script, "get_webapp_data_dir", lambda: str(data_dir))
     monkeypatch.setattr(script, "get_staging_dir", lambda: str(tmp_path / "staging"))
-    monkeypatch.setattr(script, "load_iwac_records", lambda: ROWS)
+    monkeypatch.setattr(script, "load_iwac_metadata_records", lambda columns: ROWS)
     monkeypatch.setattr(script, "get_source_revision", lambda repo: "a" * 40)
     # Without a place keyword the vocabulary is empty and the file is refused.
     with pytest.raises(ContractError, match="vocabulary is empty"):
         script.main()
     assert not (data_dir / KEYWORDS_FILENAME).exists()
     monkeypatch.setattr(
-        script, "load_iwac_records", lambda: [*ROWS[:1], {**ROWS[1], "spatial": "Dakar"}, ROWS[2]]
+        script,
+        "load_iwac_metadata_records",
+        lambda columns: [*ROWS[:1], {**ROWS[1], "spatial": "Dakar"}, ROWS[2]],
     )
     script.main()
     payload = json.loads((data_dir / KEYWORDS_FILENAME).read_text(encoding="utf-8"))
