@@ -239,7 +239,7 @@
 	<!-- Dimension by dimension -->
 	<div class="dimension-list">
 		{#each ARBITER_V2_DIMENSIONS as dimension (dimension)}
-			{@const verdict = arbiter[dimension]}
+			{const verdict = $derived(arbiter[dimension])}
 			<div class="dimension-panel">
 				<div class="dimension-head">
 					<h5 class="verdict-heading">{dimensionName(dimension)}</h5>
@@ -260,9 +260,9 @@
 
 				<ul class="panel-chips">
 					{#each legend as entry (entry.label)}
-						{@const value = analysisValue(row.analyses[entry.modelId], dimension)}
-						{@const preferred = verdict.preferred === entry.label}
-						{@const match = matchesArbiterScore(value, verdict.score, dimension)}
+						{const value = $derived(analysisValue(row.analyses[entry.modelId], dimension))}
+						{const preferred = $derived(verdict.preferred === entry.label)}
+						{const match = $derived(matchesArbiterScore(value, verdict.score, dimension))}
 						<PanelRatingChip
 							name={entry.name}
 							color={modelColor(entry.modelId)}
@@ -281,8 +281,8 @@
 						</PanelRatingChip>
 					{/each}
 					{#each recused as entry (entry.modelId)}
-						{@const value = analysisValue(row.analyses[entry.modelId], dimension)}
-						{@const match = matchesArbiterScore(value, verdict.score, dimension)}
+						{const value = $derived(analysisValue(row.analyses[entry.modelId], dimension))}
+						{const match = $derived(matchesArbiterScore(value, verdict.score, dimension))}
 						<PanelRatingChip
 							name={entry.name}
 							color={modelColor(entry.modelId)}
@@ -316,9 +316,11 @@
 				{#if viewOptionsState.reasoning}
 					<ul class="model-reasons">
 						{#each [...legend, ...recused] as entry (entry.modelId)}
-							{@const letter = legend.find((item) => item.modelId === entry.modelId)?.label}
-							{@const prose = justificationsOf(row.analyses[entry.modelId])[dimension]}
-							{@const reasonStatus = justificationStatusOf(entry.modelId, row.articleId)}
+							{const letter = $derived(
+								legend.find((item) => item.modelId === entry.modelId)?.label
+							)}
+							{const prose = $derived(justificationsOf(row.analyses[entry.modelId])[dimension])}
+							{const reasonStatus = $derived(justificationStatusOf(entry.modelId, row.articleId))}
 							<li class="model-reason" style="--model-color: {modelColor(entry.modelId)}">
 								<span class="model-reason-head">
 									<span class="chip-letter" aria-hidden={letter ? undefined : 'true'}>

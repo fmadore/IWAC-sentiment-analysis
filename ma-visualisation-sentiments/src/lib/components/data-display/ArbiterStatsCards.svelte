@@ -118,7 +118,7 @@
 
 <!-- Overall Lead Indicator -->
 {#if leadingModel && lead > 1}
-	{@const leadingLogo = getModelLogo(leadingModel)}
+	{const leadingLogo = $derived(getModelLogo(leadingModel))}
 	<div class="lead-indicator mt-4">
 		{#if leadingLogo}
 			<img src={asset(leadingLogo)} alt="" class="lead-logo" />

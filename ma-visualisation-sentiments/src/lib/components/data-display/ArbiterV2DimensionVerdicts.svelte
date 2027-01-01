@@ -79,8 +79,8 @@
 						</span>
 					</th>
 					{#each stats.dimensions as breakdown (breakdown.dimension)}
-						{@const count = countOf(breakdown, verdict.key)}
-						{@const total = totalOf(breakdown)}
+						{const count = $derived(countOf(breakdown, verdict.key))}
+						{const total = $derived(totalOf(breakdown))}
 						<td class="figure">
 							<strong>{$num(count)}</strong>
 							<span class="share">{$pct(total > 0 ? count / total : 0, 1)}</span>

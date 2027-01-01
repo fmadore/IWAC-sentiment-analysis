@@ -263,7 +263,7 @@
 </script>
 
 {#snippet header(view: ViewKey, trail: import('svelte').Snippet | null = null)}
-	{@const meta = viewMeta[view]}
+	{const meta = $derived(viewMeta[view])}
 	<header class="view-header">
 		<div class="view-header-text">
 			<p class="view-eyebrow">{groupLabels[viewGroupOf(view)]}</p>
@@ -289,56 +289,56 @@
 	<div class="view mb-6">
 		{@render header('charts')}
 		{#await chartViews()}<LoadingState />{:then module}
-			{@const ChartViews = module.default}<ChartViews view="charts" />
+			{const ChartViews = $derived(module.default)}<ChartViews view="charts" />
 		{:catch}<ViewLoadError />{/await}
 	</div>
 {:else if activeView === 'trends'}
 	<div class="view mb-6">
 		{@render header('trends')}
 		{#await chartViews()}<LoadingState />{:then module}
-			{@const ChartViews = module.default}<ChartViews view="trends" />
+			{const ChartViews = $derived(module.default)}<ChartViews view="trends" />
 		{:catch}<ViewLoadError />{/await}
 	</div>
 {:else if activeView === 'correlation'}
 	<div class="view mb-6">
 		{@render header('correlation')}
 		{#await chartViews()}<LoadingState />{:then module}
-			{@const ChartViews = module.default}<ChartViews view="correlation" />
+			{const ChartViews = $derived(module.default)}<ChartViews view="correlation" />
 		{:catch}<ViewLoadError />{/await}
 	</div>
 {:else if activeView === 'volume'}
 	<div class="view mb-6">
 		{@render header('volume')}
 		{#await chartViews()}<LoadingState />{:then module}
-			{@const ChartViews = module.default}<ChartViews view="volume" />
+			{const ChartViews = $derived(module.default)}<ChartViews view="volume" />
 		{:catch}<ViewLoadError />{/await}
 	</div>
 {:else if activeView === 'seasonality'}
 	<div class="view mb-6">
 		{@render header('seasonality')}
 		{#await chartViews()}<LoadingState />{:then module}
-			{@const ChartViews = module.default}<ChartViews view="seasonality" />
+			{const ChartViews = $derived(module.default)}<ChartViews view="seasonality" />
 		{:catch}<ViewLoadError />{/await}
 	</div>
 {:else if activeView === 'heatmap'}
 	<div class="view mb-6">
 		{@render header('heatmap')}
 		{#await chartViews()}<LoadingState />{:then module}
-			{@const ChartViews = module.default}<ChartViews view="heatmap" />
+			{const ChartViews = $derived(module.default)}<ChartViews view="heatmap" />
 		{:catch}<ViewLoadError />{/await}
 	</div>
 {:else if activeView === 'ranking'}
 	<div class="view mb-6">
 		{@render header('ranking')}
 		{#await chartViews()}<LoadingState />{:then module}
-			{@const ChartViews = module.default}<ChartViews view="ranking" />
+			{const ChartViews = $derived(module.default)}<ChartViews view="ranking" />
 		{:catch}<ViewLoadError />{/await}
 	</div>
 {:else if activeView === 'subjects'}
 	<div class="view mb-6">
 		{@render header('subjects')}
 		{#await chartViews()}<LoadingState />{:then module}
-			{@const ChartViews = module.default}<ChartViews view="subjects" />
+			{const ChartViews = $derived(module.default)}<ChartViews view="subjects" />
 		{:catch}<ViewLoadError />{/await}
 	</div>
 {:else if activeView === 'map'}
@@ -347,7 +347,7 @@
 		{#await loadMapModule()}
 			<LoadingState />
 		{:then module}
-			{@const SentimentMap = module.default}
+			{const SentimentMap = $derived(module.default)}
 			<SentimentMap />
 		{:catch}<ViewLoadError />{/await}
 	</div>
@@ -358,7 +358,7 @@
 		{/snippet}
 		{@render header('table', tableTrail)}
 		{#await tableView()}<LoadingState />{:then module}
-			{@const ArticleTable = module.default}
+			{const ArticleTable = $derived(module.default)}
 			<ChartCard variant="table"><ArticleTable {onShowDetails} /></ChartCard>
 		{:catch}<ViewLoadError />{/await}
 	</div>
@@ -366,32 +366,32 @@
 	<div class="view comparison-view mb-6">
 		{@render header('comparison')}
 		{#await comparisonView()}<LoadingState />{:then module}
-			{@const ComparisonView = module.default}<ComparisonView />
+			{const ComparisonView = $derived(module.default)}<ComparisonView />
 		{:catch}<ViewLoadError />{/await}
 	</div>
 {:else if activeView === 'agreement'}
 	<div class="view agreement-view mb-6">
 		{@render header('agreement')}
 		{#await agreementView()}<LoadingState />{:then module}
-			{@const AgreementView = module.default}<AgreementView />
+			{const AgreementView = $derived(module.default)}<AgreementView />
 		{:catch}<ViewLoadError />{/await}
 	</div>
 {:else if activeView === 'extremes'}
 	<div class="view extreme-view mb-6">
 		{@render header('extremes')}
 		{#await extremeView()}<LoadingState />{:then module}
-			{@const ExtremeView = module.default}
+			{const ExtremeView = $derived(module.default)}
 			<ExtremeView {selectedCategory} {selectedKeywordType} {showTopN} />
 		{:catch}<ViewLoadError />{/await}
 	</div>
 {:else if activeView === 'arbiter'}
 	{#if datasetState.generation === 'v2'}
 		{#await arbiterV2View()}<LoadingState />{:then module}
-			{@const ArbiterV2View = module.default}<ArbiterV2View />
+			{const ArbiterV2View = $derived(module.default)}<ArbiterV2View />
 		{:catch}<ViewLoadError />{/await}
 	{:else}
 		{#await arbiterView()}<LoadingState />{:then module}
-			{@const ArbiterView = module.default}<ArbiterView />
+			{const ArbiterView = $derived(module.default)}<ArbiterView />
 		{:catch}<ViewLoadError />{/await}
 	{/if}
 {/if}

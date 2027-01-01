@@ -278,7 +278,7 @@
 			{#await datasetState.generation === 'v2' ? arbiterV2Methodology() : arbiterMethodology()}
 				<div class="methodology-placeholder" aria-hidden="true"></div>
 			{:then module}
-				{@const Methodology = module.default}
+				{const Methodology = $derived(module.default)}
 				<Methodology />
 			{:catch}
 				<ViewLoadError />
@@ -342,7 +342,7 @@
 <!-- Article Details Modal -->
 {#if detailModalWanted}
 	{#await articleDetailModal() then module}
-		{@const ArticleDetailModal = module.default}
+		{const ArticleDetailModal = $derived(module.default)}
 		<ArticleDetailModal
 			article={detailedArticle}
 			open={showDetailsSidebar}

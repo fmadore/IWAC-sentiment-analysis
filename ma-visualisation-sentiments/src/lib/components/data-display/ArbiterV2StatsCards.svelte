@@ -131,7 +131,7 @@
 </script>
 
 {#snippet matchRow(match: ArbiterModelMatch, recused: boolean)}
-	{@const dataset = datasetState.getById(match.modelId)}
+	{const dataset = $derived(datasetState.getById(match.modelId))}
 	<tr data-recused={recused}>
 		<th scope="row" class="model-cell">
 			<!-- Flex lives on an inner wrapper: on the <th> itself it would
@@ -153,7 +153,7 @@
 			</span>
 		</th>
 		{#each ARBITER_V2_DIMENSIONS as dimension (dimension)}
-			{@const rate = match.dimensions[dimension]}
+			{const rate = $derived(match.dimensions[dimension])}
 			<td class="rate-cell">
 				{#if rate.exact.n > 0}
 					<span class="rate-value">{$pct(rate.exact.share ?? 0, 1)}</span>

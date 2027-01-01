@@ -30,7 +30,7 @@
 					<tr>
 						<th scope="row">{$t.arbiterV2[dimension]}</th>
 						{#each ratings as { name, row } (name)}
-							{@const score = row.evaluation.arbiter[dimension].score}
+							{const score = $derived(row.evaluation.arbiter[dimension].score)}
 							<td>
 								<SentimentBadge
 									type={dimension}

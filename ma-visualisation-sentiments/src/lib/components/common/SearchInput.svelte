@@ -62,7 +62,7 @@
 	}
 </script>
 
-<div class="search-wrapper {className}" class:size-sm={size === 'sm'}>
+<div class={['search-wrapper', className, size === 'sm' && 'size-sm']}>
 	{#if showSearchIcon}
 		<SearchIcon size={size === 'sm' ? 14 : 16} class="search-icon" />
 	{/if}
@@ -74,9 +74,7 @@
 		{value}
 		oninput={handleInput}
 		onkeydown={handleKeydown}
-		class="search-input"
-		class:has-icon={showSearchIcon}
-		class:has-clear={value}
+		class={['search-input', showSearchIcon && 'has-icon', value && 'has-clear']}
 	/>
 	{#if value}
 		<button
