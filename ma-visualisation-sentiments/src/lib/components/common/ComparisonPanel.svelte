@@ -63,10 +63,11 @@
 	datasetId: DatasetId | undefined,
 	modelName: string
 )}
-	{@const status =
+	{const status = $derived(
 		justification || !datasetId || resolvedArticleId === undefined
 			? null
-			: justificationStatusOf(datasetId, resolvedArticleId)}
+			: justificationStatusOf(datasetId, resolvedArticleId)
+	)}
 	{#if justification}
 		<blockquote class="justification" lang="fr">{justification}</blockquote>
 	{:else if status?.status === 'error' && datasetId && resolvedArticleId !== undefined}

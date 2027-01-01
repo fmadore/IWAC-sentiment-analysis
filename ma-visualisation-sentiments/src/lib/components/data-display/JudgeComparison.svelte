@@ -228,7 +228,7 @@
 						</thead>
 						<tbody>
 							{#each matches as match (match.modelId)}
-								{@const shares = match.rates.map((rate) => rate.share)}
+								{const shares = $derived(match.rates.map((rate) => rate.share))}
 								<tr>
 									<th scope="row">
 										<span class="model">
@@ -363,7 +363,7 @@
 							</thead>
 							<tbody>
 								{#each page as split (split.first.articleId)}
-									{@const title = titleOf(split.first)}
+									{const title = $derived(titleOf(split.first))}
 									<!-- Mouse convenience; the title button is the accessible control. -->
 									<tr class="split-row" onclick={() => onSelect(split.first.articleId)}>
 										<th scope="row" class="split-title">

@@ -95,7 +95,7 @@
 {#snippet alphaCards()}
 	<StatCardGrid class="mb-4">
 		{#each AGREEMENT_DIMENSIONS as d (d)}
-			{@const result = panel?.[d]}
+			{const result = $derived(panel?.[d])}
 			{#if result}
 				<StatCard
 					label={dimensionLabels[d]}
@@ -115,7 +115,7 @@
 {#snippet fleissCards()}
 	<StatCardGrid class="mb-4">
 		{#each AGREEMENT_DIMENSIONS as d (d)}
-			{@const result = panel?.[d]}
+			{const result = $derived(panel?.[d])}
 			{#if result}
 				<StatCard
 					label="{dimensionLabels[d]} · {$t.reliability.completeCaseTitle}"
